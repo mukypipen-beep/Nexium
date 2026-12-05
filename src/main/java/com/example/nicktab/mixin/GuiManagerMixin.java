@@ -2,7 +2,6 @@ package com.example.nicktab.mixin;
 
 import com.example.nicktab.KeyboardLayoutSwitcher;
 import com.example.nicktab.ModSettings;
-import com.example.nicktab.ModSettings;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
