@@ -23,8 +23,13 @@ public final class ChatNickTracker {
             return true;
         });
         ClientReceiveMessageEvents.CHAT.register((message, signedMessage, sender, params, receptionTimestamp) -> {
-            if (ModSettings.isEnabled() && sender != null) {
-                NickRegistry.recordChatNick(sender.name());
+            if (ModSettings.isEnabled()) {
+                // Punishment confirmations may arrive as player-chat messages,
+                // not only as system/game messages.
+                Evidence.onServerMessage(message.getString());
+                if (sender != null) {
+                    NickRegistry.recordChatNick(sender.name());
+                }
             }
         });
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
