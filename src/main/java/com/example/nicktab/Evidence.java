@@ -28,34 +28,11 @@ public final class Evidence {
         }
 
         String text = buildText(
-                ownNick(), ownRank(), parsed[0], parsed[2], parsed[3]
+                ownNick(), ownRank(), parsed[0], parsed[3]
         );
         Path screenshot = latestFreshScreenshot();
-        String webhook = ModSettings.getDiscordWebhookUrl();
 
         Thread worker = new Thread(() -> {
-            if (!webhook.isBlank()) {
-                if (screenshot == null) {
-                    ClipboardUtil.copyText(text);
-                    Notifier.show("Свежий скриншот не найден. Текст скопирован; отправка в Discord отменена.");
-                    return;
-                }
-
-                try {
-                    DiscordWebhook.sendEvidence(webhook, text, screenshot);
-                    Notifier.show("Доказательство отправлено в Discord.");
-                } catch (Exception error) {
-                    System.err.println("[Nexium] Discord evidence upload failed: "
-                            + error.getClass().getSimpleName());
-                    if (ClipboardUtil.copyTextAndFile(text, screenshot)) {
-                        Notifier.show("Discord недоступен. Текст и скриншот скопированы — отправь вручную.");
-                    } else {
-                        Notifier.show("Не удалось отправить или скопировать доказательство.");
-                    }
-                }
-                return;
-            }
-
             if (ClipboardUtil.copyTextAndFile(text, screenshot)) {
                 Notifier.show(screenshot == null
                         ? "Скриншот не найден. Текст доказательства скопирован."
@@ -68,17 +45,13 @@ public final class Evidence {
         worker.start();
     }
 
-    static String buildText(String own, String rank, String nick,
-                            String duration, String reason) {
+    static String buildText(String own, String rank, String nick, String reason) {
         String template = ModSettings.getEvidenceTemplate();
-        String safeDuration = duration == null || duration.isBlank()
-                ? "без срока" : duration.trim();
 
         return template
                 .replace("{ник}", safe(own))
                 .replace("{ранг}", safe(rank))
                 .replace("{нарушитель}", safe(nick))
-                .replace("{срок}", safeDuration)
                 .replace("{причина}", safe(reason).trim());
     }
 
