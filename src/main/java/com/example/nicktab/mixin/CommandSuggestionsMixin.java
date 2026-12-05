@@ -29,7 +29,7 @@ import java.util.concurrent.CompletableFuture;
 @Mixin(CommandSuggestions.class)
 public abstract class CommandSuggestionsMixin {
     private static final Set<String> NICKTAB_COMMANDS = Set.of(
-        "fly", "tp", "tpa", "tpahere", "tphere", "teleport", "tpo",
+        "tp", "tpa", "tpahere", "tphere", "teleport", "tpo",
         "ban", "tempban", "unban", "ipban", "banip", "muteip", "ipmute", "dupeip",
         "mute", "tempmute", "unmute",
         "kick", "warn", "tempwarn", "unwarn",
