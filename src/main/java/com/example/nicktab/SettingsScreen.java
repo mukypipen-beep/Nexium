@@ -55,9 +55,8 @@ public final class SettingsScreen extends Screen {
         toggle(1, py + 132, "Цвет: " + ACCENT_NAMES[ModSettings.getAccent()],
                 () -> ModSettings.setAccent(ModSettings.getAccent() + 1));
         tool(0, "Проверка модов", () -> minecraft.gui.setScreen(new ModCheckScreen(this)));
-        tool(1, "Шаблон доказательств", () -> minecraft.gui.setScreen(new EvidenceTemplateScreen(this)));
-        tool(2, "Статистика наказаний", () -> minecraft.gui.setScreen(new StatisticsScreen(this)));
-        tool(3, "Discord webhook", () -> minecraft.gui.setScreen(new DiscordWebhookScreen(this)));
+        tool(1, "Статистика наказаний", () -> minecraft.gui.setScreen(new StatisticsScreen(this)));
+        tool(2, "Discord webhook", () -> minecraft.gui.setScreen(new DiscordWebhookScreen(this)));
         addRenderableWidget(Button.builder(Component.literal("Дата вайпа"),
                 button -> minecraft.gui.setScreen(new WipeDateScreen(this)))
                 .bounds(px + 20, py + 271, pw - 40, 20).build());
@@ -84,7 +83,7 @@ public final class SettingsScreen extends Screen {
                 px + 18, py + 49, enabled ? 0xFF55DD77 : 0xFFFF5555, shadow);
         drawGroup(graphics, "ФУНКЦИИ", py + 64, py + 72, py + 103, shadow);
         drawGroup(graphics, "ВНЕШНИЙ ВИД", py + 118, py + 126, py + 157, shadow);
-        drawGroup(graphics, "ИНСТРУМЕНТЫ", py + 172, py + 180, py + 297, shadow);
+        drawGroup(graphics, "ИНСТРУМЕНТЫ", py + 172, py + 180, py + 243, shadow);
         graphics.text(font, "Личные настройки сохраняются автоматически", px + 18, py + ph - 17, UiTheme.muted(), shadow);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
