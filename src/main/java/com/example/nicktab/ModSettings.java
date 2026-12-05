@@ -152,8 +152,7 @@ public final class ModSettings {
             return "Шаблон слишком длинный.";
         }
 
-        if (value.split("
-", -1).length != 4) {
+        if (value.split("\n", -1).length != 4) {
             return "Шаблон должен содержать ровно четыре строки.";
         }
 
