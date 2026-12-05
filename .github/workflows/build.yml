@@ -36,7 +36,7 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: Nexium-2.56
-          path: build/libs/nexium-2.56.jar
+          name: Nexium-2.57
+          path: build/libs/nexium-2.57.jar
           if-no-files-found: error
           retention-days: 14
