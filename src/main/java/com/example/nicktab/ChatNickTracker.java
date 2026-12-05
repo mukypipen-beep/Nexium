@@ -26,6 +26,7 @@ public final class ChatNickTracker {
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if (ModSettings.isEnabled() && !overlay) {
                 NickRegistry.recordFromChatText(message.getString());
+                PunishLog.recordFromServerMessage(message.getString());
 
                 if (Minecraft.getInstance().player != null) {
                     PunishmentStats.accept(
