@@ -43,7 +43,6 @@ public final class PunishLog {
     private static final Pattern HISTORY_AGE_PART = Pattern.compile(
             "(?iu)(\\d+)\\s*(дней|день|дня|часов|час|часа|минут|минута|минуты|секунд|секунда|секунды)"
     );
-    private static String historyNickCapture;
     private static long pendingHistoryAgeMillis = -1L;
     private static long pendingHistoryAgeExpiresAt = 0L;
 
@@ -184,7 +183,6 @@ public final class PunishLog {
      */
     public static synchronized void beginServerHistory(String nick) {
         if (nick == null || !nick.matches("[A-Za-z0-9_]{1,16}")) return;
-        historyNickCapture = nick;
         pendingHistoryAgeMillis = -1L;
         pendingHistoryAgeExpiresAt = 0L;
         EVENTS.removeIf(event -> event.nick.equalsIgnoreCase(nick)
@@ -241,10 +239,6 @@ public final class PunishLog {
             String nick = matcher.group(1);
             String rule = matcher.group(2);
 
-            if (historyNickCapture != null
-                    && !historyNickCapture.equalsIgnoreCase(nick)) {
-                continue;
-            }
 
             long eventTimestamp = pendingHistoryAgeMillis >= 0L
                     ? Math.max(0L, now - pendingHistoryAgeMillis) : now;
