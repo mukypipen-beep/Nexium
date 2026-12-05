@@ -227,9 +227,6 @@ public final class RulesScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("\u0421\u043A\u0440\u0438\u043D\u0448\u043E\u0442\u044B"),
             button -> NexiumTabs.open(this, NexiumTabs.SCREENSHOTS))
             .bounds(navX, toolY + 24, NAV_WIDTH, 18).build());
-        addRenderableWidget(Button.builder(Component.literal("\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u043C\u043E\u0434\u043E\u0432"),
-            button -> NexiumTabs.open(this, NexiumTabs.MODS))
-            .bounds(navX, toolY + 48, NAV_WIDTH, 18).build());
         addRenderableWidget(Button.builder(Component.literal("\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438"),
             button -> NexiumTabs.open(this, NexiumTabs.SETTINGS))
             .bounds(navX, toolY + 72, NAV_WIDTH, 18).build());
