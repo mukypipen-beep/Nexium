@@ -33,6 +33,7 @@ public final class ModSettings {
     private static volatile int screenshotColumns = 3;
     private static volatile int evidenceMaxAgeMinutes = 5;
     private static volatile String moderNick = "Nethrly_Hil";
+    private static volatile String discordWebhookUrl = "";
     private static final String DEFAULT_EVIDENCE_TEMPLATE =
             "{ник}\n" +
             "{ранг}\n" +
@@ -104,6 +105,26 @@ public final class ModSettings {
 
     public static int getEvidenceMaxAgeMinutes() { return evidenceMaxAgeMinutes; }
 
+    public static String getDiscordWebhookUrl() { return discordWebhookUrl; }
+    public static void setDiscordWebhookUrl(String value) {
+        discordWebhookUrl = value == null ? "" : value.trim();
+        save();
+    }
+    public static boolean isValidDiscordWebhookUrl(String value) {
+        if (value == null || value.isBlank()) return true;
+        try {
+            java.net.URI uri = java.net.URI.create(value.trim());
+            String host = uri.getHost();
+            String path = uri.getPath();
+            return "https".equalsIgnoreCase(uri.getScheme())
+                    && host != null
+                    && (host.equalsIgnoreCase("discord.com") || host.equalsIgnoreCase("discordapp.com"))
+                    && path != null && path.startsWith("/api/webhooks/")
+                    && uri.getUserInfo() == null;
+        } catch (IllegalArgumentException error) {
+            return false;
+        }
+    }
 
     public static String getModerNick() { return moderNick; }
 
@@ -131,7 +152,7 @@ public final class ModSettings {
         StringBuffer remaining = new StringBuffer();
         while (matcher.find()) {
             String variable = matcher.group(1);
-            if (!java.util.Set.of("ник", "ранг", "нарушитель", "причина").contains(variable)) {
+            if (!java.util.Set.of("ник", "ранг", "нарушитель", "срок", "причина").contains(variable)) {
                 return "Недопустимая переменная: {" + variable + "}";
             }
             matcher.appendReplacement(remaining, "");
@@ -180,6 +201,8 @@ public final class ModSettings {
             screenshotColumns = readInt(props, "screenshot_columns", 3, 3, 4);
             evidenceMaxAgeMinutes = readInt(props, "evidence_max_age_minutes", 5, 1, 1440);
             moderNick = props.getProperty("moder_nick", "Nethrly_Hil").trim();
+            String webhook = props.getProperty("discord_webhook_url", "").trim();
+            discordWebhookUrl = isValidDiscordWebhookUrl(webhook) ? webhook : "";
             evidenceTemplate = props.getProperty(
                     "evidence_template", DEFAULT_EVIDENCE_TEMPLATE
             ).replace("\\n", "\n");
@@ -206,6 +229,7 @@ public final class ModSettings {
             props.setProperty("screenshot_columns", Integer.toString(screenshotColumns));
             props.setProperty("evidence_max_age_minutes", Integer.toString(evidenceMaxAgeMinutes));
             props.setProperty("moder_nick", moderNick);
+            props.setProperty("discord_webhook_url", discordWebhookUrl);
             props.setProperty("evidence_template", evidenceTemplate.replace("\n", "\\n"));
             try (var writer = Files.newBufferedWriter(FILE, StandardCharsets.UTF_8)) {
                 props.store(writer, "Nexium settings");
