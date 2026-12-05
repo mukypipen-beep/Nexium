@@ -10,6 +10,10 @@ public final class ChatNickTracker {
 
     public static void register() {
         ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
+            if (ModSettings.isEnabled() && !overlay) {
+                Evidence.onServerMessage(message.getString());
+            }
+
             if (ModSettings.isEnabled() && !overlay
                     && FlappyAcGrouper.accept(message)) {
                 NickRegistry.recordFromChatText(message.getString());
@@ -27,7 +31,6 @@ public final class ChatNickTracker {
             if (ModSettings.isEnabled() && !overlay) {
                 NickRegistry.recordFromChatText(message.getString());
                 PunishLog.recordFromServerMessage(message.getString());
-                Evidence.onServerMessage(message.getString());
 
                 if (Minecraft.getInstance().player != null) {
                     PunishmentStats.accept(
