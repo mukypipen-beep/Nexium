@@ -65,9 +65,9 @@ public final class Evidence {
             return;
         }
 
-        String text = moderator + "\\n"
-                + rank + "\\n"
-                + offender + " + " + reason + "\\n"
+        String text = moderator + "\n"
+                + rank + "\n"
+                + offender + " + " + reason + "\n"
                 + "прикрепил";
 
         Thread copier = new Thread(() -> {
