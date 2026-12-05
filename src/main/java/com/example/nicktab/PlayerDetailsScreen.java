@@ -335,17 +335,20 @@ public final class PlayerDetailsScreen extends Screen {
         int y = py + 58;
 
         graphics.text(font, "Игрок: " + nick, x, y, UiTheme.text(), shadow);
-        y += 16;
-
-        long timestamp = example ? 0L : PunishLog.timestampFor(nick);
-        graphics.text(font, "Последняя команда: "
-                        + (example ? "03.12.2026 19:54" : formatDate(timestamp)),
-                x, y, UiTheme.muted(), shadow);
         y += 20;
 
         if (example) {
+            graphics.text(font, "Последняя команда: 03.12.2026 19:54",
+                    x, y, UiTheme.muted(), shadow);
+            y += 20;
             drawExample(graphics, x, y, shadow);
+        } else if (PunishLog.punishmentsFor(nick).isEmpty()) {
+            graphics.text(font, "No history", x, y, UiTheme.muted(), shadow);
         } else {
+            long timestamp = PunishLog.timestampFor(nick);
+            graphics.text(font, "Последняя команда: " + formatDate(timestamp),
+                    x, y, UiTheme.muted(), shadow);
+            y += 20;
             graphics.text(font,
                     "Записано мутов: " + PunishLog.countMutes(nick)
                             + "     Банов: " + PunishLog.countBans(nick),
