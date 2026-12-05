@@ -189,13 +189,13 @@ public final class RulesScreen extends Screen {
     }
     @Override
     protected void init() {
-        panelWidth = Math.min(ModSettings.panelWidth(width), Math.max(420, width - 64));
+        panelWidth = Math.min(ModSettings.panelWidth(width), Math.min(PANEL_MAX_WIDTH, Math.max(360, width - 64)));
         panelHeight = ModSettings.panelHeight(height);
         panelX = (width - panelWidth) / 2;
         panelY = (height - panelHeight) / 2;
         contentX = panelX + 24;
         contentY = panelY + 100;
-        contentWidth = panelWidth - 72;
+        contentWidth = panelWidth - 96;
         contentBottom = panelY + panelHeight - 32;
         rebuildButtons();
     }
@@ -312,7 +312,7 @@ public final class RulesScreen extends Screen {
             y += lineHeight;
         }
 
-        int copyButtonX = panelX + panelWidth - 34;
+        int copyButtonX = panelX + panelWidth - 48;
         for (CopyTarget target : copyTargets) {
             int buttonY = contentY - scrollOffset + target.offsetY() - 3;
             if (buttonY < contentY - 6 || buttonY + 16 > contentBottom + 2) continue;
@@ -494,15 +494,8 @@ public final class RulesScreen extends Screen {
     }
 
     private void drawGradientText(GuiGraphicsExtractor graphics, String text, int x, int y, int startColor, int endColor) {
-        int[] codePoints = text.codePoints().toArray();
-        int count = Math.max(1, codePoints.length);
-        for (int i = 0; i < codePoints.length; i++) {
-            String glyph = new String(Character.toChars(codePoints[i]));
-            float t = count <= 1 ? 0.0f : (float) i / (count - 1);
-            int color = blend(startColor, endColor, t);
-            graphics.text(font, glyph, x, y, color, !lightTheme);
-            x += font.width(glyph);
-        }
+        // Render the whole line in one pass: per-character rendering creates visible seams and soft shadows.
+        graphics.text(font, text, x, y, lightTheme ? 0xFF8F2028 : 0xFFFF8585, false);
     }
 
     private int blend(int from, int to, float amount) {
@@ -610,7 +603,7 @@ public final class RulesScreen extends Screen {
         double mouseX = event.x();
         double mouseY = event.y();
         if (event.button() == 0) {
-            int copyButtonX = panelX + panelWidth - 44;
+            int copyButtonX = panelX + panelWidth - 48;
             for (CopyTarget target : copyTargets) {
                 int buttonY = contentY - scrollOffset + target.offsetY() - 3;
                 if (mouseX >= copyButtonX && mouseX < copyButtonX + 16
