@@ -6,7 +6,8 @@
     "client":  [
                    "CommandSuggestionsMixin",
                    "GuiManagerMixin",
-                   "ChatScreenMixin",\n                   "ChatComponentMixin",
+                   "ChatScreenMixin",
+                   "ChatComponentMixin",
                    "OfflineSuggestionColorMixin"
                ],
     "injectors":  {
