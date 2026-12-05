@@ -279,7 +279,7 @@ public final class PunishLog {
                 });
         for (Punishment event : EVENTS) {
             if (!event.nick.equalsIgnoreCase(nick) || event.reason == null
-                    || event.timestamp < WIPE_START_TIMESTAMP) continue;
+                    || event.timestamp < ModSettings.getWipeStartTimestamp()) continue;
             Matcher rule = Pattern.compile("^\\s*(\\d+(?:\\.\\d+)+)\\s*$")
                     .matcher(event.reason);
             if (rule.matches()) counts.merge(rule.group(1), 1, Integer::sum);
