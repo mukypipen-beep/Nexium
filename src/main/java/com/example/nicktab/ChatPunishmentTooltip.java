@@ -24,7 +24,14 @@ public final class ChatPunishmentTooltip {
 
     public static Component decorate(Component message) {
         if (message == null || !ModSettings.isEnabled()) return message;
-        return decorateNode(message, knownNames(), message.getString().contains("[FlappyAC]"));
+        boolean flappyAc = message.getString().contains("[FlappyAC]");
+        Map<String, String> names = knownNames();
+        if (flappyAc) {
+            Matcher offender = Pattern.compile("(?i)\\[FlappyAC\\].*?Игрок\\s+([A-Za-z0-9_]{1,16})\\s+провалил проверку")
+                    .matcher(message.getString());
+            if (offender.find()) addName(names, offender.group(1));
+        }
+        return decorateNode(message, names, flappyAc);
     }
 
     private static Map<String, String> knownNames() {
@@ -106,7 +113,7 @@ public final class ChatPunishmentTooltip {
                     String canonicalNick = names.getOrDefault(
                             shownNick.toLowerCase(Locale.ROOT), shownNick);
                     result.append(Component.literal(shownNick).withStyle(
-                            component.getStyle().withColor(flappyAc ? 0xFFEEA45B : component.getStyle().getColor())
+                            (flappyAc ? component.getStyle().withColor(0xFFEEA45B) : component.getStyle())
                                     .withHoverEvent(new HoverEvent.ShowText(buildTooltip(canonicalNick)))
                     ));
                     cursor = matcher.end();
