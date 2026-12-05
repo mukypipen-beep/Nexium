@@ -61,9 +61,9 @@ public final class JournalScreen extends Screen {
                     .build());
         }
 
-        addRenderableWidget(Button.builder(Component.literal("Назад"),
-                button -> NexiumTabs.open(this, NexiumTabs.RULES))
-                .bounds(px + 14, py + ph - 28, 84, 18).build());
+        addRenderableWidget(Button.builder(Component.literal("На главную"),
+                button -> NexiumTabs.open(this, NexiumTabs.HOME))
+                .bounds(px + 14, py + ph - 28, 96, 18).build());
 
         addRenderableWidget(Button.builder(Component.literal("Очистить"), button -> {
             PunishLog.clear();
