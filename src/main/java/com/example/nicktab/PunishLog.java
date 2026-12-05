@@ -241,14 +241,14 @@ public final class PunishLog {
             pendingHistoryAgeMillis = -1L;
             pendingHistoryAgeExpiresAt = 0L;
 
-            // Do not count the local command and its immediate server confirmation twice.
+            // Remove a matching local command only when its timestamp matches
+            // the actual event time reported by /history (not the time the row arrived).
             EVENTS.removeIf(event ->
                     event.nick.equalsIgnoreCase(nick)
                             && event.reason != null
                             && event.reason.trim().equalsIgnoreCase(rule)
-                            && now - event.timestamp >= 0L
-                            && now - event.timestamp <= 120_000L
                             && !"server".equals(event.command)
+                            && Math.abs(event.timestamp - eventTimestamp) <= 120_000L
             );
 
             EVENTS.addFirst(new Punishment(
@@ -275,13 +275,47 @@ public final class PunishLog {
                     }
                     return Integer.compare(aa.length, bb.length);
                 });
+
+        // Local commands and /history are two sources for the same punishment.
+        // Count every local record, then add only server records without a matching
+        // local record (same player, rule and event time).
+        java.util.Map<String, List<Punishment>> localByRule = new LinkedHashMap<>();
+        java.util.Map<String, List<Punishment>> serverByRule = new LinkedHashMap<>();
+
         for (Punishment event : EVENTS) {
             if (!event.nick.equalsIgnoreCase(nick) || event.reason == null
                     || event.timestamp < ModSettings.getWipeStartTimestamp()) continue;
+
             Matcher rule = Pattern.compile("^\\s*(\\d+(?:\\.\\d+)+)\\s*$")
                     .matcher(event.reason);
-            if (rule.matches()) counts.merge(rule.group(1), 1, Integer::sum);
+            if (!rule.matches()) continue;
+
+            String ruleId = rule.group(1);
+            java.util.Map<String, List<Punishment>> target =
+                    "server".equals(event.command) ? serverByRule : localByRule;
+            target.computeIfAbsent(ruleId, ignored -> new ArrayList<>()).add(event);
         }
+
+        for (Map.Entry<String, List<Punishment>> entry : localByRule.entrySet()) {
+            String ruleId = entry.getKey();
+            List<Punishment> localEvents = entry.getValue();
+            List<Punishment> serverEvents = serverByRule.getOrDefault(ruleId, List.of());
+
+            int uniqueCount = localEvents.size();
+            for (Punishment serverEvent : serverEvents) {
+                boolean alreadyInLocalJournal = localEvents.stream().anyMatch(localEvent ->
+                        Math.abs(localEvent.timestamp - serverEvent.timestamp) <= 120_000L);
+                if (!alreadyInLocalJournal) uniqueCount++;
+            }
+
+            counts.put(ruleId, uniqueCount);
+        }
+
+        for (Map.Entry<String, List<Punishment>> entry : serverByRule.entrySet()) {
+            if (localByRule.containsKey(entry.getKey())) continue;
+            counts.put(entry.getKey(), entry.getValue().size());
+        }
+
         return java.util.Collections.unmodifiableMap(counts);
     }
 
