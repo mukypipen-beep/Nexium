@@ -100,7 +100,7 @@ public final class ChatPunishmentTooltip {
                     translated.getKey(), translated.getFallback(), args
             ).withStyle(component.getStyle());
         } else {
-            result = component.copyContentOnly().withStyle(component.getStyle());
+            return component.copy();
         }
 
         for (Component sibling : component.getSiblings()) {
