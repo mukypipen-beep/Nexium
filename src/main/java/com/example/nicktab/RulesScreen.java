@@ -218,19 +218,22 @@ public final class RulesScreen extends Screen {
             }).bounds(secX + i * (secW + 3), panelY + 10, secW, 20).build());
         }
 
-        addRenderableWidget(Button.builder(Component.literal("Правила"), button -> { }).bounds(navX, navY, NAV_WIDTH, 18).build());
+        addRenderableWidget(Button.builder(Component.literal("Главная"),
+            button -> NexiumTabs.open(this, NexiumTabs.HOME))
+            .bounds(navX, navY, NAV_WIDTH, 18).build());
+        addRenderableWidget(Button.builder(Component.literal("Правила"), button -> { })
+            .bounds(navX, navY + 24, NAV_WIDTH, 18).build());
 
-        int toolY = navY + 24;
-        addRenderableWidget(Button.builder(Component.literal("\u0416\u0443\u0440\u043D\u0430\u043B"),
+        int toolY = navY + 48;
+        addRenderableWidget(Button.builder(Component.literal("Журнал"),
             button -> NexiumTabs.open(this, NexiumTabs.JOURNAL))
             .bounds(navX, toolY, NAV_WIDTH, 18).build());
-        addRenderableWidget(Button.builder(Component.literal("\u0421\u043A\u0440\u0438\u043D\u0448\u043E\u0442\u044B"),
+        addRenderableWidget(Button.builder(Component.literal("Скриншоты"),
             button -> NexiumTabs.open(this, NexiumTabs.SCREENSHOTS))
             .bounds(navX, toolY + 24, NAV_WIDTH, 18).build());
-        addRenderableWidget(Button.builder(Component.literal("\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438"),
+        addRenderableWidget(Button.builder(Component.literal("Настройки"),
             button -> NexiumTabs.open(this, NexiumTabs.SETTINGS))
             .bounds(navX, toolY + 48, NAV_WIDTH, 18).build());
-
     }
 
     @Override
