@@ -1,5 +1,6 @@
 package com.example.nicktab;
 
+import java.awt.Image;
 import java.awt.Toolkit;
 import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.StringSelection;
@@ -9,7 +10,8 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.ArrayList;
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 
 public final class ClipboardUtil {
     private ClipboardUtil() {
@@ -26,7 +28,7 @@ public final class ClipboardUtil {
                     .setContents(new FilePayload(file.toFile()), null);
             return true;
         } catch (Throwable error) {
-            System.err.println("[NickTab] Could not copy screenshot: " + error);
+            System.err.println("[Nexium] Could not copy screenshot file: " + error);
             return false;
         }
     }
@@ -38,30 +40,31 @@ public final class ClipboardUtil {
                     .setContents(new StringSelection(text), null);
             return true;
         } catch (Throwable error) {
-            System.err.println("[NickTab] Could not copy text: " + error);
+            System.err.println("[Nexium] Could not copy text: " + error);
             return false;
         }
     }
 
-    // Compatibility with ScreenshotsScreen and older calls.
+    // Keeps text available while exposing the screenshot as an actual image,
+    // rather than as a file-list entry that Discord may ignore.
     public static boolean copyTextAndFile(String text, Path file) {
-        if (text == null) {
-            return copyFile(file);
+        if (file == null || !file.toFile().isFile()) {
+            return copyText(text);
         }
 
         try {
-            List<File> files = new ArrayList<>();
-            if (file != null) {
-                files.add(file.toFile());
+            BufferedImage image = ImageIO.read(file.toFile());
+            if (image == null) {
+                return copyText(text);
             }
 
             Toolkit.getDefaultToolkit()
                     .getSystemClipboard()
-                    .setContents(new CombinedPayload(text, files), null);
+                    .setContents(new ImageAndTextPayload(image, text), null);
             return true;
         } catch (Throwable error) {
-            System.err.println("[NickTab] Could not copy text and file: " + error);
-            return false;
+            System.err.println("[Nexium] Could not copy screenshot image: " + error);
+            return copyText(text);
         }
     }
 
@@ -92,37 +95,31 @@ public final class ClipboardUtil {
         }
     }
 
-    private static final class CombinedPayload implements Transferable {
+    private static final class ImageAndTextPayload implements Transferable {
+        private final Image image;
         private final String text;
-        private final List<File> files;
 
-        private CombinedPayload(String text, List<File> files) {
+        private ImageAndTextPayload(Image image, String text) {
+            this.image = image;
             this.text = text;
-            this.files = files;
         }
 
         @Override
         public DataFlavor[] getTransferDataFlavors() {
-            if (files.isEmpty()) {
-                return new DataFlavor[]{DataFlavor.stringFlavor};
-            }
-            return new DataFlavor[]{
-                    DataFlavor.javaFileListFlavor,
-                    DataFlavor.stringFlavor
-            };
+            return new DataFlavor[]{DataFlavor.imageFlavor, DataFlavor.stringFlavor};
         }
 
         @Override
         public boolean isDataFlavorSupported(DataFlavor flavor) {
-            return (DataFlavor.javaFileListFlavor.equals(flavor) && !files.isEmpty())
+            return DataFlavor.imageFlavor.equals(flavor)
                     || (DataFlavor.stringFlavor.equals(flavor) && text != null);
         }
 
         @Override
         public Object getTransferData(DataFlavor flavor)
-                throws UnsupportedFlavorException {
-            if (DataFlavor.javaFileListFlavor.equals(flavor) && !files.isEmpty()) {
-                return files;
+                throws UnsupportedFlavorException, IOException {
+            if (DataFlavor.imageFlavor.equals(flavor)) {
+                return image;
             }
             if (DataFlavor.stringFlavor.equals(flavor) && text != null) {
                 return text;
