@@ -150,7 +150,8 @@ public final class ModSettings {
             return "Шаблон слишком длинный.";
         }
 
-        if (value.split("\\n", -1).length != 4) {
+        if (value.split("
+", -1).length != 4) {
             return "Шаблон должен содержать ровно четыре строки.";
         }
 
@@ -222,7 +223,8 @@ public final class ModSettings {
             discordWebhookUrl = isValidDiscordWebhookUrl(webhook) ? webhook : "";
             evidenceTemplate = props.getProperty(
                     "evidence_template", DEFAULT_EVIDENCE_TEMPLATE
-            ).replace("\\n", "\n");
+            ).replace("
+", "\n");
             String legacyDefault = "{ник}\n{ранг}\n{нарушитель} + {причина}\nприкрепил";
             String previousDurationDefault =
                     "{ник}\n{ранг}\n{нарушитель} + {срок} + {причина}\nприкрепил";
@@ -261,7 +263,8 @@ public final class ModSettings {
             props.setProperty("evidence_max_age_minutes", Integer.toString(evidenceMaxAgeMinutes));
             props.setProperty("wipe_start_timestamp", Long.toString(wipeStartTimestamp));\n            props.setProperty("moder_nick", moderNick);
             props.setProperty("discord_webhook_url", discordWebhookUrl);
-            props.setProperty("evidence_template", evidenceTemplate.replace("\n", "\\n"));
+            props.setProperty("evidence_template", evidenceTemplate.replace("\n", "
+"));
             try (var writer = Files.newBufferedWriter(FILE, StandardCharsets.UTF_8)) {
                 props.store(writer, "Nexium settings");
             }
