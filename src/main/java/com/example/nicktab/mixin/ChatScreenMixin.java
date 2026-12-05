@@ -1,7 +1,6 @@
 package com.example.nicktab.mixin;
 
 import com.example.nicktab.ModSettings;
-import com.example.nicktab.ModSettings;
 import com.example.nicktab.Evidence;
 import com.example.nicktab.NickHistory;
 import com.example.nicktab.PunishLog;
@@ -15,9 +14,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ChatScreenMixin {
     @Inject(method = "handleChatInput", at = @At("HEAD"))
     private void nicktab$recordUsedNickname(String message, boolean addToRecent, CallbackInfo ci) {
-        if (!ModSettings.isEnabled()) {
-            return;
-        }
         if (!ModSettings.isEnabled()) {
             return;
         }
