@@ -33,9 +33,19 @@ public final class PunishLog {
     private static final LinkedList<PlayerStamp> PLAYERS = new LinkedList<>();
     private static final LinkedList<Punishment> EVENTS = new LinkedList<>();
     private static final Pattern SERVER_PUNISHMENT = Pattern.compile(
-            "(?iu)\\b([A-Za-z0-9_]{1,16})\\s+был\\s+(?:замучен|забанен|заблокирован|кикнут)\\s+"
+            "(?iu)\\b([A-Za-z0-9_]{1,16})\\s+(?:был|была|были)\\s+"
+                    + "(?:замучен|забанен|заблокирован|кикнут)\\s+"
                     + "[A-Za-z0-9_]{1,16}\\s*:\\s*(\\d+(?:\\.\\d+)+)"
     );
+    private static final Pattern HISTORY_AGE = Pattern.compile(
+            "(?iu)--\\s*\\[\\s*((?:\\d+\\s*(?:дней|день|дня|часов|час|часа|минут|минута|минуты|секунд|секунда|секунды)\\s*,?\\s*)+)назад\\s*]\\s*--"
+    );
+    private static final Pattern HISTORY_AGE_PART = Pattern.compile(
+            "(?iu)(\\d+)\\s*(дней|день|дня|часов|час|часа|минут|минута|минуты|секунд|секунда|секунды)"
+    );
+    private static String historyNickCapture;
+    private static long pendingHistoryAgeMillis = -1L;
+    private static long pendingHistoryAgeExpiresAt = 0L;
 
     public static final class Punishment {
         public final String nick;
@@ -168,31 +178,108 @@ public final class PunishLog {
      * Records a confirmed punishment broadcast from the server chat.
      * Example: "Player was muted by Moderator: 2.2 [expired]".
      */
+    /**
+     * Starts a fresh snapshot before the player runs /history <nick>.
+     * Previous server-derived rows for this player are replaced by the full response.
+     */
+    public static synchronized void beginServerHistory(String nick) {
+        if (nick == null || !nick.matches("[A-Za-z0-9_]{1,16}")) return;
+        historyNickCapture = nick;
+        pendingHistoryAgeMillis = -1L;
+        pendingHistoryAgeExpiresAt = 0L;
+        EVENTS.removeIf(event -> event.nick.equalsIgnoreCase(nick)
+                && "server".equals(event.command));
+        save();
+    }
+
+    private static long parseHistoryAgeMillis(String message) {
+        Matcher header = HISTORY_AGE.matcher(message);
+        if (!header.find()) return -1L;
+
+        long total = 0L;
+        Matcher part = HISTORY_AGE_PART.matcher(header.group(1));
+        while (part.find()) {
+            long amount;
+            try {
+                amount = Long.parseLong(part.group(1));
+            } catch (NumberFormatException ignored) {
+                continue;
+            }
+            String unit = part.group(2).toLowerCase(Locale.ROOT);
+            long multiplier = switch (unit) {
+                case "день", "дня", "дней" -> 86_400_000L;
+                case "час", "часа", "часов" -> 3_600_000L;
+                case "минута", "минуты", "минут" -> 60_000L;
+                case "секунда", "секунды", "секунд" -> 1_000L;
+                default -> 0L;
+            };
+            try {
+                total = Math.addExact(total, Math.multiplyExact(amount, multiplier));
+            } catch (ArithmeticException ignored) {
+                return -1L;
+            }
+        }
+        return total;
+    }
+
     public static synchronized void recordFromServerMessage(String message) {
         if (message == null || message.isBlank()) return;
 
-        Matcher matcher = SERVER_PUNISHMENT.matcher(message);
-        if (!matcher.find()) return;
-
-        String nick = matcher.group(1);
-        String rule = matcher.group(2);
         long now = System.currentTimeMillis();
+        if (now > pendingHistoryAgeExpiresAt) {
+            pendingHistoryAgeMillis = -1L;
+        }
+        long parsedAge = parseHistoryAgeMillis(message);
+        if (parsedAge >= 0L) {
+            pendingHistoryAgeMillis = parsedAge;
+            pendingHistoryAgeExpiresAt = now + 15_000L;
+        }
 
-        // A locally journaled command and its server confirmation are one event.
-        EVENTS.removeIf(event ->
-                event.nick.equalsIgnoreCase(nick)
-                        && event.reason != null
-                        && event.reason.trim().equalsIgnoreCase(rule)
-                        && now - event.timestamp >= 0L
-                        && now - event.timestamp <= 120_000L
-        );
+        Matcher matcher = SERVER_PUNISHMENT.matcher(message);
+        boolean changed = false;
+        while (matcher.find()) {
+            String nick = matcher.group(1);
+            String rule = matcher.group(2);
 
-        EVENTS.addFirst(new Punishment(
-                nick, "server", "", rule, now, 0L
-        ));
-        PLAYERS.removeIf(player -> player.nick.equalsIgnoreCase(nick));
-        PLAYERS.addFirst(new PlayerStamp(nick, now));
-        save();
+            if (historyNickCapture != null
+                    && !historyNickCapture.equalsIgnoreCase(nick)) {
+                continue;
+            }
+
+            long eventTimestamp = pendingHistoryAgeMillis >= 0L
+                    ? Math.max(0L, now - pendingHistoryAgeMillis) : now;
+            pendingHistoryAgeMillis = -1L;
+            pendingHistoryAgeExpiresAt = 0L;
+
+            // Do not count the local command and its immediate server confirmation twice.
+            EVENTS.removeIf(event ->
+                    event.nick.equalsIgnoreCase(nick)
+                            && event.reason != null
+                            && event.reason.trim().equalsIgnoreCase(rule)
+                            && now - event.timestamp >= 0L
+                            && now - event.timestamp <= 120_000L
+                            && !"server".equals(event.command)
+            );
+
+            // Re-running /history must not duplicate the same historical row.
+            boolean duplicate = EVENTS.stream().anyMatch(event ->
+                    event.nick.equalsIgnoreCase(nick)
+                            && "server".equals(event.command)
+                            && event.reason != null
+                            && event.reason.equalsIgnoreCase(rule)
+                            && Math.abs(event.timestamp - eventTimestamp) < 60_000L
+            );
+            if (duplicate) continue;
+
+            EVENTS.addFirst(new Punishment(
+                    nick, "server", "", rule, eventTimestamp, 0L
+            ));
+            PLAYERS.removeIf(player -> player.nick.equalsIgnoreCase(nick));
+            PLAYERS.addFirst(new PlayerStamp(nick, now));
+            changed = true;
+        }
+
+        if (changed) save();
     }
 
     public static synchronized java.util.Map<String, Integer> ruleCountsFor(String nick) {
