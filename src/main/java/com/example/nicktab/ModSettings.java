@@ -32,7 +32,9 @@ public final class ModSettings {
     private static volatile int lastTab = 0;
     private static volatile int screenshotColumns = 3;
     private static volatile int evidenceMaxAgeMinutes = 5;
-    // Default VexWorld wipe start: 04.12.2026 16:30 Moscow time.\n    private static volatile long wipeStartTimestamp = 1796391000000L;\n    private static volatile String moderNick = "Nethrly_Hil";
+    // Default VexWorld wipe start: 04.12.2026 16:30 Moscow time.
+    private static volatile long wipeStartTimestamp = 1796391000000L;
+    private static volatile String moderNick = "Nethrly_Hil";
     private static volatile String discordWebhookUrl = "";
     private static final String DEFAULT_EVIDENCE_TEMPLATE =
             "{ник}\n" +
