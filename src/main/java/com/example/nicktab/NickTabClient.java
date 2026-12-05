@@ -38,7 +38,7 @@ public final class NickTabClient implements ClientModInitializer {
 
             while (OPEN_RULES.consumeClick()) {
                 if (client.player != null && client.gui.screen() == null) {
-                    client.gui.setScreen(NexiumTabs.restore(minecraft.gui.getCurrentScreen()));
+                    client.gui.setScreen(NexiumTabs.restore(client.gui.screen()));
                 }
             }
         });
