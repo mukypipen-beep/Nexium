@@ -32,6 +32,8 @@ public final class PunishLog {
 
     private static final LinkedList<PlayerStamp> PLAYERS = new LinkedList<>();
     private static final LinkedList<Punishment> EVENTS = new LinkedList<>();
+    // VexWorld wipe opened on 2026-12-04 at 16:30 Moscow time (UTC+3).
+    private static final long WIPE_START_TIMESTAMP = 1796391000000L;
     private static final Pattern SERVER_PUNISHMENT = Pattern.compile(
             "(?iu)\\b([A-Za-z0-9_]{1,16})\\s+(?:был|была|были)\\s+"
                     + "(?:замучен|забанен|заблокирован|кикнут)\\s+"
@@ -276,7 +278,8 @@ public final class PunishLog {
                     return Integer.compare(aa.length, bb.length);
                 });
         for (Punishment event : EVENTS) {
-            if (!event.nick.equalsIgnoreCase(nick) || event.reason == null) continue;
+            if (!event.nick.equalsIgnoreCase(nick) || event.reason == null
+                    || event.timestamp < WIPE_START_TIMESTAMP) continue;
             Matcher rule = Pattern.compile("^\\s*(\\d+(?:\\.\\d+)+)\\s*$")
                     .matcher(event.reason);
             if (rule.matches()) counts.merge(rule.group(1), 1, Integer::sum);
