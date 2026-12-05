@@ -62,7 +62,7 @@ public final class SettingsScreen extends Screen {
                 button -> minecraft.gui.setScreen(new WipeDateScreen(this)))
                 .bounds(px + 20, py + 271, pw - 40, 20).build());
         addRenderableWidget(Button.builder(Component.literal("На главную"),
-                button -> minecraft.gui.setScreen(new HomeScreen(parent)))
+                button -> NexiumTabs.open(this, NexiumTabs.HOME))
                 .bounds(px + 20, py + 307, pw - 40, 20).build());
     }
 
@@ -99,7 +99,7 @@ public final class SettingsScreen extends Screen {
 
     @Override
     public void onClose() {
-        minecraft.gui.setScreen(new HomeScreen(parent));
+        minecraft.gui.setScreen(parent);
     }
 
     @Override
