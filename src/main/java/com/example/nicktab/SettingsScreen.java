@@ -12,7 +12,7 @@ public final class SettingsScreen extends Screen {
     private int px;
     private int py;
     private int pw;
-    private final int ph = 250;
+    private final int ph = 278;
 
     public SettingsScreen(Screen parent) {
         super(Component.literal("Nexium - Settings"));
@@ -85,9 +85,14 @@ public final class SettingsScreen extends Screen {
         ).bounds(rightX, py + 156, bw, 20).build());
 
         addRenderableWidget(Button.builder(
+                Component.literal("Дата вайпа"),
+                button -> minecraft.gui.setScreen(new WipeDateScreen(this))
+        ).bounds(leftX, py + 184, bw, 20).build());
+
+        addRenderableWidget(Button.builder(
                 Component.literal("Назад"),
                 button -> minecraft.gui.setScreen(parent)
-        ).bounds(leftX, py + 184, pw - 32, 20).build());
+        ).bounds(leftX, py + 212, pw - 32, 20).build());
     }
 
     @Override
