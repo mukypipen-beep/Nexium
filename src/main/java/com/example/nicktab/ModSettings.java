@@ -36,12 +36,6 @@ public final class ModSettings {
     private static volatile long wipeStartTimestamp = 1796391000000L;
     private static volatile String moderNick = "Nethrly_Hil";
     private static volatile String discordWebhookUrl = "";
-    private static final String DEFAULT_EVIDENCE_TEMPLATE =
-            "{ник}\n" +
-            "{ранг}\n" +
-            "{нарушитель} + {причина}\n" +
-            "прикрепил";
-    private static volatile String evidenceTemplate = DEFAULT_EVIDENCE_TEMPLATE;
 
     static {
         load();
@@ -138,44 +132,6 @@ public final class ModSettings {
 
     public static String getModerNick() { return moderNick; }
 
-    public static String getEvidenceTemplate() { return evidenceTemplate; }
-
-    public static String getDefaultEvidenceTemplate() { return DEFAULT_EVIDENCE_TEMPLATE; }
-
-    public static void setEvidenceTemplate(String value) {
-        evidenceTemplate = value;
-        save();
-    }
-
-    public static String validateEvidenceTemplate(String value) {
-        if (value == null || value.length() > 1024) {
-            return "Шаблон слишком длинный.";
-        }
-
-        if (value.split("\n", -1).length != 4) {
-            return "Шаблон должен содержать ровно четыре строки.";
-        }
-
-        java.util.regex.Matcher matcher =
-                java.util.regex.Pattern.compile("\\{([^{}]*)\\}").matcher(value);
-
-        StringBuffer remaining = new StringBuffer();
-        while (matcher.find()) {
-            String variable = matcher.group(1);
-            if (!java.util.Set.of("ник", "ранг", "нарушитель", "причина").contains(variable)) {
-                return "Недопустимая переменная: {" + variable + "}";
-            }
-            matcher.appendReplacement(remaining, "");
-        }
-        matcher.appendTail(remaining);
-
-        if (remaining.indexOf("{") >= 0 || remaining.indexOf("}") >= 0) {
-            return "Найдены незакрытые фигурные скобки.";
-        }
-
-        return null;
-    }
-
     private static int readInt(Properties props, String key, int fallback, int min, int max) {
         try {
             int value = Integer.parseInt(props.getProperty(key, Integer.toString(fallback)).trim());
@@ -223,26 +179,6 @@ public final class ModSettings {
             moderNick = props.getProperty("moder_nick", "Nethrly_Hil").trim();
             String webhook = props.getProperty("discord_webhook_url", "").trim();
             discordWebhookUrl = isValidDiscordWebhookUrl(webhook) ? webhook : "";
-            evidenceTemplate = props.getProperty(
-                    "evidence_template", DEFAULT_EVIDENCE_TEMPLATE
-            ).replace("\\n", "\n");
-            String legacyDefault = "{ник}\n{ранг}\n{нарушитель} + {причина}\nприкрепил";
-            String previousDurationDefault =
-                    "{ник}\n{ранг}\n{нарушитель} + {срок} + {причина}\nприкрепил";
-            if (evidenceTemplate.equals(legacyDefault)
-                    || evidenceTemplate.equals(previousDurationDefault)) {
-                evidenceTemplate = DEFAULT_EVIDENCE_TEMPLATE;
-            } else {
-                evidenceTemplate = evidenceTemplate
-                        .replace("{нарушитель} + {срок} + {причина}",
-                                "{нарушитель} + {причина}")
-                        .replace("{срок} + ", "")
-                        .replace(" + {срок}", "")
-                        .replace("{срок}", "");
-            }
-            if (validateEvidenceTemplate(evidenceTemplate) != null) {
-                evidenceTemplate = DEFAULT_EVIDENCE_TEMPLATE;
-            }
         } catch (IOException error) {
             System.err.println("[NickTab] Could not load settings: " + error.getMessage());
         }
@@ -265,7 +201,6 @@ public final class ModSettings {
             props.setProperty("wipe_start_timestamp", Long.toString(wipeStartTimestamp));
             props.setProperty("moder_nick", moderNick);
             props.setProperty("discord_webhook_url", discordWebhookUrl);
-            props.setProperty("evidence_template", evidenceTemplate.replace("\n", "\\n"));
             try (var writer = Files.newBufferedWriter(FILE, StandardCharsets.UTF_8)) {
                 props.store(writer, "Nexium settings");
             }
