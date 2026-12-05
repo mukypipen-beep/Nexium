@@ -36,16 +36,16 @@ public final class Evidence {
 
         Thread worker = new Thread(() -> {
             if (!ClipboardUtil.copyText(text)) {
-                Notifier.show("Не удалось скопировать текст доказательства.");
+                Notifier.show("Не удалось скопировать текст");
                 return;
             }
 
             if (screenshot == null) {
-                Notifier.show("Текст доказательства скопирован. Свежий скриншот не найден.");
+                Notifier.show("Текст скопирован");
                 return;
             }
 
-            Notifier.show("Текст скопирован. Вставь его в Discord; через 5 секунд скопируется скриншот.");
+            Notifier.show("Текст скопирован");
 
             try {
                 Thread.sleep(IMAGE_COPY_DELAY_MS);
@@ -55,9 +55,9 @@ public final class Evidence {
             }
 
             if (ClipboardUtil.copyImage(screenshot)) {
-                Notifier.show("Скриншот скопирован. Теперь вставь его отдельным Ctrl+V.");
+                Notifier.show("Скриншот скопирован");
             } else {
-                Notifier.show("Текст скопирован, но не удалось скопировать скриншот.");
+                Notifier.show("Не удалось скопировать скриншот");
             }
         }, "nexium-evidence");
         worker.setDaemon(true);
