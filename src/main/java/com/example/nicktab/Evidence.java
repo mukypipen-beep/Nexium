@@ -14,6 +14,8 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 public final class Evidence {
+    private static final long IMAGE_COPY_DELAY_MS = 5_000L;
+
     private Evidence() {
     }
 
@@ -33,12 +35,29 @@ public final class Evidence {
         Path screenshot = latestFreshScreenshot();
 
         Thread worker = new Thread(() -> {
-            if (ClipboardUtil.copyTextAndFile(text, screenshot)) {
-                Notifier.show(screenshot == null
-                        ? "Скриншот не найден. Текст доказательства скопирован."
-                        : "Текст и скриншот скопированы. Вставь их в Discord.");
+            if (!ClipboardUtil.copyText(text)) {
+                Notifier.show("Не удалось скопировать текст доказательства.");
+                return;
+            }
+
+            if (screenshot == null) {
+                Notifier.show("Текст доказательства скопирован. Свежий скриншот не найден.");
+                return;
+            }
+
+            Notifier.show("Текст скопирован. Вставь его в Discord; через 5 секунд скопируется скриншот.");
+
+            try {
+                Thread.sleep(IMAGE_COPY_DELAY_MS);
+            } catch (InterruptedException error) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+
+            if (ClipboardUtil.copyImage(screenshot)) {
+                Notifier.show("Скриншот скопирован. Теперь вставь его отдельным Ctrl+V.");
             } else {
-                Notifier.show("Не удалось скопировать доказательство.");
+                Notifier.show("Текст скопирован, но не удалось скопировать скриншот.");
             }
         }, "nexium-evidence");
         worker.setDaemon(true);
@@ -152,7 +171,9 @@ public final class Evidence {
             Path newest = files
                     .filter(path -> path.getFileName().toString()
                             .toLowerCase(Locale.ROOT).endsWith(".png"))
-                    .max(Comparator.comparingLong(Evidence::modified))
+                    .filter(Files::isRegularFile)
+                    .max(Comparator.comparingLong(Evidence::modified)
+                            .thenComparing(path -> path.getFileName().toString()))
                     .orElse(null);
 
             if (newest == null
