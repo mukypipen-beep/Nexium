@@ -7,13 +7,12 @@ import net.minecraft.network.chat.Component;
 
 public final class SettingsScreen extends Screen {
     private static final String[] ACCENT_NAMES = {"Золото", "Синий", "Зелёный", "Красный", "Розовый"};
-    private static final String[] SIZE_NAMES = {"малое", "среднее", "большое"};
 
     private final Screen parent;
     private int px;
     private int py;
     private int pw;
-    private final int ph = 248;
+    private final int ph = 270;
 
     public SettingsScreen(Screen parent) {
         super(Component.literal("Nexium - Settings"));
@@ -57,23 +56,28 @@ public final class SettingsScreen extends Screen {
             ModSettings.setLightTheme(RulesScreen.lightTheme);
         });
 
-        toggle(3, "Размер окна: " + SIZE_NAMES[ModSettings.getWindowSize()],
-            () -> ModSettings.setWindowSize(ModSettings.getWindowSize() + 1));
-
-        toggle(4, "Цвет: " + ACCENT_NAMES[ModSettings.getAccent()],
+        toggle(3, "Цвет: " + ACCENT_NAMES[ModSettings.getAccent()],
             () -> ModSettings.setAccent(ModSettings.getAccent() + 1));
 
-        toggle(5, "Назад", () -> NexiumTabs.open(this, NexiumTabs.RULES));
+        addRenderableWidget(Button.builder(
+                Component.literal("Проверка модов"),
+                button -> minecraft.gui.setScreen(new ModCheckScreen(this))
+        ).bounds(px + 16, py + 128, pw - 32, 20).build());
 
         addRenderableWidget(Button.builder(
                 Component.literal("Шаблон доказательств"),
                 button -> minecraft.gui.setScreen(new EvidenceTemplateScreen(this))
-        ).bounds(px + 16, py + 150, pw - 32, 20).build());
+        ).bounds(px + 16, py + 156, pw - 32, 20).build());
 
         addRenderableWidget(Button.builder(
                 Component.literal("Статистика наказаний"),
                 button -> minecraft.gui.setScreen(new StatisticsScreen(this))
-        ).bounds(px + 16, py + 178, pw - 32, 20).build());
+        ).bounds(px + 16, py + 184, pw - 32, 20).build());
+
+        addRenderableWidget(Button.builder(
+                Component.literal("Назад"),
+                button -> NexiumTabs.open(this, NexiumTabs.RULES)
+        ).bounds(px + 16, py + 212, pw - 32, 20).build());
     }
 
     @Override
