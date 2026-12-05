@@ -37,7 +37,7 @@ public final class ModSettings {
     private static final String DEFAULT_EVIDENCE_TEMPLATE =
             "{ник}\n" +
             "{ранг}\n" +
-            "{нарушитель} + {срок} + {причина}\n" +
+            "{нарушитель} + {причина}\n" +
             "прикрепил";
     private static volatile String evidenceTemplate = DEFAULT_EVIDENCE_TEMPLATE;
 
@@ -152,7 +152,7 @@ public final class ModSettings {
         StringBuffer remaining = new StringBuffer();
         while (matcher.find()) {
             String variable = matcher.group(1);
-            if (!java.util.Set.of("ник", "ранг", "нарушитель", "срок", "причина").contains(variable)) {
+            if (!java.util.Set.of("ник", "ранг", "нарушитель", "причина").contains(variable)) {
                 return "Недопустимая переменная: {" + variable + "}";
             }
             matcher.appendReplacement(remaining, "");
@@ -207,8 +207,18 @@ public final class ModSettings {
                     "evidence_template", DEFAULT_EVIDENCE_TEMPLATE
             ).replace("\\n", "\n");
             String legacyDefault = "{ник}\n{ранг}\n{нарушитель} + {причина}\nприкрепил";
-            if (evidenceTemplate.equals(legacyDefault)) {
+            String previousDurationDefault =
+                    "{ник}\n{ранг}\n{нарушитель} + {срок} + {причина}\nприкрепил";
+            if (evidenceTemplate.equals(legacyDefault)
+                    || evidenceTemplate.equals(previousDurationDefault)) {
                 evidenceTemplate = DEFAULT_EVIDENCE_TEMPLATE;
+            } else {
+                evidenceTemplate = evidenceTemplate
+                        .replace("{нарушитель} + {срок} + {причина}",
+                                "{нарушитель} + {причина}")
+                        .replace("{срок} + ", "")
+                        .replace(" + {срок}", "")
+                        .replace("{срок}", "");
             }
             if (validateEvidenceTemplate(evidenceTemplate) != null) {
                 evidenceTemplate = DEFAULT_EVIDENCE_TEMPLATE;
