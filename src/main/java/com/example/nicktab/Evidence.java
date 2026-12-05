@@ -8,7 +8,9 @@ import net.minecraft.client.multiplayer.PlayerInfo;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -32,16 +34,10 @@ public final class Evidence {
         String text = buildText(
                 ownNick(), ownRank(), parsed[0], parsed[3]
         );
-        Path screenshot = latestFreshScreenshot();
 
         Thread worker = new Thread(() -> {
             if (!ClipboardUtil.copyText(text)) {
                 Notifier.show("Не удалось скопировать текст");
-                return;
-            }
-
-            if (screenshot == null) {
-                Notifier.show("Текст скопирован");
                 return;
             }
 
@@ -54,10 +50,12 @@ public final class Evidence {
                 return;
             }
 
-            if (ClipboardUtil.copyImage(screenshot)) {
+            // Select the screenshot only after the delay, not when the command is typed.
+            // This avoids capturing an older file while Minecraft is still writing a new one.
+            if (copyLatestFreshScreenshot()) {
                 Notifier.show("Скриншот скопирован");
             } else {
-                Notifier.show("Не удалось скопировать скриншот");
+                Notifier.show("Не удалось найти или скопировать скриншот");
             }
         }, "nexium-evidence");
         worker.setDaemon(true);
@@ -158,32 +156,52 @@ public final class Evidence {
         return null;
     }
 
-    private static Path latestFreshScreenshot() {
+    private static boolean copyLatestFreshScreenshot() {
         Path dir = FabricLoader.getInstance().getGameDir().resolve("screenshots");
 
         if (!Files.isDirectory(dir)) {
-            return null;
+            return false;
         }
 
         long maxAge = Math.max(1, ModSettings.getEvidenceMaxAgeMinutes()) * 60_000L;
+        long now = System.currentTimeMillis();
 
         try (Stream<Path> files = Files.list(dir)) {
-            Path newest = files
+            List<Path> candidates = files
                     .filter(path -> path.getFileName().toString()
                             .toLowerCase(Locale.ROOT).endsWith(".png"))
                     .filter(Files::isRegularFile)
-                    .max(Comparator.comparingLong(Evidence::modified)
-                            .thenComparing(path -> path.getFileName().toString()))
-                    .orElse(null);
+                    .sorted(Comparator
+                            .comparingLong(Evidence::created)
+                            .thenComparingLong(Evidence::modified)
+                            .thenComparing(path -> path.getFileName().toString())
+                            .reversed())
+                    .toList();
 
-            if (newest == null
-                    || System.currentTimeMillis() - modified(newest) > maxAge) {
-                return null;
+            for (Path candidate : candidates) {
+                long timestamp = Math.max(created(candidate), modified(candidate));
+                if (timestamp <= 0L || now - timestamp > maxAge) {
+                    continue;
+                }
+
+                // If the newest PNG is incomplete or unreadable, try the next newest one.
+                if (ClipboardUtil.copyImage(candidate)) {
+                    return true;
+                }
             }
-
-            return newest;
         } catch (IOException error) {
-            return null;
+            System.err.println("[Nexium] Could not list screenshots: " + error);
+        }
+
+        return false;
+    }
+
+    private static long created(Path path) {
+        try {
+            return Files.readAttributes(path, BasicFileAttributes.class)
+                    .creationTime().toMillis();
+        } catch (IOException | UnsupportedOperationException error) {
+            return modified(path);
         }
     }
 
