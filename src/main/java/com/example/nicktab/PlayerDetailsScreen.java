@@ -39,8 +39,8 @@ public final class PlayerDetailsScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = ModSettings.panelWidth(width);
-        ph = Math.min(height - 16, Math.max(360, ModSettings.panelHeight(height)));
+        pw = Math.min(540, Math.max(360, width - 24));
+        ph = Math.min(350, height - 16);
         px = (width - pw) / 2;
         py = (height - ph) / 2;
 
