@@ -28,7 +28,15 @@ final class NexiumTabs {
         }
 
         ModSettings.setLastTab(selected);
-        Minecraft.getInstance().gui.setScreen(create(tab));
+        Screen next = switch (selected) {
+            case SETTINGS -> new SettingsScreen(from);
+            case MODS -> new ModCheckScreen(from);
+            case RULES -> new RulesScreen(root, true);
+            case JOURNAL -> new JournalScreen(root);
+            case SCREENSHOTS -> new ScreenshotsScreen(root);
+            default -> new SettingsScreen(from);
+        };
+        Minecraft.getInstance().gui.setScreen(next);
     }
 
     private static Screen create(int tab) {
