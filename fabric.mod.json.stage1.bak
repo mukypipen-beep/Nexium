@@ -1,0 +1,25 @@
+{
+  "icon": "assets/nicktab/icon.png",
+  "schemaVersion": 1,
+  "id": "nicktab",
+  "version": "${version}",
+  "name": "Nexium",
+  "description": "Client-side command suggestions and a server rules viewer.",
+  "authors": ["You"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.example.nicktab.NickTabClient"
+    ]
+  },
+  "mixins": [
+    "nicktab.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "~26.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

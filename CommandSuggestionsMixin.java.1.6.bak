@@ -1,0 +1,89 @@
+package com.example.nicktab.mixin;
+
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.ParseResults;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.CommandSuggestions;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+
+/**
+ * Добавляет ники игроков онлайн в подсказки Tab для первого аргумента
+ * выбранных команд (/tp, /ban, /mute, /tempmute ...).
+ * Подсказки сервера при этом сохраняются и объединяются с нашими.
+ */
+@Mixin(CommandSuggestions.class)
+public abstract class CommandSuggestionsMixin {
+
+    // Команды без "/", маленькими буквами. Добавляйте свои.
+    private static final Set<String> NICKTAB_COMMANDS = Set.of(
+            "tp", "tpa", "tpahere", "tphere", "teleport", "tpo",
+            "ban", "tempban", "unban", "ipban", "banip",
+            "mute", "tempmute", "unmute",
+            "kick", "warn", "tempwarn", "unwarn",
+            "jail", "unjail", "freeze", "unfreeze",
+            "history", "checkban", "checkmute", "check", "invsee", "ec", "dupeip"
+    );
+
+    @WrapOperation(
+            method = "updateCommandInfo",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lcom/mojang/brigadier/CommandDispatcher;getCompletionSuggestions(Lcom/mojang/brigadier/ParseResults;I)Ljava/util/concurrent/CompletableFuture;"
+            )
+    )
+    private CompletableFuture<Suggestions> nicktab$addNicknames(
+            CommandDispatcher<?> dispatcher,
+            ParseResults<?> parse,
+            int cursor,
+            Operation<CompletableFuture<Suggestions>> original
+    ) {
+        CompletableFuture<Suggestions> serverSide = original.call(dispatcher, parse, cursor);
+
+        String full = parse.getReader().getString();
+        String text = cursor >= 0 && cursor <= full.length() ? full.substring(0, cursor) : full;
+
+        int offset = text.startsWith("/") ? 1 : 0;
+        int firstSpace = text.indexOf(' ');
+        if (firstSpace == -1) {
+            return serverSide;                  // ещё пишется сама команда
+        }
+        if (text.indexOf(' ', firstSpace + 1) != -1) {
+            return serverSide;                  // подсказываем только 1-й аргумент
+        }
+
+        String label = text.substring(offset, firstSpace).toLowerCase(Locale.ROOT);
+        int colon = label.indexOf(':');
+        if (colon != -1) {
+            label = label.substring(colon + 1); // minecraft:tp, essentials:ban ...
+        }
+        if (!NICKTAB_COMMANDS.contains(label)) {
+            return serverSide;
+        }
+
+        ClientPacketListener connection = Minecraft.getInstance().getConnection();
+        if (connection == null) {
+            return serverSide;
+        }
+
+        SuggestionsBuilder builder = new SuggestionsBuilder(text, firstSpace + 1);
+        for (PlayerInfo info : connection.getOnlinePlayers()) {
+            builder.suggest(info.getProfile().name());
+        }
+        CompletableFuture<Suggestions> ours = builder.buildFuture();
+
+        final String finalText = text;
+        return ours;
+    }
+}

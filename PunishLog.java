@@ -1,0 +1,327 @@
+package com.example.nicktab;
+
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+public final class PunishLog {
+    private static final Set<String> PUNISH_COMMANDS = Set.of(
+            "ban", "tempban", "ipban", "banip",
+            "mute", "tempmute", "kick", "warn", "tempwarn",
+            "jail", "freeze"
+    );
+
+    private static final Set<String> TIMED_COMMANDS =
+            Set.of("tempban", "tempmute", "tempwarn");
+
+    private static final Path FILE = FabricLoader.getInstance()
+            .getConfigDir().resolve("nicktab-journal.txt");
+
+    private static final LinkedList<PlayerStamp> PLAYERS = new LinkedList<>();
+    private static final LinkedList<Punishment> EVENTS = new LinkedList<>();
+
+    public static final class Punishment {
+        public final String nick;
+        public final String command;
+        public final String duration;
+        public final String reason;
+        public final long timestamp;
+        public final long expiresAt;
+
+        private Punishment(String nick, String command, String duration,
+                           String reason, long timestamp, long expiresAt) {
+            this.nick = nick;
+            this.command = command;
+            this.duration = duration;
+            this.reason = reason;
+            this.timestamp = timestamp;
+            this.expiresAt = expiresAt;
+        }
+
+        public boolean isBan() {
+            return Set.of("ban", "tempban", "ipban", "banip").contains(command);
+        }
+
+        public boolean isMute() {
+            return Set.of("mute", "tempmute").contains(command);
+        }
+
+        public boolean isPermanent() {
+            return Set.of("ban", "ipban", "banip", "mute").contains(command);
+        }
+
+        public boolean hasExpiry() {
+            return expiresAt > 0L;
+        }
+
+        public boolean isExpired() {
+            return hasExpiry() && System.currentTimeMillis() >= expiresAt;
+        }
+    }
+
+    private static final class PlayerStamp {
+        final String nick;
+        final long timestamp;
+
+        PlayerStamp(String nick, long timestamp) {
+            this.nick = nick;
+            this.timestamp = timestamp;
+        }
+    }
+
+    static {
+        load();
+    }
+
+    private PunishLog() {
+    }
+
+    private static List<String> tokenize(String input) {
+        List<String> result = new ArrayList<>();
+        Matcher matcher = Pattern.compile("\"([^\"]*)\"|'([^']*)'|(\\S+)").matcher(input);
+        while (matcher.find()) {
+            if (matcher.group(1) != null) result.add(matcher.group(1));
+            else if (matcher.group(2) != null) result.add(matcher.group(2));
+            else result.add(matcher.group(3));
+        }
+        return result;
+    }
+
+    public static String[] parse(String message) {
+        if (message == null) return null;
+
+        String trimmed = message.trim();
+        if (!trimmed.startsWith("/")) return null;
+
+        List<String> parts = tokenize(trimmed.substring(1));
+        if (parts.size() < 2) return null;
+
+        String command = parts.get(0).toLowerCase(Locale.ROOT);
+        int colon = command.lastIndexOf(':');
+        if (colon >= 0) command = command.substring(colon + 1);
+
+        if (!PUNISH_COMMANDS.contains(command)) return null;
+
+        String nick = parts.get(1).trim();
+        if (nick.isEmpty() || nick.startsWith("@") || nick.startsWith("~")) {
+            return null;
+        }
+
+        int reasonIndex = TIMED_COMMANDS.contains(command) ? 3 : 2;
+        String duration = TIMED_COMMANDS.contains(command) && parts.size() > 2
+                ? parts.get(2) : "";
+
+        String reason = parts.size() > reasonIndex
+                ? String.join(" ", parts.subList(reasonIndex, parts.size()))
+                : "";
+
+        return new String[] {nick, command, duration, reason};
+    }
+
+    private static long calculateExpiry(String duration, long timestamp) {
+        if (duration == null || duration.isBlank()) return 0L;
+
+        Matcher matcher = Pattern.compile("(?i)^(\\d+)(s|m|h|d|w|mo|y)$")
+                .matcher(duration.trim());
+
+        if (!matcher.matches()) return 0L;
+
+        try {
+            long amount = Long.parseLong(matcher.group(1));
+            String unit = matcher.group(2).toLowerCase(Locale.ROOT);
+
+            long seconds = switch (unit) {
+                case "s" -> amount;
+                case "m" -> Math.multiplyExact(amount, 60L);
+                case "h" -> Math.multiplyExact(amount, 3600L);
+                case "d" -> Math.multiplyExact(amount, 86400L);
+                case "w" -> Math.multiplyExact(amount, 604800L);
+                case "mo" -> Math.multiplyExact(amount, 2592000L);
+                case "y" -> Math.multiplyExact(amount, 31536000L);
+                default -> 0L;
+            };
+
+            return Math.addExact(timestamp, Math.multiplyExact(seconds, 1000L));
+        } catch (ArithmeticException error) {
+            return 0L;
+        }
+    }
+
+    public static synchronized void recordFromCommand(String message) {
+        String[] parsed = parse(message);
+        if (parsed == null) return;
+
+        String nick = parsed[0];
+        String command = parsed[1];
+        String duration = parsed[2];
+        String reason = parsed[3];
+        long now = System.currentTimeMillis();
+        long expiry = TIMED_COMMANDS.contains(command)
+                ? calculateExpiry(duration, now) : 0L;
+
+        EVENTS.addFirst(new Punishment(
+                nick, command, duration, reason, now, expiry
+        ));
+
+        PLAYERS.removeIf(player -> player.nick.equalsIgnoreCase(nick));
+        PLAYERS.addFirst(new PlayerStamp(nick, now));
+        save();
+    }
+
+    public static synchronized List<String> recent() {
+        List<String> result = new ArrayList<>();
+        for (PlayerStamp player : PLAYERS) result.add(player.nick);
+        return result;
+    }
+
+    public static synchronized long timestampFor(String nick) {
+        for (PlayerStamp player : PLAYERS) {
+            if (player.nick.equalsIgnoreCase(nick)) return player.timestamp;
+        }
+        return 0L;
+    }
+
+    public static synchronized List<Punishment> punishmentsFor(String nick) {
+        List<Punishment> result = new ArrayList<>();
+        for (Punishment event : EVENTS) {
+            if (event.nick.equalsIgnoreCase(nick)) result.add(event);
+        }
+        return result;
+    }
+
+    public static synchronized int countBans(String nick) {
+        int count = 0;
+        for (Punishment event : EVENTS) {
+            if (event.nick.equalsIgnoreCase(nick) && event.isBan()) count++;
+        }
+        return count;
+    }
+
+    public static synchronized int countMutes(String nick) {
+        int count = 0;
+        for (Punishment event : EVENTS) {
+            if (event.nick.equalsIgnoreCase(nick) && event.isMute()) count++;
+        }
+        return count;
+    }
+
+    public static synchronized void clear() {
+        PLAYERS.clear();
+        EVENTS.clear();
+        save();
+    }
+
+    private static String encode(String value) {
+        return Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(value.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String decode(String value) {
+        try {
+            return new String(Base64.getUrlDecoder().decode(value),
+                    StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException error) {
+            return "";
+        }
+    }
+
+    private static synchronized void load() {
+        if (!Files.exists(FILE)) return;
+
+        LinkedHashMap<String, Long> legacy = new LinkedHashMap<>();
+
+        try {
+            for (String line : Files.readAllLines(FILE, StandardCharsets.UTF_8)) {
+                if (line.isBlank()) continue;
+
+                String[] fields = line.split("\\|", -1);
+
+                if (fields.length == 7 && fields[0].equals("E")) {
+                    String nick = decode(fields[1]);
+                    String command = decode(fields[2]);
+                    String duration = decode(fields[3]);
+                    String reason = decode(fields[4]);
+
+                    try {
+                        long timestamp = Long.parseLong(fields[5]);
+                        long expiry = Long.parseLong(fields[6]);
+
+                        if (!nick.isBlank()) {
+                            EVENTS.add(new Punishment(nick, command, duration,
+                                    reason, timestamp, expiry));
+                            legacy.merge(nick, timestamp, Math::max);
+                        }
+                    } catch (NumberFormatException ignored) {
+                    }
+                } else if (fields.length == 3 && fields[0].equals("P")) {
+                    String nick = decode(fields[1]);
+                    try {
+                        long timestamp = Long.parseLong(fields[2]);
+                        if (!nick.isBlank()) legacy.merge(nick, timestamp, Math::max);
+                    } catch (NumberFormatException ignored) {
+                    }
+                } else {
+                    // Старый формат: ник|время или просто ник.
+                    int separator = line.lastIndexOf('|');
+                    String nick = separator >= 0
+                            ? line.substring(0, separator) : line;
+                    long timestamp = 0L;
+
+                    if (separator >= 0) {
+                        try {
+                            timestamp = Long.parseLong(line.substring(separator + 1));
+                        } catch (NumberFormatException ignored) {
+                        }
+                    }
+
+                    if (!nick.isBlank()) legacy.merge(nick, timestamp, Math::max);
+                }
+            }
+        } catch (IOException error) {
+            System.err.println("[NickTab] Could not load journal: " + error.getMessage());
+        }
+
+        legacy.entrySet().stream()
+                .sorted((a, b) -> Long.compare(b.getValue(), a.getValue()))
+                .forEach(entry -> PLAYERS.add(
+                        new PlayerStamp(entry.getKey(), entry.getValue())
+                ));
+    }
+
+    private static synchronized void save() {
+        try {
+            Files.createDirectories(FILE.getParent());
+            List<String> lines = new ArrayList<>();
+
+            for (PlayerStamp player : PLAYERS) {
+                lines.add("P|" + encode(player.nick) + "|" + player.timestamp);
+            }
+
+            for (Punishment event : EVENTS) {
+                lines.add("E|" + encode(event.nick)
+                        + "|" + encode(event.command)
+                        + "|" + encode(event.duration)
+                        + "|" + encode(event.reason)
+                        + "|" + event.timestamp
+                        + "|" + event.expiresAt);
+            }
+
+            Files.write(FILE, lines, StandardCharsets.UTF_8);
+        } catch (IOException error) {
+            System.err.println("[NickTab] Could not save journal: " + error.getMessage());
+        }
+    }
+}
