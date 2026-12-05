@@ -1,0 +1,295 @@
+﻿Folder PATH listing
+Volume serial number is 0071-7E6A
+D:.
+|   build.gradle
+|   build.gradle.1.8.bak
+|   build.gradle.1.9.bak
+|   gradle.properties
+|   gradle.properties.1.10.bak
+|   gradle.properties.1.11.bak
+|   gradle.properties.1.12.bak
+|   gradle.properties.1.13.bak
+|   gradle.properties.1.14.bak
+|   gradle.properties.1.15.bak
+|   gradle.properties.1.8.bak
+|   gradle.properties.1.9.bak
+|   gradlew
+|   gradlew.bat
+|   nexium_sources.txt
+|   nexium_structure.txt
+|   nicktab_1_7_patch.ps1
+|   nicktab_keyboard_patch.ps1
+|   nicktab_keyboard_patch_v2.ps1
+|   nicktab_rules_menu_patch.ps1
+|   settings.gradle
+|   
++---.gradle
+|   |   file-system.probe
+|   |   
+|   +---9.5.1
+|   |   |   gc.properties
+|   |   |   
+|   |   +---checksums
+|   |   |       checksums.lock
+|   |   |       md5-checksums.bin
+|   |   |       sha1-checksums.bin
+|   |   |       
+|   |   +---executionHistory
+|   |   |       executionHistory.bin
+|   |   |       executionHistory.lock
+|   |   |       
+|   |   +---expanded
+|   |   +---fileChanges
+|   |   |       last-build.bin
+|   |   |       
+|   |   +---fileHashes
+|   |   |       fileHashes.bin
+|   |   |       fileHashes.lock
+|   |   |       resourceHashesCache.bin
+|   |   |       
+|   |   \---vcsMetadata
+|   +---buildOutputCleanup
+|   |       buildOutputCleanup.lock
+|   |       cache.properties
+|   |       outputFiles.bin
+|   |       
+|   +---loom-cache
+|   |   |   launch.cfg
+|   |   |   log4j.xml
+|   |   |   
+|   |   +---minecraftMaven
+|   |   |   \---net
+|   |   |       \---minecraft
+|   |   |           \---minecraft-merged-201bed67e3
+|   |   |               \---26.2
+|   |   |                       minecraft-merged-201bed67e3-26.2.jar
+|   |   |                       minecraft-merged-201bed67e3-26.2.jar.backup
+|   |   |                       minecraft-merged-201bed67e3-26.2.pom
+|   |   |                       
+|   |   +---natives
+|   |   |   \---26.2
+|   |   +---remapped_mods
+|   |   \---source_mappings
+|   |           201bed67e31d50eec1ed468959ff0370e42827af.tiny
+|   |           empty.tiny
+|   |           
+|   \---vcs-1
+|           gc.properties
+|           
++---.idea
+|   \---runConfigurations
+|           Minecraft_Client.xml
+|           Minecraft_Server.xml
+|           
++---build
+|   +---classes
+|   |   \---java
+|   |       \---main
+|   |           \---com
+|   |               \---example
+|   |                   \---nicktab
+|   |                       |   ChatNickTracker.class
+|   |                       |   ClipboardUtil$Payload.class
+|   |                       |   ClipboardUtil.class
+|   |                       |   Evidence.class
+|   |                       |   JournalScreen.class
+|   |                       |   KeyboardLayoutSwitcher.class
+|   |                       |   ModCheckScreen.class
+|   |                       |   ModScanner$Hit.class
+|   |                       |   ModScanner.class
+|   |                       |   ModSettings.class
+|   |                       |   NexiumTabs.class
+|   |                       |   NickHistory.class
+|   |                       |   NickRegistry.class
+|   |                       |   NickTabClient.class
+|   |                       |   Notifier.class
+|   |                       |   PunishLog.class
+|   |                       |   RulesScreen$CopyTarget.class
+|   |                       |   RulesScreen$RuleParts.class
+|   |                       |   RulesScreen$StyledLine.class
+|   |                       |   RulesScreen.class
+|   |                       |   ScreenshotsScreen$Tile.class
+|   |                       |   ScreenshotsScreen.class
+|   |                       |   SettingsScreen.class
+|   |                       |   UiTheme.class
+|   |                       |   
+|   |                       \---mixin
+|   |                               ChatScreenMixin.class
+|   |                               CommandSuggestionsMixin.class
+|   |                               GuiManagerMixin.class
+|   |                               
+|   +---generated
+|   |   \---sources
+|   |       +---annotationProcessor
+|   |       |   \---java
+|   |       |       \---main
+|   |       \---headers
+|   |           \---java
+|   |               \---main
+|   +---libs
+|   |       nexium-1.16-sources.jar
+|   |       nexium-1.16.jar
+|   |       
+|   +---loom-cache
+|   +---processIncludeJars
+|   +---reports
+|   |   \---problems
+|   |           problems-report.html
+|   |           
+|   +---resources
+|   |   \---main
+|   |       |   fabric.mod.json
+|   |       |   fabric.mod.json.1.14.bak
+|   |       |   fabric.mod.json.1.8.bak
+|   |       |   fabric.mod.json.1.9.bak
+|   |       |   fabric.mod.json.icon.bak
+|   |       |   fabric.mod.json.stage1.bak
+|   |       |   nicktab.mixins.json
+|   |       |   nicktab.mixins.json.1.6.bak
+|   |       |   nicktab.mixins.json.nobutton.bak
+|   |       |   nicktab.mixins.json.stage1.bak
+|   |       |   
+|   |       \---assets
+|   |           \---nicktab
+|   |               |   icon.png
+|   |               |   
+|   |               +---lang
+|   |               |       en_us.json
+|   |               |       ru_ru.json
+|   |               |       
+|   |               \---textures
+|   |                   \---gui
+|   \---tmp
+|       +---compileJava
+|       |   |   previous-compilation-data.bin
+|       |   |   
+|       |   \---compileTransaction
+|       |       +---backup-dir
+|       |       \---stash-dir
+|       |               ChatNickTracker.class.uniqueId13
+|       |               ChatScreenMixin.class.uniqueId17
+|       |               CommandSuggestionsMixin.class.uniqueId5
+|       |               Evidence.class.uniqueId3
+|       |               GuiManagerMixin.class.uniqueId10
+|       |               JournalScreen.class.uniqueId4
+|       |               ModCheckScreen.class.uniqueId12
+|       |               ModSettings.class.uniqueId8
+|       |               NexiumTabs.class.uniqueId6
+|       |               NickTabClient.class.uniqueId0
+|       |               RulesScreen$CopyTarget.class.uniqueId11
+|       |               RulesScreen$RuleParts.class.uniqueId14
+|       |               RulesScreen$StyledLine.class.uniqueId15
+|       |               RulesScreen.class.uniqueId7
+|       |               ScreenshotsScreen$Tile.class.uniqueId1
+|       |               ScreenshotsScreen.class.uniqueId2
+|       |               SettingsScreen.class.uniqueId9
+|       |               UiTheme.class.uniqueId16
+|       |               
+|       +---jar
+|       |       MANIFEST.MF
+|       |       
+|       \---sourcesJar
+|               MANIFEST.MF
+|               
++---gradle
+|   \---wrapper
+|           gradle-wrapper.jar
+|           gradle-wrapper.properties
+|           
++---run
+|   \---resources
+\---src
+    \---main
+        +---java
+        |   \---com
+        |       \---example
+        |           \---nicktab
+        |               |   ChatNickTracker.java
+        |               |   ClipboardUtil.java
+        |               |   Evidence.java
+        |               |   JournalScreen.java
+        |               |   JournalScreen.java.stage3.bak
+        |               |   JournalScreen.java.stage4.bak
+        |               |   KeyboardLayoutSwitcher.java
+        |               |   ModCheckScreen.java
+        |               |   ModCheckScreen.java.stage3.bak
+        |               |   ModCheckScreen.java.stage4.bak
+        |               |   ModScanner.java
+        |               |   ModSettings.java
+        |               |   ModSettings.java.engtoggle.bak
+        |               |   ModSettings.java.stage1.bak
+        |               |   ModSettings.java.stage3.bak
+        |               |   ModSettings.java.state.bak
+        |               |   NexiumTabs.java
+        |               |   NickHistory.java
+        |               |   NickRegistry.java
+        |               |   NickTabClient.java
+        |               |   NickTabClient.java.stage1.bak
+        |               |   Notifier.java
+        |               |   PunishLog.java
+        |               |   RulesScreen.java
+        |               |   RulesScreen.java.1.10.bak
+        |               |   RulesScreen.java.1.11.bak
+        |               |   RulesScreen.java.1.12.bak
+        |               |   RulesScreen.java.1.13.bak
+        |               |   RulesScreen.java.1.14.bak
+        |               |   RulesScreen.java.1.15.bak
+        |               |   RulesScreen.java.1.16.bak
+        |               |   RulesScreen.java.cards.bak
+        |               |   RulesScreen.java.engtoggle.bak
+        |               |   RulesScreen.java.fix.bak
+        |               |   RulesScreen.java.fix2.bak
+        |               |   RulesScreen.java.menu.bak
+        |               |   RulesScreen.java.modtoggle.bak
+        |               |   RulesScreen.java.remember.bak
+        |               |   RulesScreen.java.size.bak
+        |               |   RulesScreen.java.stage1.bak
+        |               |   RulesScreen.java.stage2.bak
+        |               |   RulesScreen.java.stage3.bak
+        |               |   RulesScreen.java.stage4.bak
+        |               |   RulesScreen.java.state.bak
+        |               |   RulesScreen.java.tab.bak
+        |               |   RulesScreen.java.ui.bak
+        |               |   ScreenshotsScreen.java
+        |               |   ScreenshotsScreen.java.stage3.bak
+        |               |   ScreenshotsScreen.java.stage4.bak
+        |               |   SettingsScreen.java
+        |               |   SettingsScreen.java.stage3.bak
+        |               |   SettingsScreen.java.stage4.bak
+        |               |   UiTheme.java
+        |               |   
+        |               \---mixin
+        |                       ChatScreenMixin.java
+        |                       ChatScreenMixin.java.modtoggle.bak
+        |                       ChatScreenMixin.java.stage1.bak
+        |                       CommandSuggestionsMixin.java
+        |                       CommandSuggestionsMixin.java.1.6.bak
+        |                       CommandSuggestionsMixin.java.modtoggle.bak
+        |                       CommandSuggestionsMixin.java.stage1.bak
+        |                       GuiManagerMixin.java
+        |                       GuiManagerMixin.java.engtoggle.bak
+        |                       GuiManagerMixin.java.modtoggle.bak
+        |                       PauseScreenMixin.java.nobutton.bak
+        |                       
+        \---resources
+            |   fabric.mod.json
+            |   fabric.mod.json.1.14.bak
+            |   fabric.mod.json.1.8.bak
+            |   fabric.mod.json.1.9.bak
+            |   fabric.mod.json.icon.bak
+            |   fabric.mod.json.stage1.bak
+            |   nicktab.mixins.json
+            |   nicktab.mixins.json.1.6.bak
+            |   nicktab.mixins.json.nobutton.bak
+            |   nicktab.mixins.json.stage1.bak
+            |   
+            \---assets
+                \---nicktab
+                    |   icon.png
+                    |   
+                    +---lang
+                    |       en_us.json
+                    |       ru_ru.json
+                    |       
+                    \---textures
+                        \---gui
