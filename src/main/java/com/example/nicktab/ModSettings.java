@@ -206,6 +206,10 @@ public final class ModSettings {
             evidenceTemplate = props.getProperty(
                     "evidence_template", DEFAULT_EVIDENCE_TEMPLATE
             ).replace("\\n", "\n");
+            String legacyDefault = "{ник}\n{ранг}\n{нарушитель} + {причина}\nприкрепил";
+            if (evidenceTemplate.equals(legacyDefault)) {
+                evidenceTemplate = DEFAULT_EVIDENCE_TEMPLATE;
+            }
             if (validateEvidenceTemplate(evidenceTemplate) != null) {
                 evidenceTemplate = DEFAULT_EVIDENCE_TEMPLATE;
             }
