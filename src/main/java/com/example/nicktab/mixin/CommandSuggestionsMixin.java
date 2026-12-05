@@ -30,10 +30,19 @@ import java.util.concurrent.CompletableFuture;
 public abstract class CommandSuggestionsMixin {
     private static final Set<String> NICKTAB_COMMANDS = Set.of(
         "tp", "tpa", "tpahere", "tphere", "teleport", "tpo",
-        "ban", "tempban", "unban", "ipban", "banip",
+        "ban", "tempban", "unban", "ipban", "banip", "muteip", "ipmute", "dupeip",
         "mute", "tempmute", "unmute",
         "kick", "warn", "tempwarn", "unwarn",
         "jail", "unjail", "freeze", "unfreeze",
+        "history", "checkban", "checkmute", "check", "invsee", "ec"
+    );
+
+    private static final Set<String> ADMIN_COMMANDS = Set.of(
+        "ban", "mute", "banip", "ipban", "muteip", "ipmute",
+        "tempban", "tempmute", "kick", "warn", "tempwarn",
+        "unban", "unmute", "unwarn", "jail", "unjail",
+        "freeze", "unfreeze", "dupeip",
+        "tp", "tpa", "tpahere", "tphere", "teleport", "tpo",
         "history", "checkban", "checkmute", "check", "invsee", "ec"
     );
 
@@ -67,6 +76,10 @@ public abstract class CommandSuggestionsMixin {
         int commandStart = text.startsWith("/") ? 1 : 0;
         int firstSpace = text.indexOf(' ', commandStart);
         if (firstSpace < 0) {
+            if (text.startsWith("/")) {
+                return original.call(dispatcher, parse, cursor)
+                    .thenApply(CommandSuggestionsMixin::sortAdminCommandsFirst);
+            }
             return original.call(dispatcher, parse, cursor);
         }
 
@@ -160,6 +173,26 @@ public abstract class CommandSuggestionsMixin {
             .toList();
 
         return CompletableFuture.completedFuture(buildSuggestions(text, durationStart, durations));
+    }
+
+    private static Suggestions sortAdminCommandsFirst(Suggestions suggestions) {
+        List<Suggestion> sorted = new ArrayList<>(suggestions.getList());
+        sorted.sort(Comparator.comparingInt(suggestion -> {
+            String command = suggestion.getText();
+            if (command.startsWith("/")) {
+                command = command.substring(1);
+            }
+            int space = command.indexOf(' ');
+            if (space >= 0) {
+                command = command.substring(0, space);
+            }
+            int colon = command.lastIndexOf(':');
+            if (colon >= 0) {
+                command = command.substring(colon + 1);
+            }
+            return ADMIN_COMMANDS.contains(command.toLowerCase(Locale.ROOT)) ? 0 : 1;
+        }));
+        return new Suggestions(suggestions.getRange(), sorted);
     }
 
     private static List<String> getCachedPlayerNames(ClientPacketListener connection) {
