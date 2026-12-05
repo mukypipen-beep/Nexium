@@ -225,7 +225,7 @@ public final class ModSettings {
             discordWebhookUrl = isValidDiscordWebhookUrl(webhook) ? webhook : "";
             evidenceTemplate = props.getProperty(
                     "evidence_template", DEFAULT_EVIDENCE_TEMPLATE
-            ).replace("\n", "\\n");
+            ).replace("\\n", "\n");
             String legacyDefault = "{ник}\n{ранг}\n{нарушитель} + {причина}\nприкрепил";
             String previousDurationDefault =
                     "{ник}\n{ранг}\n{нарушитель} + {срок} + {причина}\nприкрепил";
