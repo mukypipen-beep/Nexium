@@ -10,9 +10,11 @@ final class NexiumTabs {
     static final int MODS = 3;
     static final int SETTINGS = 4;
     static final int HOME = 5;
+
     static Screen root;
 
-    private NexiumTabs() { }
+    private NexiumTabs() {
+    }
 
     static Screen restore(Screen parent) {
         root = parent;
@@ -22,16 +24,20 @@ final class NexiumTabs {
 
     static void open(Screen from, int tab) {
         int selected = Math.max(RULES, Math.min(HOME, tab));
-        if (from instanceof ScreenshotsScreen shots) shots.shutdown();
+        if (from instanceof ScreenshotsScreen shots) {
+            shots.shutdown();
+        }
+
         ModSettings.setLastTab(selected);
+        Screen home = new HomeScreen(root);
         Screen next = switch (selected) {
-            case HOME -> new HomeScreen(root);
-            case SETTINGS -> new SettingsScreen(from);
-            case MODS -> new ModCheckScreen(from);
-            case RULES -> new RulesScreen(root, true);
-            case JOURNAL -> new JournalScreen(root);
-            case SCREENSHOTS -> new ScreenshotsScreen(root);
-            default -> new HomeScreen(root);
+            case HOME -> home;
+            case SETTINGS -> new SettingsScreen(home);
+            case MODS -> new ModCheckScreen(new SettingsScreen(home));
+            case RULES -> new RulesScreen(home, true);
+            case JOURNAL -> new JournalScreen(home);
+            case SCREENSHOTS -> new ScreenshotsScreen(home);
+            default -> home;
         };
         Minecraft.getInstance().gui.setScreen(next);
     }
