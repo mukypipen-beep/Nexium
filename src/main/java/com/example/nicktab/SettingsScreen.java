@@ -7,12 +7,9 @@ import net.minecraft.network.chat.Component;
 
 public final class SettingsScreen extends Screen {
     private static final String[] ACCENT_NAMES = {"Золото", "Синий", "Зелёный", "Красный", "Розовый"};
-
     private final Screen parent;
-    private int px;
-    private int py;
-    private int pw;
-    private final int ph = 278;
+    private int px, py, pw;
+    private final int ph = 344;
 
     public SettingsScreen(Screen parent) {
         super(Component.literal("Nexium - Settings"));
@@ -27,72 +24,46 @@ public final class SettingsScreen extends Screen {
         rebuild();
     }
 
-    private static String onOff(boolean value) {
-        return value ? "вкл" : "выкл";
-    }
+    private static String onOff(boolean value) { return value ? "вкл" : "выкл"; }
 
-    private void toggle(int index, String label, Runnable action) {
-        int gap = 14;
-        int bw = (pw - 32 - gap) / 2;
-        int col = index % 2;
-        int row = index / 2;
+    private void toggle(int index, int y, String label, Runnable action) {
+        int gap = 12;
+        int bw = (pw - 40 - gap) / 2;
         addRenderableWidget(Button.builder(Component.literal(label), button -> {
             action.run();
             rebuild();
-        }).bounds(px + 16 + col * (bw + gap), py + 66 + row * 28, bw, 20).build());
+        }).bounds(px + 20 + (index % 2) * (bw + gap), y, bw, 20).build());
+    }
+
+    private void tool(int index, String label, Runnable action) {
+        int gap = 12;
+        int bw = (pw - 40 - gap) / 2;
+        addRenderableWidget(Button.builder(Component.literal(label), button -> action.run())
+                .bounds(px + 20 + (index % 2) * (bw + gap), py + 190 + (index / 2) * 27, bw, 20).build());
     }
 
     private void rebuild() {
         clearWidgets();
-
-        toggle(0, "ENG в чате: " + onOff(ModSettings.isEnglishOnChat()),
-            () -> ModSettings.setEnglishOnChat(!ModSettings.isEnglishOnChat()));
-
-        toggle(1, "Доказательства: " + onOff(ModSettings.isEvidenceEnabled()),
-            () -> ModSettings.setEvidenceEnabled(!ModSettings.isEvidenceEnabled()));
-
-        toggle(2, "Тема: " + (RulesScreen.lightTheme ? "светлая" : "тёмная"), () -> {
+        toggle(0, py + 78, "ENG в чате: " + onOff(ModSettings.isEnglishOnChat()),
+                () -> ModSettings.setEnglishOnChat(!ModSettings.isEnglishOnChat()));
+        toggle(1, py + 78, "Доказательства: " + onOff(ModSettings.isEvidenceEnabled()),
+                () -> ModSettings.setEvidenceEnabled(!ModSettings.isEvidenceEnabled()));
+        toggle(0, py + 132, "Тема: " + (RulesScreen.lightTheme ? "светлая" : "тёмная"), () -> {
             RulesScreen.lightTheme = !RulesScreen.lightTheme;
             ModSettings.setLightTheme(RulesScreen.lightTheme);
         });
-
-        toggle(3, "Цвет: " + ACCENT_NAMES[ModSettings.getAccent()],
-            () -> ModSettings.setAccent(ModSettings.getAccent() + 1));
-
-        int gap = 14;
-        int bw = (pw - 32 - gap) / 2;
-        int leftX = px + 16;
-        int rightX = leftX + bw + gap;
-
-        addRenderableWidget(Button.builder(
-                Component.literal("Проверка модов"),
-                button -> minecraft.gui.setScreen(new ModCheckScreen(this))
-        ).bounds(leftX, py + 128, bw, 20).build());
-
-        addRenderableWidget(Button.builder(
-                Component.literal("Шаблон доказательств"),
-                button -> minecraft.gui.setScreen(new EvidenceTemplateScreen(this))
-        ).bounds(rightX, py + 128, bw, 20).build());
-
-        addRenderableWidget(Button.builder(
-                Component.literal("Статистика наказаний"),
-                button -> minecraft.gui.setScreen(new StatisticsScreen(this))
-        ).bounds(leftX, py + 156, bw, 20).build());
-
-        addRenderableWidget(Button.builder(
-                Component.literal("Discord webhook"),
-                button -> minecraft.gui.setScreen(new DiscordWebhookScreen(this))
-        ).bounds(rightX, py + 156, bw, 20).build());
-
-        addRenderableWidget(Button.builder(
-                Component.literal("Дата вайпа"),
-                button -> minecraft.gui.setScreen(new WipeDateScreen(this))
-        ).bounds(leftX, py + 184, bw, 20).build());
-
-        addRenderableWidget(Button.builder(
-                Component.literal("Назад"),
-                button -> minecraft.gui.setScreen(parent)
-        ).bounds(leftX, py + 212, pw - 32, 20).build());
+        toggle(1, py + 132, "Цвет: " + ACCENT_NAMES[ModSettings.getAccent()],
+                () -> ModSettings.setAccent(ModSettings.getAccent() + 1));
+        tool(0, "Проверка модов", () -> minecraft.gui.setScreen(new ModCheckScreen(this)));
+        tool(1, "Шаблон доказательств", () -> minecraft.gui.setScreen(new EvidenceTemplateScreen(this)));
+        tool(2, "Статистика наказаний", () -> minecraft.gui.setScreen(new StatisticsScreen(this)));
+        tool(3, "Discord webhook", () -> minecraft.gui.setScreen(new DiscordWebhookScreen(this)));
+        addRenderableWidget(Button.builder(Component.literal("Дата вайпа"),
+                button -> minecraft.gui.setScreen(new WipeDateScreen(this)))
+                .bounds(px + 20, py + 271, pw - 40, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("На главную"),
+                button -> minecraft.gui.setScreen(new HomeScreen(parent)))
+                .bounds(px + 20, py + 307, pw - 40, 20).build());
     }
 
     @Override
@@ -105,30 +76,32 @@ public final class SettingsScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         UiTheme.drawPanel(graphics, px, py, pw, ph);
         boolean shadow = !UiTheme.light();
-
         graphics.text(font, "NEXIUM", px + 18, py + 17, UiTheme.accent(), shadow);
-        graphics.text(font, "/  Настройки", px + 18 + font.width("NEXIUM") + 6, py + 17, UiTheme.muted(), shadow);
+        graphics.text(font, "/ Настройки", px + 18 + font.width("NEXIUM") + 6, py + 17, UiTheme.muted(), shadow);
         graphics.fill(px + 12, py + 40, px + pw - 12, py + 41, UiTheme.sep());
-
-        boolean modEnabled = ModSettings.isEnabled();
-        graphics.text(font,
-            "Мод: " + (modEnabled ? "Включён" : "Выключен"),
-            px + 18, py + 47,
-            modEnabled ? 0xFF55DD77 : 0xFFFF5555, shadow);
-
-        graphics.text(font, "Файл: config/nicktab-settings.properties",
-            px + 18, py + ph - 18, UiTheme.muted(), shadow);
-
+        boolean enabled = ModSettings.isEnabled();
+        graphics.text(font, "Мод: " + (enabled ? "Включён" : "Выключен"),
+                px + 18, py + 49, enabled ? 0xFF55DD77 : 0xFFFF5555, shadow);
+        drawGroup(graphics, "ФУНКЦИИ", py + 64, py + 72, py + 103, shadow);
+        drawGroup(graphics, "ВНЕШНИЙ ВИД", py + 118, py + 126, py + 157, shadow);
+        drawGroup(graphics, "ИНСТРУМЕНТЫ", py + 172, py + 180, py + 297, shadow);
+        graphics.text(font, "Личные настройки сохраняются автоматически", px + 18, py + ph - 17, UiTheme.muted(), shadow);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    }
+
+    private void drawGroup(GuiGraphicsExtractor graphics, String title, int titleY, int top, int bottom, boolean shadow) {
+        int left = px + 14;
+        int right = px + pw - 14;
+        graphics.fill(left, top, right, bottom, UiTheme.light() ? 0x1A000000 : 0x33000000);
+        graphics.fill(left, top, left + 3, bottom, UiTheme.accent());
+        graphics.text(font, title, left + 10, titleY, UiTheme.accent(), shadow);
     }
 
     @Override
     public void onClose() {
-        minecraft.gui.setScreen(parent);
+        minecraft.gui.setScreen(new HomeScreen(parent));
     }
 
     @Override
-    public boolean isPauseScreen() {
-        return false;
-    }
+    public boolean isPauseScreen() { return false; }
 }
