@@ -67,8 +67,8 @@ public final class DiscordWebhookScreen extends Screen {
 
         ModSettings.setDiscordWebhookUrl(value);
         status = value.isBlank()
-                ? "Автоотправка отключена. Доказательства будут копироваться."
-                : "Webhook сохранён. Доказательства будут отправляться автоматически.";
+                ? "Webhook не задан. Доказательства копируются в буфер."
+                : "Webhook сохранён для будущей автоотправки. Сейчас доказательства копируются.";
     }
 
     private void test() {
