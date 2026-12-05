@@ -230,6 +230,11 @@ public final class PlayerDetailsScreen extends Screen {
     private void drawRealHistory(GuiGraphicsExtractor graphics,
                                  int x, int y, boolean shadow) {
         List<PunishLog.Punishment> events = PunishLog.punishmentsFor(nick);
+        if (events.isEmpty()) {
+            graphics.text(font, "No history", x, y, UiTheme.muted(), shadow);
+            return;
+        }
+
         List<PunishLog.Punishment> mutes = new ArrayList<>();
         List<PunishLog.Punishment> bans = new ArrayList<>();
         List<PunishLog.Punishment> other = new ArrayList<>();
@@ -304,10 +309,6 @@ public final class PlayerDetailsScreen extends Screen {
             }
         }
 
-        if (events.isEmpty()) {
-            graphics.text(font, "Для этого игрока пока нет записанных команд.",
-                    x, y, UiTheme.muted(), shadow);
-        }
     }
 
     @Override
