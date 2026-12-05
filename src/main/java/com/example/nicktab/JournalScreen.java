@@ -8,11 +8,18 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 public final class JournalScreen extends Screen {
+    private static final int ROW_HEIGHT = 18;
+    private static final int ROW_GAP = 3;
+
     private final Screen parent;
     private int px;
     private int py;
     private int pw;
     private int ph;
+    private int scrollOffset;
+    private int listTop;
+    private int listBottom;
+    private int maxScroll;
     private boolean empty;
 
     public JournalScreen(Screen parent) {
@@ -22,10 +29,16 @@ public final class JournalScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = ModSettings.panelWidth(width);
-        ph = Math.min(height - 16, Math.max(300, ModSettings.panelHeight(height)));
+        List<String> nicks = PunishLog.recent();
+        pw = Math.min(360, Math.max(280, width - 24));
+        ph = Math.min(height - 16,
+                Math.max(190, Math.min(420, 112 + Math.min(nicks.size(), 13) * (ROW_HEIGHT + ROW_GAP))));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
+        listTop = py + 64;
+        listBottom = py + ph - 40;
+        maxScroll = Math.max(0, nicks.size() * (ROW_HEIGHT + ROW_GAP) - (listBottom - listTop));
+        scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
         rebuild();
     }
 
@@ -34,34 +47,29 @@ public final class JournalScreen extends Screen {
 
         List<String> nicks = PunishLog.recent();
         empty = nicks.isEmpty();
-
-        int cols = 5;
-        int gap = 8;
-        int bw = (pw - 32 - gap * (cols - 1)) / cols;
+        maxScroll = Math.max(0, nicks.size() * (ROW_HEIGHT + ROW_GAP) - (listBottom - listTop));
+        scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
 
         for (int i = 0; i < nicks.size(); i++) {
-            final String nick = nicks.get(i);
-            int col = i % cols;
-            int row = i / cols;
+            int y = listTop + i * (ROW_HEIGHT + ROW_GAP) - scrollOffset;
+            if (y < listTop || y + ROW_HEIGHT > listBottom) continue;
 
+            String nick = nicks.get(i);
             addRenderableWidget(Button.builder(Component.literal(nick),
                     button -> minecraft.gui.setScreen(new PlayerDetailsScreen(this, nick, false)))
-                    .bounds(px + 16 + col * (bw + gap), py + 76 + row * 22, bw, 18)
+                    .bounds(px + 14, y, pw - 28, ROW_HEIGHT)
                     .build());
         }
 
         addRenderableWidget(Button.builder(Component.literal("Назад"),
                 button -> NexiumTabs.open(this, NexiumTabs.RULES))
-                .bounds(px + 16, py + ph - 30, 90, 18).build());
-
-        addRenderableWidget(Button.builder(Component.literal("Пример"),
-                button -> minecraft.gui.setScreen(new PlayerDetailsScreen(this, "ExamplePlayer", true)))
-                .bounds(px + (pw - 100) / 2, py + ph - 30, 100, 18).build());
+                .bounds(px + 14, py + ph - 28, 84, 18).build());
 
         addRenderableWidget(Button.builder(Component.literal("Очистить"), button -> {
             PunishLog.clear();
+            scrollOffset = 0;
             rebuild();
-        }).bounds(px + pw - 126, py + ph - 30, 110, 18).build());
+        }).bounds(px + pw - 104, py + ph - 28, 90, 18).build());
     }
 
     @Override
@@ -75,21 +83,44 @@ public final class JournalScreen extends Screen {
         UiTheme.drawPanel(graphics, px, py, pw, ph);
         boolean shadow = !UiTheme.light();
 
-        graphics.text(font, "NEXIUM", px + 18, py + 17, UiTheme.accent(), shadow);
-        graphics.text(font, "/  Журнал наказаний",
-                px + 18 + font.width("NEXIUM") + 6, py + 17, UiTheme.muted(), shadow);
+        graphics.text(font, "NEXIUM", px + 16, py + 13, UiTheme.accent(), shadow);
+        graphics.text(font, "/ Журнал", px + 16 + font.width("NEXIUM") + 6,
+                py + 13, UiTheme.muted(), shadow);
+        graphics.fill(px + 10, py + 34, px + pw - 10, py + 35, UiTheme.sep());
 
-        graphics.fill(px + 12, py + 40, px + pw - 12, py + 41, UiTheme.sep());
-
-        graphics.text(font, "Последние 30 игроков. Нажми на ник, чтобы открыть карточку.",
-                px + 18, py + 49, UiTheme.muted(), shadow);
+        graphics.text(font, "Игроки: " + PunishLog.recent().size(),
+                px + 15, py + 44, UiTheme.muted(), shadow);
+        graphics.fill(px + 12, listTop - 3, px + pw - 12, listBottom,
+                UiTheme.light() ? 0x18000000 : 0x30000000);
 
         if (empty) {
-            graphics.text(font, "Пока пусто. Игроки появятся после команд наказаний.",
-                    px + 18, py + 82, UiTheme.text(), shadow);
+            graphics.text(font, "Журнал пуст.",
+                    px + 15, listTop + 4, UiTheme.text(), shadow);
+        }
+
+        if (maxScroll > 0) {
+            int barX = px + pw - 8;
+            int viewport = listBottom - listTop;
+            int content = PunishLog.recent().size() * (ROW_HEIGHT + ROW_GAP);
+            int thumbHeight = Math.max(18, viewport * viewport / Math.max(viewport, content));
+            int thumbY = listTop + (viewport - thumbHeight) * scrollOffset / maxScroll;
+            graphics.fill(barX, listTop, barX + 2, listBottom, 0x553B4657);
+            graphics.fill(barX, thumbY, barX + 2, thumbY + thumbHeight, ModSettings.accentA());
         }
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        if (mouseX >= px + 8 && mouseX <= px + pw - 8
+                && mouseY >= listTop && mouseY <= listBottom && maxScroll > 0) {
+            scrollOffset = Math.max(0, Math.min(maxScroll,
+                    scrollOffset - (int) Math.signum(verticalAmount) * 42));
+            rebuild();
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
     }
 
     @Override
