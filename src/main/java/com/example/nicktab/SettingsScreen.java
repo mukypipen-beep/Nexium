@@ -12,7 +12,7 @@ public final class SettingsScreen extends Screen {
     private int px;
     private int py;
     private int pw;
-    private final int ph = 270;
+    private final int ph = 230;
 
     public SettingsScreen(Screen parent) {
         super(Component.literal("Nexium - Settings"));
@@ -59,25 +59,30 @@ public final class SettingsScreen extends Screen {
         toggle(3, "Цвет: " + ACCENT_NAMES[ModSettings.getAccent()],
             () -> ModSettings.setAccent(ModSettings.getAccent() + 1));
 
+        int gap = 14;
+        int bw = (pw - 32 - gap) / 2;
+        int leftX = px + 16;
+        int rightX = leftX + bw + gap;
+
         addRenderableWidget(Button.builder(
                 Component.literal("Проверка модов"),
                 button -> minecraft.gui.setScreen(new ModCheckScreen(this))
-        ).bounds(px + 16, py + 128, pw - 32, 20).build());
+        ).bounds(leftX, py + 128, bw, 20).build());
 
         addRenderableWidget(Button.builder(
                 Component.literal("Шаблон доказательств"),
                 button -> minecraft.gui.setScreen(new EvidenceTemplateScreen(this))
-        ).bounds(px + 16, py + 156, pw - 32, 20).build());
+        ).bounds(rightX, py + 128, bw, 20).build());
 
         addRenderableWidget(Button.builder(
                 Component.literal("Статистика наказаний"),
                 button -> minecraft.gui.setScreen(new StatisticsScreen(this))
-        ).bounds(px + 16, py + 184, pw - 32, 20).build());
+        ).bounds(leftX, py + 156, bw, 20).build());
 
         addRenderableWidget(Button.builder(
                 Component.literal("Назад"),
                 button -> minecraft.gui.setScreen(parent)
-        ).bounds(px + 16, py + 212, pw - 32, 20).build());
+        ).bounds(rightX, py + 156, bw, 20).build());
     }
 
     @Override
