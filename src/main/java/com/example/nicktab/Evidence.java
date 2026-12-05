@@ -14,9 +14,6 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 public final class Evidence {
-    private static final long SCREENSHOT_MAX_AGE = 10 * 60_000L;
-    private static final long TEXT_COPY_DELAY = 10_000L;
-
     private Evidence() {
     }
 
@@ -30,54 +27,63 @@ public final class Evidence {
             return;
         }
 
-        String text = buildText(ownNick(), ownRank(), parsed[0], parsed[3]);
-        Path screenshot = latestFreshScreenshot();
-
-        Thread worker = new Thread(
-                () -> copy(text, screenshot),
-                "nicktab-evidence"
+        String text = buildText(
+                ownNick(), ownRank(), parsed[0], parsed[2], parsed[3]
         );
+        Path screenshot = latestFreshScreenshot();
+        String webhook = ModSettings.getDiscordWebhookUrl();
+
+        Thread worker = new Thread(() -> {
+            if (!webhook.isBlank()) {
+                if (screenshot == null) {
+                    ClipboardUtil.copyText(text);
+                    Notifier.show("Свежий скриншот не найден. Текст скопирован; отправка в Discord отменена.");
+                    return;
+                }
+
+                try {
+                    DiscordWebhook.sendEvidence(webhook, text, screenshot);
+                    Notifier.show("Доказательство отправлено в Discord.");
+                } catch (Exception error) {
+                    System.err.println("[Nexium] Discord evidence upload failed: "
+                            + error.getClass().getSimpleName());
+                    if (ClipboardUtil.copyTextAndFile(text, screenshot)) {
+                        Notifier.show("Discord недоступен. Текст и скриншот скопированы — отправь вручную.");
+                    } else {
+                        Notifier.show("Не удалось отправить или скопировать доказательство.");
+                    }
+                }
+                return;
+            }
+
+            if (ClipboardUtil.copyTextAndFile(text, screenshot)) {
+                Notifier.show(screenshot == null
+                        ? "Скриншот не найден. Текст доказательства скопирован."
+                        : "Текст и скриншот скопированы. Вставь их в Discord.");
+            } else {
+                Notifier.show("Не удалось скопировать доказательство.");
+            }
+        }, "nexium-evidence");
         worker.setDaemon(true);
         worker.start();
     }
 
-    static String buildText(String own, String rank, String nick, String reason) {
+    static String buildText(String own, String rank, String nick,
+                            String duration, String reason) {
         String template = ModSettings.getEvidenceTemplate();
+        String safeDuration = duration == null || duration.isBlank()
+                ? "без срока" : duration.trim();
 
         return template
                 .replace("{ник}", safe(own))
                 .replace("{ранг}", safe(rank))
                 .replace("{нарушитель}", safe(nick))
+                .replace("{срок}", safeDuration)
                 .replace("{причина}", safe(reason).trim());
     }
 
     private static String safe(String value) {
         return value == null ? "" : value;
-    }
-
-    private static void copy(String text, Path screenshot) {
-        Minecraft mc = Minecraft.getInstance();
-
-        if (screenshot != null && ClipboardUtil.copyFile(screenshot)) {
-            Notifier.show("Скриншот скопирован. Вставь его в Discord — через 5 секунд скопируется текст.");
-
-            try {
-                Thread.sleep(TEXT_COPY_DELAY);
-            } catch (InterruptedException error) {
-                Thread.currentThread().interrupt();
-            }
-        } else {
-            Notifier.show(screenshot == null
-                    ? "Свежий скриншот не найден. Копирую только текст."
-                    : "Не удалось скопировать скриншот. Копирую только текст.");
-        }
-
-        if (ClipboardUtil.copyText(text)) {
-            Notifier.show("Текст доказательства скопирован.");
-        } else {
-            mc.execute(() -> mc.keyboardHandler.setClipboard(text));
-            Notifier.show("Текст скопирован через Minecraft.");
-        }
     }
 
     private static String ownNick() {
@@ -141,7 +147,8 @@ public final class Evidence {
                 return displayText.substring(0, nickPosition).trim();
             }
         } catch (Throwable error) {
-            System.err.println("[NickTab] Could not detect server rank: " + error.getMessage());
+            System.err.println("[Nexium] Could not detect server rank: "
+                    + error.getClass().getSimpleName());
         }
 
         return "";
@@ -166,6 +173,8 @@ public final class Evidence {
             return null;
         }
 
+        long maxAge = Math.max(1, ModSettings.getEvidenceMaxAgeMinutes()) * 60_000L;
+
         try (Stream<Path> files = Files.list(dir)) {
             Path newest = files
                     .filter(path -> path.getFileName().toString()
@@ -174,7 +183,7 @@ public final class Evidence {
                     .orElse(null);
 
             if (newest == null
-                    || System.currentTimeMillis() - modified(newest) > SCREENSHOT_MAX_AGE) {
+                    || System.currentTimeMillis() - modified(newest) > maxAge) {
                 return null;
             }
 
