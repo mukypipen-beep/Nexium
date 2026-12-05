@@ -6,6 +6,7 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardWatchEventKinds;
@@ -17,19 +18,24 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 public final class Evidence {
-    private static final long SCREENSHOT_STABILITY_TIMEOUT_MS = 4_000L;
+    private static final long SCREENSHOT_STABILITY_TIMEOUT_MS = 5_000L;
     private static final long SCREENSHOT_POLL_INTERVAL_MS = 250L;
+
     private static final Pattern SERVER_PUNISHMENT = Pattern.compile(
-            "(?iu)\\b(?:временно\\s+)?(?:замутил|замутила|забанил|забанила|"
+            "(?iu)(?:временно\\s+)?(?:замутил|замутила|забанил|забанила|"
                     + "заблокировал|заблокировала|кикнул|кикнула)\\s+"
-                    + "([A-Za-z0-9_]{1,16})\\s+по причине\\s+"
-                    + "(.+?)(?:\\s+на\\s+\\d+\\s+.+)?\\s*$"
+                    + "([A-Za-z0-9_]{1,16})\\s+по\\s+причине\\s+(.+)$"
+    );
+    private static final Pattern TRAILING_DURATION = Pattern.compile(
+            "(?iu)\\s+на\\s+\\d+\\s+\\S+(?:\\s+\\S+)*\\s*$"
     );
 
-    private static volatile Path latestScreenshot;
-    private static volatile long latestScreenshotDetectedAt;
+    private record Screenshot(Path path, long modifiedAt) {}
+
+    private static volatile Screenshot latestScreenshot;
 
     private Evidence() {
     }
@@ -41,8 +47,9 @@ public final class Evidence {
     }
 
     /**
-     * Receives the server's rich chat notification. Only the offender and reason
-     * are read from this message; moderator identity and rank come from the tab list.
+     * Reads only the offender and reason from the server's punishment message.
+     * Moderator name and rank are independently read from the local player's
+     * server-supplied profile and scoreboard team.
      */
     public static void onServerMessage(String message) {
         if (!ModSettings.isEnabled() || !ModSettings.isEvidenceEnabled()
@@ -57,12 +64,29 @@ public final class Evidence {
 
         String offender = matcher.group(1).trim();
         String reason = matcher.group(2).trim();
-        if (reason.isEmpty()) {
+        Matcher duration = TRAILING_DURATION.matcher(reason);
+        if (duration.find()) {
+            reason = reason.substring(0, duration.start()).trim();
+        }
+
+        if (offender.isEmpty() || reason.isEmpty()) {
+            Notifier.show("Не удалось прочитать ник нарушителя или причину");
             return;
         }
 
-        String templateText = buildText(ownNick(), ownRank(), offender, reason);
-        Path screenshot = latestScreenshot;
+        String moderator = ownNick();
+        String rank = ownRank();
+        if (moderator.isBlank()) {
+            Notifier.show("Не удалось получить ник модератора с сервера");
+            return;
+        }
+        if (rank.isBlank()) {
+            Notifier.show("Не удалось получить ранг из таб-листа сервера");
+            return;
+        }
+
+        String templateText = buildText(moderator, rank, offender, reason);
+        Screenshot screenshot = findLatestFreshScreenshot();
 
         Thread worker = new Thread(() -> {
             boolean imageCopied = copyTrackedScreenshot(screenshot);
@@ -96,13 +120,20 @@ public final class Evidence {
 
     private static String ownNick() {
         Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) {
+            return "";
+        }
+
         try {
             ClientPacketListener connection = mc.getConnection();
-            if (mc.player != null && connection != null) {
+            if (connection != null) {
                 UUID me = mc.player.getUUID();
                 for (PlayerInfo info : connection.getOnlinePlayers()) {
                     if (me.equals(profileId(info.getProfile()))) {
-                        return info.getProfile().name();
+                        String name = info.getProfile().name();
+                        if (name != null && !name.isBlank()) {
+                            return name;
+                        }
                     }
                 }
             }
@@ -110,63 +141,123 @@ public final class Evidence {
             System.err.println("[Nexium] Could not detect moderator nickname: " + error);
         }
 
-        return mc.player == null ? "" : mc.player.getName().getString();
+        return mc.player.getName().getString();
     }
 
     /**
-     * The prefix in this player's server-provided tab-list display name is the
-     * rank. No violation counters or punishment-notification hover text are used.
+     * The rank is not the violation counter shown in a hover tooltip.
+     * Prefer the server-provided tab-list display prefix, then fall back to
+     * the player's scoreboard team prefix, which is how many servers provide ranks.
      */
     private static String ownRank() {
         Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.getConnection() == null) {
+            return "";
+        }
+
+        String nick = ownNick();
         try {
             ClientPacketListener connection = mc.getConnection();
-            if (mc.player == null || connection == null) {
-                return "";
-            }
-
             UUID me = mc.player.getUUID();
+
             for (PlayerInfo info : connection.getOnlinePlayers()) {
                 if (!me.equals(profileId(info.getProfile()))) {
                     continue;
                 }
 
-                Object display = info.getClass()
-                        .getMethod("getTabListDisplayName")
-                        .invoke(info);
-                if (display == null) {
-                    return "";
+                Object display = invokeNoArg(info, "getTabListDisplayName", "getDisplayName");
+                String displayText = componentText(display);
+                if (!displayText.isBlank()) {
+                    int nickPosition = displayText.indexOf(nick);
+                    if (nickPosition > 0) {
+                        String prefix = cleanRank(displayText.substring(0, nickPosition));
+                        if (!prefix.isBlank()) {
+                            return prefix;
+                        }
+                    }
                 }
-
-                String displayText = (String) display.getClass()
-                        .getMethod("getString")
-                        .invoke(display);
-                String nick = info.getProfile().name();
-                int nickPosition = displayText.indexOf(nick);
-                if (nickPosition <= 0) {
-                    return "";
-                }
-
-                return displayText.substring(0, nickPosition)
-                        .replaceAll("[\\s:|]+$", "")
-                        .trim();
+                break;
             }
         } catch (Throwable error) {
-            System.err.println("[Nexium] Could not detect server moderator rank: "
-                    + error.getClass().getSimpleName());
+            System.err.println("[Nexium] Tab-list display-name lookup failed: " + error);
         }
+
+        try {
+            Object team = invokeNoArg(mc.player, "getTeam");
+            if (team == null && mc.level != null) {
+                Object scoreboard = invokeNoArg(mc.level, "getScoreboard");
+                team = invokeOneStringArg(scoreboard, nick,
+                        "getPlayersTeam", "getPlayerTeam");
+            }
+
+            Object prefix = invokeNoArg(team, "getPlayerPrefix", "getPrefix");
+            String rank = cleanRank(componentText(prefix));
+            if (!rank.isBlank()) {
+                return rank;
+            }
+        } catch (Throwable error) {
+            System.err.println("[Nexium] Scoreboard rank lookup failed: " + error);
+        }
+
         return "";
     }
 
-    private static Object profileId(Object profile) {
-        for (String method : new String[]{"id", "getId"}) {
+    private static String cleanRank(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.replaceAll("[\\s:|]+$", "").trim();
+    }
+
+    private static String componentText(Object value) {
+        if (value == null) {
+            return "";
+        }
+        if (value instanceof String string) {
+            return string.trim();
+        }
+        Object text = invokeNoArg(value, "getString");
+        return text instanceof String string ? string.trim() : "";
+    }
+
+    private static Object invokeNoArg(Object target, String... names) {
+        if (target == null) {
+            return null;
+        }
+        for (String name : names) {
             try {
-                return profile.getClass().getMethod(method).invoke(profile);
+                Method method = target.getClass().getMethod(name);
+                return method.invoke(target);
             } catch (Throwable ignored) {
-                // Try the next accessor.
+                // Try the next mapped/API accessor.
             }
         }
         return null;
+    }
+
+    private static Object invokeOneStringArg(Object target, String value, String... names) {
+        if (target == null || value == null) {
+            return null;
+        }
+        for (String name : names) {
+            for (Method method : target.getClass().getMethods()) {
+                if (!method.getName().equals(name)
+                        || method.getParameterCount() != 1
+                        || method.getParameterTypes()[0] != String.class) {
+                    continue;
+                }
+                try {
+                    return method.invoke(target, value);
+                } catch (Throwable ignored) {
+                    // Try another candidate.
+                }
+            }
+        }
+        return null;
+    }
+
+    private static Object profileId(Object profile) {
+        return invokeNoArg(profile, "id", "getId");
     }
 
     private static void watchScreenshots() {
@@ -174,6 +265,8 @@ public final class Evidence {
         while (!Thread.currentThread().isInterrupted()) {
             try {
                 Files.createDirectories(directory);
+                refreshLatestScreenshot(directory);
+
                 try (WatchService watcher = directory.getFileSystem().newWatchService()) {
                     directory.register(watcher,
                             StandardWatchEventKinds.ENTRY_CREATE,
@@ -185,22 +278,25 @@ public final class Evidence {
                             continue;
                         }
 
+                        boolean refreshAll = false;
                         for (WatchEvent<?> event : key.pollEvents()) {
-                            if (event.kind() == StandardWatchEventKinds.OVERFLOW
-                                    || !(event.context() instanceof Path name)) {
+                            if (event.kind() == StandardWatchEventKinds.OVERFLOW) {
+                                refreshAll = true;
+                                continue;
+                            }
+                            if (!(event.context() instanceof Path name)
+                                    || !name.getFileName().toString()
+                                    .toLowerCase(Locale.ROOT).endsWith(".png")) {
                                 continue;
                             }
 
-                            if (name.getFileName().toString()
-                                    .toLowerCase(Locale.ROOT).endsWith(".png")) {
-                                Path candidate = directory.resolve(name);
-                                if (Files.isRegularFile(candidate)) {
-                                    latestScreenshot = candidate;
-                                    latestScreenshotDetectedAt = System.currentTimeMillis();
-                                }
-                            }
+                            Path candidate = directory.resolve(name);
+                            updateLatestScreenshot(candidate);
                         }
 
+                        if (refreshAll) {
+                            refreshLatestScreenshot(directory);
+                        }
                         if (!key.reset()) {
                             break;
                         }
@@ -221,17 +317,80 @@ public final class Evidence {
         }
     }
 
-    private static boolean copyTrackedScreenshot(Path screenshot) {
+    private static void refreshLatestScreenshot(Path directory) {
+        try (Stream<Path> files = Files.list(directory)) {
+            files.filter(path -> path.getFileName().toString()
+                            .toLowerCase(Locale.ROOT).endsWith(".png"))
+                    .forEach(Evidence::updateLatestScreenshot);
+        } catch (IOException error) {
+            System.err.println("[Nexium] Could not scan screenshots: " + error);
+        }
+    }
+
+    private static void updateLatestScreenshot(Path path) {
+        try {
+            if (!Files.isRegularFile(path)) {
+                return;
+            }
+            long modified = Files.getLastModifiedTime(path).toMillis();
+            Screenshot current = latestScreenshot;
+            if (current == null || modified > current.modifiedAt()
+                    || (modified == current.modifiedAt()
+                    && path.getFileName().toString()
+                    .compareTo(current.path().getFileName().toString()) > 0)) {
+                latestScreenshot = new Screenshot(path, modified);
+            }
+        } catch (IOException ignored) {
+            // The screenshot may still be in the process of being created.
+        }
+    }
+
+    private static Screenshot findLatestFreshScreenshot() {
+        Path directory = FabricLoader.getInstance().getGameDir().resolve("screenshots");
+        long maxAge = Math.max(1, ModSettings.getEvidenceMaxAgeMinutes()) * 60_000L;
+        long now = System.currentTimeMillis();
+        Screenshot newest = null;
+
+        try (Stream<Path> files = Files.list(directory)) {
+            newest = files.filter(path -> path.getFileName().toString()
+                            .toLowerCase(Locale.ROOT).endsWith(".png"))
+                    .map(path -> {
+                        try {
+                            return new Screenshot(path, Files.getLastModifiedTime(path).toMillis());
+                        } catch (IOException ignored) {
+                            return null;
+                        }
+                    })
+                    .filter(item -> item != null && now - item.modifiedAt() >= -5_000L
+                            && now - item.modifiedAt() <= maxAge)
+                    .max((a, b) -> {
+                        int byTime = Long.compare(a.modifiedAt(), b.modifiedAt());
+                        if (byTime != 0) {
+                            return byTime;
+                        }
+                        return a.path().getFileName().toString()
+                                .compareTo(b.path().getFileName().toString());
+                    })
+                    .orElse(null);
+        } catch (IOException error) {
+            System.err.println("[Nexium] Could not find a fresh screenshot: " + error);
+        }
+
+        Screenshot tracked = latestScreenshot;
+        if (tracked != null && now - tracked.modifiedAt() >= -5_000L
+                && now - tracked.modifiedAt() <= maxAge
+                && (newest == null || tracked.modifiedAt() > newest.modifiedAt())) {
+            newest = tracked;
+        }
+        return newest;
+    }
+
+    private static boolean copyTrackedScreenshot(Screenshot screenshot) {
         if (screenshot == null) {
             return false;
         }
 
         long maxAge = Math.max(1, ModSettings.getEvidenceMaxAgeMinutes()) * 60_000L;
-        long detectedAt = latestScreenshotDetectedAt;
-        if (detectedAt <= 0L || System.currentTimeMillis() - detectedAt > maxAge) {
-            return false;
-        }
-
         long deadline = System.currentTimeMillis() + SCREENSHOT_STABILITY_TIMEOUT_MS;
         long previousSize = -1L;
         long previousModified = -1L;
@@ -239,16 +398,21 @@ public final class Evidence {
 
         while (System.currentTimeMillis() <= deadline) {
             try {
-                if (!Files.isRegularFile(screenshot)) {
+                if (!Files.isRegularFile(screenshot.path())) {
                     return false;
                 }
 
-                long size = Files.size(screenshot);
-                long modified = Files.getLastModifiedTime(screenshot).toMillis();
+                long size = Files.size(screenshot.path());
+                long modified = Files.getLastModifiedTime(screenshot.path()).toMillis();
+                long age = System.currentTimeMillis() - modified;
+                if (age > maxAge || age < -5_000L) {
+                    return false;
+                }
+
                 if (size > 0L && size == previousSize && modified == previousModified) {
                     stableObservations++;
                     if (stableObservations >= 2) {
-                        return ClipboardUtil.copyImage(screenshot);
+                        return ClipboardUtil.copyImage(screenshot.path());
                     }
                 } else {
                     previousSize = size;
