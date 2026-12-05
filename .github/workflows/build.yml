@@ -1,4 +1,4 @@
-name: Build Nexium # v2.60
+name: Build Nexium # v2.61
 
 on:
   push:
@@ -36,7 +36,7 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: Nexium-2.60
-          path: build/libs/nexium-2.60.jar
+          name: Nexium-2.61
+          path: build/libs/nexium-2.61.jar
           if-no-files-found: error
           retention-days: 14
