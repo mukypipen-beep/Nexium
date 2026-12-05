@@ -8,7 +8,6 @@ import net.minecraft.client.multiplayer.PlayerInfo;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -16,7 +15,11 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 public final class Evidence {
-    private static final long IMAGE_COPY_DELAY_MS = 5_000L;
+    private static final long SCREENSHOT_STABILITY_TIMEOUT_MS = 4_000L;
+    private static final long SCREENSHOT_POLL_INTERVAL_MS = 250L;
+
+    // Prevent the same screenshot from being copied again and again during one game session.
+    private static volatile String lastCopiedScreenshotKey = "";
 
     private Evidence() {
     }
@@ -31,31 +34,26 @@ public final class Evidence {
             return;
         }
 
-        String text = buildText(
+        String templateText = buildText(
                 ownNick(), ownRank(), parsed[0], parsed[3]
         );
 
         Thread worker = new Thread(() -> {
-            if (!ClipboardUtil.copyText(text)) {
-                Notifier.show("Не удалось скопировать текст");
-                return;
-            }
+            // The screenshot is copied first so the following text copy does not replace it
+            // before the user has had a chance to paste the image.
+            boolean imageCopied = copyLatestFreshScreenshot();
 
-            Notifier.show("Текст скопирован");
+            // The template is always copied last and remains in the clipboard.
+            boolean textCopied = ClipboardUtil.copyText(templateText);
 
-            try {
-                Thread.sleep(IMAGE_COPY_DELAY_MS);
-            } catch (InterruptedException error) {
-                Thread.currentThread().interrupt();
-                return;
-            }
-
-            // Select the screenshot only after the delay, not when the command is typed.
-            // This avoids capturing an older file while Minecraft is still writing a new one.
-            if (copyLatestFreshScreenshot()) {
-                Notifier.show("Скриншот скопирован");
+            if (textCopied && imageCopied) {
+                Notifier.show("Шаблон скопирован");
+            } else if (textCopied) {
+                Notifier.show("Шаблон скопирован; скриншот не найден");
+            } else if (imageCopied) {
+                Notifier.show("Скриншот скопирован; не удалось скопировать шаблон");
             } else {
-                Notifier.show("Не удалось найти или скопировать скриншот");
+                Notifier.show("Не удалось скопировать шаблон и скриншот");
             }
         }, "nexium-evidence");
         worker.setDaemon(true);
@@ -157,51 +155,113 @@ public final class Evidence {
     }
 
     private static boolean copyLatestFreshScreenshot() {
-        Path dir = FabricLoader.getInstance().getGameDir().resolve("screenshots");
-
-        if (!Files.isDirectory(dir)) {
+        Path screenshot = awaitStableLatestScreenshot();
+        if (screenshot == null) {
             return false;
         }
 
+        String key = screenshotKey(screenshot);
+        if (key.isEmpty() || key.equals(lastCopiedScreenshotKey)) {
+            return false;
+        }
+
+        if (!ClipboardUtil.copyImage(screenshot)) {
+            return false;
+        }
+
+        lastCopiedScreenshotKey = key;
+        return true;
+    }
+
+    private static Path awaitStableLatestScreenshot() {
+        Path dir = FabricLoader.getInstance().getGameDir().resolve("screenshots");
+        if (!Files.isDirectory(dir)) {
+            return null;
+        }
+
         long maxAge = Math.max(1, ModSettings.getEvidenceMaxAgeMinutes()) * 60_000L;
+        long deadline = System.currentTimeMillis() + SCREENSHOT_STABILITY_TIMEOUT_MS;
+
+        Path previous = null;
+        long previousSize = -1L;
+        long previousModified = -1L;
+        int stableObservations = 0;
+
+        while (System.currentTimeMillis() <= deadline) {
+            Path candidate = latestFreshScreenshot(dir, maxAge);
+
+            if (candidate != null) {
+                long size = fileSize(candidate);
+                long modified = modified(candidate);
+
+                if (candidate.equals(previous)
+                        && size == previousSize
+                        && modified == previousModified
+                        && size > 0L) {
+                    stableObservations++;
+                    if (stableObservations >= 2) {
+                        return candidate;
+                    }
+                } else {
+                    previous = candidate;
+                    previousSize = size;
+                    previousModified = modified;
+                    stableObservations = 0;
+                }
+            }
+
+            try {
+                Thread.sleep(SCREENSHOT_POLL_INTERVAL_MS);
+            } catch (InterruptedException error) {
+                Thread.currentThread().interrupt();
+                return null;
+            }
+        }
+
+        // Do not fall back to an unstable file after the timeout.
+        return null;
+    }
+
+    private static Path latestFreshScreenshot(Path dir, long maxAge) {
         long now = System.currentTimeMillis();
 
         try (Stream<Path> files = Files.list(dir)) {
-            List<Path> candidates = files
+            return files
                     .filter(path -> path.getFileName().toString()
                             .toLowerCase(Locale.ROOT).endsWith(".png"))
                     .filter(Files::isRegularFile)
+                    .filter(path -> {
+                        long timestamp = modified(path);
+                        return timestamp > 0L && now - timestamp <= maxAge;
+                    })
+                    // Last-modified time is more useful than creation time here:
+                    // copied/restored files can have misleading creation timestamps.
                     .sorted(Comparator
-                            .comparingLong(Evidence::created)
-                            .thenComparingLong(Evidence::modified)
+                            .comparingLong(Evidence::modified)
                             .thenComparing(path -> path.getFileName().toString())
                             .reversed())
-                    .toList();
-
-            for (Path candidate : candidates) {
-                long timestamp = Math.max(created(candidate), modified(candidate));
-                if (timestamp <= 0L || now - timestamp > maxAge) {
-                    continue;
-                }
-
-                // If the newest PNG is incomplete or unreadable, try the next newest one.
-                if (ClipboardUtil.copyImage(candidate)) {
-                    return true;
-                }
-            }
+                    .findFirst()
+                    .orElse(null);
         } catch (IOException error) {
             System.err.println("[Nexium] Could not list screenshots: " + error);
+            return null;
         }
-
-        return false;
     }
 
-    private static long created(Path path) {
+    private static String screenshotKey(Path path) {
+        long size = fileSize(path);
+        long modified = modified(path);
+        if (size <= 0L || modified <= 0L) {
+            return "";
+        }
+        return path.toAbsolutePath().normalize() + "|" + modified + "|" + size;
+    }
+
+    private static long fileSize(Path path) {
         try {
-            return Files.readAttributes(path, BasicFileAttributes.class)
-                    .creationTime().toMillis();
-        } catch (IOException | UnsupportedOperationException error) {
-            return modified(path);
+            return Files.size(path);
+        } catch (IOException error) {
+            return -1L;
         }
     }
 
