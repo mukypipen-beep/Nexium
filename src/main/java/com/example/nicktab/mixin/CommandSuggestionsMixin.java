@@ -92,10 +92,12 @@ public abstract class CommandSuggestionsMixin {
             String query = arguments.toLowerCase(Locale.ROOT);
             int suggestionStart = firstSpace + 1;
             List<String> names = new ArrayList<>(getCachedPlayerNames(connection));
-            Set<String> haveNames = new java.util.HashSet<>();
-            for (String existing : names) {
-                haveNames.add(existing.toLowerCase(Locale.ROOT));
+            Set<String> onlineNames = new java.util.HashSet<>();
+            for (String online : names) {
+                onlineNames.add(online.toLowerCase(Locale.ROOT));
             }
+
+            Set<String> haveNames = new java.util.HashSet<>(onlineNames);
             for (String known : NickRegistry.allKnown()) {
                 if (haveNames.add(known.toLowerCase(Locale.ROOT))) {
                     names.add(known);
@@ -110,7 +112,9 @@ public abstract class CommandSuggestionsMixin {
 
             names.removeIf(name -> !name.toLowerCase(Locale.ROOT).contains(query));
             names.sort(Comparator
-                .comparingInt((String name) -> name.toLowerCase(Locale.ROOT).startsWith(query) ? 0 : 1)
+                // Online players always stay above offline names, regardless of recency.
+                .comparingInt((String name) -> onlineNames.contains(name.toLowerCase(Locale.ROOT)) ? 0 : 1)
+                .thenComparingInt(name -> name.toLowerCase(Locale.ROOT).startsWith(query) ? 0 : 1)
                 .thenComparingInt(name -> recentRanks.getOrDefault(name.toLowerCase(Locale.ROOT), Integer.MAX_VALUE))
                 .thenComparing(String.CASE_INSENSITIVE_ORDER));
 
