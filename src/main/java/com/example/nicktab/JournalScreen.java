@@ -30,7 +30,7 @@ public final class JournalScreen extends Screen {
     @Override
     protected void init() {
         List<String> nicks = PunishLog.recent();
-        pw = Math.min(320, Math.max(260, width - 24));
+        pw = Math.min(292, Math.max(252, width - 24));
         ph = Math.min(height - 16,
                 Math.max(190, Math.min(420, 112 + Math.min(nicks.size(), 13) * (ROW_HEIGHT + ROW_GAP))));
         px = (width - pw) / 2;
