@@ -37,7 +37,7 @@ public final class ModSettings {
     private static final String DEFAULT_EVIDENCE_TEMPLATE =
             "{ник}\n" +
             "{ранг}\n" +
-            "{нарушитель} + {причина}\n" +
+            "{нарушитель} + {срок} + {причина}\n" +
             "прикрепил";
     private static volatile String evidenceTemplate = DEFAULT_EVIDENCE_TEMPLATE;
 
