@@ -27,6 +27,17 @@ public final class ClipboardUtil {
         }
     }
 
+    // Kept for the screenshot gallery, which passes null text to copy an image only.
+    public static boolean copyTextAndFile(String text, Path file) {
+        if (text == null || text.isEmpty()) {
+            return copyImage(file);
+        }
+        if (!copyText(text)) {
+            return false;
+        }
+        return file == null || copyImage(file);
+    }
+
     public static boolean copyImage(Path file) {
         if (file == null || !file.toFile().isFile()) {
             return false;
