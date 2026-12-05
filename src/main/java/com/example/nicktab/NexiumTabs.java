@@ -17,7 +17,15 @@ final class NexiumTabs {
 
     static Screen restore(Screen parent) {
         root = parent;
-        return create(ModSettings.getLastTab());
+
+        // Settings and mod check are child pages, not valid entry points.
+        int lastTab = ModSettings.getLastTab();
+        if (lastTab == MODS || lastTab == SETTINGS) {
+            lastTab = RULES;
+            ModSettings.setLastTab(RULES);
+        }
+
+        return create(lastTab);
     }
 
     static void open(Screen from, int tab) {
