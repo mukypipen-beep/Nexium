@@ -109,7 +109,6 @@ public final class RulesScreen extends Screen {
         )
     );
 
-    private static final int NAV_WIDTH = 136;
     private static final int PANEL_MAX_WIDTH = 700;
     private static final int PANEL_MAX_HEIGHT = 420;
     private static final int[] SECTION_COLORS = {
@@ -194,46 +193,44 @@ public final class RulesScreen extends Screen {
         panelHeight = ModSettings.panelHeight(height);
         panelX = (width - panelWidth) / 2;
         panelY = (height - panelHeight) / 2;
-        contentX = panelX + NAV_WIDTH + 40;
-        contentY = panelY + 84;
-        contentWidth = panelX + panelWidth - 54 - contentX;
-        contentBottom = panelY + panelHeight - 42;
+        contentX = panelX + 24;
+        contentY = panelY + 126;
+        contentWidth = panelWidth - 72;
+        contentBottom = panelY + panelHeight - 32;
         rebuildButtons();
     }
 
     private void rebuildButtons() {
         clearWidgets();
-        int navX = panelX + 12;
-        int navY = panelY + 56;
-        int secX = panelX + 92;
-        int secW = (panelWidth - 92 - 12 - 3 * (SECTION_NAMES.length - 1)) / SECTION_NAMES.length;
+
+        int navX = panelX + 14;
+        int navY = panelY + 46;
+        int navGap = 5;
+        int navW = (panelWidth - 28 - navGap * 4) / 5;
+        String[] navLabels = {"Главная", "Правила", "Журнал", "Скриншоты", "Настройки"};
+        int[] navTabs = {NexiumTabs.HOME, NexiumTabs.RULES, NexiumTabs.JOURNAL,
+                NexiumTabs.SCREENSHOTS, NexiumTabs.SETTINGS};
+        for (int i = 0; i < navLabels.length; i++) {
+            final int tab = navTabs[i];
+            addRenderableWidget(Button.builder(Component.literal(navLabels[i]),
+                    button -> NexiumTabs.open(this, tab))
+                    .bounds(navX + i * (navW + navGap), navY, navW, 18).build());
+        }
+
+        int secX = panelX + 14;
+        int secGap = 3;
+        int secW = (panelWidth - 28 - secGap * (SECTION_NAMES.length - 1)) / SECTION_NAMES.length;
         for (int i = 0; i < SECTION_NAMES.length; i++) {
             final int index = i;
             String label = NAV_NAMES[i];
             addRenderableWidget(Button.builder(Component.literal(label), button -> {
                 selectedSection = index;
                 ModSettings.setLastSection(index);
-                scrollOffset = 0; scrollTarget = 0;
+                scrollOffset = 0;
+                scrollTarget = 0;
                 rebuildButtons();
-            }).bounds(secX + i * (secW + 3), panelY + 10, secW, 20).build());
+            }).bounds(secX + i * (secW + secGap), panelY + 70, secW, 18).build());
         }
-
-        addRenderableWidget(Button.builder(Component.literal("Главная"),
-            button -> NexiumTabs.open(this, NexiumTabs.HOME))
-            .bounds(navX, navY, NAV_WIDTH, 18).build());
-        addRenderableWidget(Button.builder(Component.literal("Правила"), button -> { })
-            .bounds(navX, navY + 24, NAV_WIDTH, 18).build());
-
-        int toolY = navY + 48;
-        addRenderableWidget(Button.builder(Component.literal("Журнал"),
-            button -> NexiumTabs.open(this, NexiumTabs.JOURNAL))
-            .bounds(navX, toolY, NAV_WIDTH, 18).build());
-        addRenderableWidget(Button.builder(Component.literal("Скриншоты"),
-            button -> NexiumTabs.open(this, NexiumTabs.SCREENSHOTS))
-            .bounds(navX, toolY + 24, NAV_WIDTH, 18).build());
-        addRenderableWidget(Button.builder(Component.literal("Настройки"),
-            button -> NexiumTabs.open(this, NexiumTabs.SETTINGS))
-            .bounds(navX, toolY + 48, NAV_WIDTH, 18).build());
     }
 
     @Override
@@ -272,20 +269,20 @@ public final class RulesScreen extends Screen {
         graphics.fill(px + 12, py + 40, pr - 12, py + 41, sep);
         
 
-        // sidebar background, divider and active-section marker
-        graphics.fill(px + 6, py + 46, px + NAV_WIDTH + 11, pb - 8, light ? 0x22000000 : 0x55000000);
-        graphics.fill(px + NAV_WIDTH + 12, py + 46, px + NAV_WIDTH + 13, pb - 12, sep);
         int accent = themed(SECTION_COLORS[Math.min(selectedSection, SECTION_COLORS.length - 1)]);
-        int secW = (panelWidth - 92 - 12 - 3 * (SECTION_NAMES.length - 1)) / SECTION_NAMES.length;
-        graphics.fill(px + 92 + selectedSection * (secW + 3), py + 31,
-            px + 92 + selectedSection * (secW + 3) + secW, py + 34, accent);
-        graphics.fill(px + 8, py + 56, px + 11, py + 74, accent);
+        graphics.fill(px + 12, py + 44, pr - 12, py + 66,
+                light ? 0x18000000 : 0x44000000);
+        graphics.fill(px + 12, py + 68, pr - 12, py + 91,
+                light ? 0x12000000 : 0x33000000);
+        int secW = (panelWidth - 28 - 3 * (SECTION_NAMES.length - 1)) / SECTION_NAMES.length;
+        graphics.fill(px + 14 + selectedSection * (secW + 3), py + 88,
+                px + 14 + selectedSection * (secW + 3) + secW, py + 90, accent);
 
         String sectionTitle = (selectedSection + 1) + ". " + SECTION_NAMES[selectedSection];
-        graphics.text(font, sectionTitle, contentX, py + 55, accent, !light);
-        graphics.fill(contentX - 22, py + 73, pr - 22, py + 74, sep);
-        graphics.fill(contentX - 22, py + 72,
-            contentX + font.width(sectionTitle) + 6, py + 74, accent);
+        graphics.text(font, sectionTitle, contentX, py + 101, accent, !light);
+        graphics.fill(contentX - 10, py + 118, pr - 22, py + 119, sep);
+        graphics.fill(contentX - 10, py + 117,
+            contentX + font.width(sectionTitle) + 6, py + 119, accent);
 
         List<StyledLine> lines = wrappedLines();
         int viewportHeight = Math.max(1, contentBottom - contentY);
@@ -297,7 +294,7 @@ public final class RulesScreen extends Screen {
         scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
 
         // rule cards (background + colored stripe)
-        int cardL = contentX - 22;
+        int cardL = contentX - 10;
         int cardR = panelX + panelWidth - 22;
         for (int c = 0; c < copyTargets.size(); c++) {
             CopyTarget target = copyTargets.get(c);
@@ -327,7 +324,7 @@ public final class RulesScreen extends Screen {
             y += lineHeight;
         }
 
-        int copyButtonX = panelX + panelWidth - 44;
+        int copyButtonX = panelX + panelWidth - 34;
         for (CopyTarget target : copyTargets) {
             int buttonY = contentY - scrollOffset + target.offsetY() - 3;
             if (buttonY < contentY - 6 || buttonY + 16 > contentBottom + 2) continue;
