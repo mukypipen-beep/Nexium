@@ -29,7 +29,7 @@ import java.util.concurrent.CompletableFuture;
 @Mixin(CommandSuggestions.class)
 public abstract class CommandSuggestionsMixin {
     private static final Set<String> NICKTAB_COMMANDS = Set.of(
-        "tp", "tpa", "tpahere", "tphere", "teleport", "tpo",
+        "fly", "tp", "tpa", "tpahere", "tphere", "teleport", "tpo",
         "ban", "tempban", "unban", "ipban", "banip", "muteip", "ipmute", "dupeip",
         "mute", "tempmute", "unmute",
         "kick", "warn", "tempwarn", "unwarn",
@@ -42,7 +42,7 @@ public abstract class CommandSuggestionsMixin {
         "tempban", "tempmute", "kick", "warn", "tempwarn",
         "unban", "unmute", "unwarn", "jail", "unjail",
         "freeze", "unfreeze", "dupeip", "gamemode",
-        "tp", "tpa", "tpahere", "tphere", "teleport", "tpo",
+        "fly", "tpo", "tp", "tpa", "tpahere", "tphere", "teleport",
         "history", "checkban", "checkmute", "check", "invsee", "ec"
     );
 
@@ -185,21 +185,26 @@ public abstract class CommandSuggestionsMixin {
 
     private static Suggestions sortAdminCommandsFirst(Suggestions suggestions) {
         List<Suggestion> sorted = new ArrayList<>(suggestions.getList());
-        sorted.sort(Comparator.comparingInt(suggestion -> {
-            String command = suggestion.getText();
-            if (command.startsWith("/")) {
-                command = command.substring(1);
-            }
-            int space = command.indexOf(' ');
-            if (space >= 0) {
-                command = command.substring(0, space);
-            }
-            int colon = command.lastIndexOf(':');
-            if (colon >= 0) {
-                command = command.substring(colon + 1);
-            }
-            return ADMIN_COMMANDS.contains(command.toLowerCase(Locale.ROOT)) ? 0 : 1;
-        }));
+        sorted.sort(Comparator
+            .comparingInt((Suggestion suggestion) -> {
+                String command = suggestion.getText();
+                if (command.startsWith("/")) {
+                    command = command.substring(1);
+                }
+                int space = command.indexOf(' ');
+                if (space >= 0) {
+                    command = command.substring(0, space);
+                }
+                int colon = command.lastIndexOf(':');
+                if (colon >= 0) {
+                    command = command.substring(colon + 1);
+                }
+                command = command.toLowerCase(Locale.ROOT);
+                if (command.equals("fly")) return 0;
+                if (command.equals("tpo")) return 1;
+                return ADMIN_COMMANDS.contains(command) ? 2 : 3;
+            })
+            .thenComparing(suggestion -> suggestion.getText(), String.CASE_INSENSITIVE_ORDER));
         return new Suggestions(suggestions.getRange(), sorted);
     }
 
