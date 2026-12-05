@@ -1,0 +1,25 @@
+package com.example.nicktab.mixin;
+
+import com.example.nicktab.RulesScreen;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(PauseScreen.class)
+public abstract class PauseScreenMixin extends Screen {
+    protected PauseScreenMixin(Component title) {
+        super(title);
+    }
+
+    @Inject(method = "init", at = @At("TAIL"), require = 0)
+    private void nicktab$addRulesButton(CallbackInfo ci) {
+        this.addRenderableWidget(Button.builder(Component.literal("Nexium"),
+            button -> this.minecraft.gui.setScreen(new RulesScreen(this)))
+            .bounds(8, this.height - 28, 72, 20).build());
+    }
+}
