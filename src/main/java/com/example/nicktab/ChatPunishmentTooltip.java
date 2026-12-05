@@ -4,7 +4,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.contents.PlainTextContents;
 import net.minecraft.network.chat.contents.TranslatableContents;
 
@@ -18,6 +17,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class ChatPunishmentTooltip {
+    private static final Pattern NICK_PATTERN = Pattern.compile("[A-Za-z0-9_]{3,16}");
+
     private ChatPunishmentTooltip() {
     }
 
@@ -28,22 +29,25 @@ public final class ChatPunishmentTooltip {
 
     private static Map<String, String> knownNames() {
         Map<String, String> names = new LinkedHashMap<>();
-        for (String nick : NickRegistry.allKnown()) {
-            if (nick != null && nick.matches("[A-Za-z0-9_]{3,16}")) {
-                names.putIfAbsent(nick.toLowerCase(Locale.ROOT), nick);
-            }
-        }
+        addNames(names, NickRegistry.allKnown());
+        addNames(names, PunishLog.recent());
 
         Minecraft client = Minecraft.getInstance();
         if (client.getConnection() != null) {
-            client.getConnection().getOnlinePlayers().forEach(info -> {
-                String nick = info.getProfile().name();
-                if (nick != null && nick.matches("[A-Za-z0-9_]{3,16}")) {
-                    names.putIfAbsent(nick.toLowerCase(Locale.ROOT), nick);
-                }
-            });
+            client.getConnection().getOnlinePlayers().forEach(info ->
+                    addName(names, info.getProfile().name()));
         }
         return names;
+    }
+
+    private static void addNames(Map<String, String> names, Iterable<String> values) {
+        for (String value : values) addName(names, value);
+    }
+
+    private static void addName(Map<String, String> names, String nick) {
+        if (nick != null && NICK_PATTERN.matcher(nick).matches()) {
+            names.putIfAbsent(nick.toLowerCase(Locale.ROOT), nick);
+        }
     }
 
     private static Component decorateNode(Component component, Map<String, String> names) {
