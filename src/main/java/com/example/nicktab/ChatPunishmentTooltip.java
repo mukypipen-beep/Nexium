@@ -87,7 +87,9 @@ public final class ChatPunishmentTooltip {
                 }
             }
         } else {
-            result = component.copy();
+            // Translatable components may contain structured arguments; keep them intact.
+            // Literal siblings are decorated recursively below without duplicating the tree.
+            return component.copy();
         }
 
         for (Component sibling : component.getSiblings()) {
