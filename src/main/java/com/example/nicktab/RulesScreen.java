@@ -189,12 +189,12 @@ public final class RulesScreen extends Screen {
     }
     @Override
     protected void init() {
-        panelWidth = ModSettings.panelWidth(width);
+        panelWidth = Math.min(ModSettings.panelWidth(width), Math.max(420, width - 64));
         panelHeight = ModSettings.panelHeight(height);
         panelX = (width - panelWidth) / 2;
         panelY = (height - panelHeight) / 2;
         contentX = panelX + 24;
-        contentY = panelY + 126;
+        contentY = panelY + 100;
         contentWidth = panelWidth - 72;
         contentBottom = panelY + panelHeight - 32;
         rebuildButtons();
@@ -203,19 +203,9 @@ public final class RulesScreen extends Screen {
     private void rebuildButtons() {
         clearWidgets();
 
-        int navX = panelX + 14;
-        int navY = panelY + 46;
-        int navGap = 5;
-        int navW = (panelWidth - 28 - navGap * 4) / 5;
-        String[] navLabels = {"Главная", "Правила", "Журнал", "Скриншоты", "Настройки"};
-        int[] navTabs = {NexiumTabs.HOME, NexiumTabs.RULES, NexiumTabs.JOURNAL,
-                NexiumTabs.SCREENSHOTS, NexiumTabs.SETTINGS};
-        for (int i = 0; i < navLabels.length; i++) {
-            final int tab = navTabs[i];
-            addRenderableWidget(Button.builder(Component.literal(navLabels[i]),
-                    button -> NexiumTabs.open(this, tab))
-                    .bounds(navX + i * (navW + navGap), navY, navW, 18).build());
-        }
+        addRenderableWidget(Button.builder(Component.literal("← Назад"),
+                button -> minecraft.gui.setScreen(parent))
+                .bounds(panelX + panelWidth - 82, panelY + 12, 68, 20).build());
 
         int secX = panelX + 14;
         int secGap = 3;
@@ -229,7 +219,7 @@ public final class RulesScreen extends Screen {
                 scrollOffset = 0;
                 scrollTarget = 0;
                 rebuildButtons();
-            }).bounds(secX + i * (secW + secGap), panelY + 70, secW, 18).build());
+            }).bounds(secX + i * (secW + secGap), panelY + 46, secW, 18).build());
         }
     }
 
@@ -270,19 +260,17 @@ public final class RulesScreen extends Screen {
         
 
         int accent = themed(SECTION_COLORS[Math.min(selectedSection, SECTION_COLORS.length - 1)]);
-        graphics.fill(px + 12, py + 44, pr - 12, py + 66,
+        graphics.fill(px + 12, py + 43, pr - 12, py + 66,
                 light ? 0x18000000 : 0x44000000);
-        graphics.fill(px + 12, py + 68, pr - 12, py + 91,
-                light ? 0x12000000 : 0x33000000);
         int secW = (panelWidth - 28 - 3 * (SECTION_NAMES.length - 1)) / SECTION_NAMES.length;
-        graphics.fill(px + 14 + selectedSection * (secW + 3), py + 88,
-                px + 14 + selectedSection * (secW + 3) + secW, py + 90, accent);
+        graphics.fill(px + 14 + selectedSection * (secW + 3), py + 64,
+                px + 14 + selectedSection * (secW + 3) + secW, py + 66, accent);
 
         String sectionTitle = (selectedSection + 1) + ". " + SECTION_NAMES[selectedSection];
-        graphics.text(font, sectionTitle, contentX, py + 101, accent, !light);
-        graphics.fill(contentX - 10, py + 118, pr - 22, py + 119, sep);
-        graphics.fill(contentX - 10, py + 117,
-            contentX + font.width(sectionTitle) + 6, py + 119, accent);
+        graphics.text(font, sectionTitle, contentX, py + 75, accent, !light);
+        graphics.fill(contentX - 10, py + 91, pr - 22, py + 92, sep);
+        graphics.fill(contentX - 10, py + 90,
+            contentX + font.width(sectionTitle) + 6, py + 92, accent);
 
         List<StyledLine> lines = wrappedLines();
         int viewportHeight = Math.max(1, contentBottom - contentY);
@@ -548,10 +536,10 @@ public final class RulesScreen extends Screen {
 
     private void drawPenaltyPlaque(GuiGraphicsExtractor graphics, String text, int x, int y) {
         int w = font.width(text);
-        int x0 = x - 17;
-        graphics.fill(x0, y - 3, panelX + panelWidth - 46, y + 11, lightTheme ? 0x40C62828 : 0x40B00020);
+        int x0 = x - 10;
+        graphics.fill(x0, y - 3, panelX + panelWidth - 22, y + 11, lightTheme ? 0x40C62828 : 0x40B00020);
         graphics.fill(x0, y - 3, x0 + 1, y + 11, lightTheme ? 0xFFC62828 : 0xFFFF7777);
-        if (text.startsWith("[")) drawPenaltyIcon(graphics, text, x - 14, y);
+        if (text.startsWith("[")) drawPenaltyIcon(graphics, text, x - 7, y);
     }
 
     private void drawPenaltyIcon(GuiGraphicsExtractor graphics, String text, int ix, int iy) {
