@@ -76,7 +76,7 @@ public final class SettingsScreen extends Screen {
 
         addRenderableWidget(Button.builder(
                 Component.literal("Назад"),
-                button -> NexiumTabs.open(this, NexiumTabs.RULES)
+                button -> minecraft.gui.setScreen(parent)
         ).bounds(px + 16, py + 212, pw - 32, 20).build());
     }
 
