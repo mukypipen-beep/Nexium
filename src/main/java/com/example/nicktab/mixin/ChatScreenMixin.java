@@ -1,7 +1,6 @@
 package com.example.nicktab.mixin;
 
 import com.example.nicktab.ModSettings;
-import com.example.nicktab.Evidence;
 import com.example.nicktab.NickHistory;
 import com.example.nicktab.PunishLog;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -28,6 +27,5 @@ public abstract class ChatScreenMixin {
             }
         }
 
-        Evidence.onCommand(message);
     }
 }
