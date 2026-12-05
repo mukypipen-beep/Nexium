@@ -4,6 +4,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.network.chat.Component;
 
 import java.io.IOException;
 import java.lang.reflect.Method;
@@ -213,11 +214,10 @@ public final class Evidence {
         if (value == null) {
             return "";
         }
-        if (value instanceof String string) {
-            return string.trim();
+        if (value instanceof Component component) {
+            return component.getString().trim();
         }
-        Object text = invokeNoArg(value, "getString");
-        return text instanceof String string ? string.trim() : "";
+        return value instanceof String string ? string.trim() : "";
     }
 
     private static Object invokeNoArg(Object target, String... names) {
