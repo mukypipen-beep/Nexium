@@ -32,7 +32,7 @@ public final class ModSettings {
     private static volatile int lastTab = 0;
     private static volatile int screenshotColumns = 3;
     private static volatile int evidenceMaxAgeMinutes = 5;
-    private static volatile String moderNick = "Nethrly_Hil";
+    // Default VexWorld wipe start: 04.12.2026 16:30 Moscow time.\n    private static volatile long wipeStartTimestamp = 1796391000000L;\n    private static volatile String moderNick = "Nethrly_Hil";
     private static volatile String discordWebhookUrl = "";
     private static final String DEFAULT_EVIDENCE_TEMPLATE =
             "{ник}\n" +
@@ -126,6 +126,14 @@ public final class ModSettings {
         }
     }
 
+    public static long getWipeStartTimestamp() { return wipeStartTimestamp; }
+    public static void setWipeStartTimestamp(long value) {
+        if (value > 0L) {
+            wipeStartTimestamp = value;
+            save();
+        }
+    }
+
     public static String getModerNick() { return moderNick; }
 
     public static String getEvidenceTemplate() { return evidenceTemplate; }
@@ -175,6 +183,15 @@ public final class ModSettings {
         }
     }
 
+    private static long readLong(Properties props, String key, long fallback, long min) {
+        try {
+            long value = Long.parseLong(props.getProperty(key, Long.toString(fallback)).trim());
+            return Math.max(min, value);
+        } catch (NumberFormatException error) {
+            return fallback;
+        }
+    }
+
     private static boolean readBool(Properties props, String key, boolean fallback) {
         String value = props.getProperty(key);
         if (value == null) {
@@ -200,7 +217,7 @@ public final class ModSettings {
             lastTab = readInt(props, "last_tab", 0, 0, 4);
             screenshotColumns = readInt(props, "screenshot_columns", 3, 3, 4);
             evidenceMaxAgeMinutes = readInt(props, "evidence_max_age_minutes", 5, 1, 1440);
-            moderNick = props.getProperty("moder_nick", "Nethrly_Hil").trim();
+            wipeStartTimestamp = readLong(props, "wipe_start_timestamp", 1796391000000L, 1L);\n            moderNick = props.getProperty("moder_nick", "Nethrly_Hil").trim();
             String webhook = props.getProperty("discord_webhook_url", "").trim();
             discordWebhookUrl = isValidDiscordWebhookUrl(webhook) ? webhook : "";
             evidenceTemplate = props.getProperty(
@@ -242,7 +259,7 @@ public final class ModSettings {
             props.setProperty("last_tab", Integer.toString(lastTab));
             props.setProperty("screenshot_columns", Integer.toString(screenshotColumns));
             props.setProperty("evidence_max_age_minutes", Integer.toString(evidenceMaxAgeMinutes));
-            props.setProperty("moder_nick", moderNick);
+            props.setProperty("wipe_start_timestamp", Long.toString(wipeStartTimestamp));\n            props.setProperty("moder_nick", moderNick);
             props.setProperty("discord_webhook_url", discordWebhookUrl);
             props.setProperty("evidence_template", evidenceTemplate.replace("\n", "\\n"));
             try (var writer = Files.newBufferedWriter(FILE, StandardCharsets.UTF_8)) {
