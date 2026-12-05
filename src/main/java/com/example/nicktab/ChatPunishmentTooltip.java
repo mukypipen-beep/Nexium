@@ -58,7 +58,7 @@ public final class ChatPunishmentTooltip {
     }
 
 
-    private static Component stylePlainText(String text, net.minecraft.network.chat.Style baseStyle,
+    private static MutableComponent stylePlainText(String text, net.minecraft.network.chat.Style baseStyle,
                                             boolean flappyAc) {
         if (!flappyAc || text.isEmpty()) {
             return Component.literal(text).withStyle(baseStyle);
