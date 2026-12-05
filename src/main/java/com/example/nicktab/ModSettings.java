@@ -220,7 +220,8 @@ public final class ModSettings {
             lastTab = readInt(props, "last_tab", 0, 0, 4);
             screenshotColumns = readInt(props, "screenshot_columns", 3, 3, 4);
             evidenceMaxAgeMinutes = readInt(props, "evidence_max_age_minutes", 5, 1, 1440);
-            wipeStartTimestamp = readLong(props, "wipe_start_timestamp", 1796391000000L, 1L);\n            moderNick = props.getProperty("moder_nick", "Nethrly_Hil").trim();
+            wipeStartTimestamp = readLong(props, "wipe_start_timestamp", 1796391000000L, 1L);
+            moderNick = props.getProperty("moder_nick", "Nethrly_Hil").trim();
             String webhook = props.getProperty("discord_webhook_url", "").trim();
             discordWebhookUrl = isValidDiscordWebhookUrl(webhook) ? webhook : "";
             evidenceTemplate = props.getProperty(
@@ -263,7 +264,8 @@ public final class ModSettings {
             props.setProperty("last_tab", Integer.toString(lastTab));
             props.setProperty("screenshot_columns", Integer.toString(screenshotColumns));
             props.setProperty("evidence_max_age_minutes", Integer.toString(evidenceMaxAgeMinutes));
-            props.setProperty("wipe_start_timestamp", Long.toString(wipeStartTimestamp));\n            props.setProperty("moder_nick", moderNick);
+            props.setProperty("wipe_start_timestamp", Long.toString(wipeStartTimestamp));
+            props.setProperty("moder_nick", moderNick);
             props.setProperty("discord_webhook_url", discordWebhookUrl);
             props.setProperty("evidence_template", evidenceTemplate.replace("\n", "
 "));
