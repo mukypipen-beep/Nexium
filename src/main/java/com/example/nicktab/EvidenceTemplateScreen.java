@@ -105,7 +105,6 @@ public final class EvidenceTemplateScreen extends Screen {
                 .replace("{ник}", "Nethrly_Hil")
                 .replace("{ранг}", "[Admin]")
                 .replace("{нарушитель}", "Player123")
-                .replace("{срок}", "7d")
                 .replace("{причина}", "Flood");
     }
     @Override
@@ -139,7 +138,7 @@ public final class EvidenceTemplateScreen extends Screen {
         graphics.fill(px + 12, py + 40, px + pw - 12, py + 41, UiTheme.sep());
 
         graphics.text(
-                font, "Переменные: {ник} {ранг} {нарушитель} {срок} {причина}",
+                font, "Переменные: {ник} {ранг} {нарушитель} {причина}",
                 px + 18, py + 49, UiTheme.muted(), shadow
         );
 
