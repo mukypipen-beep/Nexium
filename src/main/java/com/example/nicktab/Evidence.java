@@ -81,11 +81,7 @@ public final class Evidence {
             Notifier.show("Не удалось получить ник модератора с сервера");
             return;
         }
-        if (rank.isBlank()) {
-            Notifier.show("Не удалось получить ранг из таб-листа сервера");
-            return;
-        }
-
+        boolean rankMissing = rank.isBlank();
         String templateText = buildText(moderator, rank, offender, reason);
         Screenshot screenshot = findLatestFreshScreenshot();
 
@@ -94,9 +90,13 @@ public final class Evidence {
             boolean textCopied = ClipboardUtil.copyText(templateText);
 
             if (textCopied && imageCopied) {
-                Notifier.show("Шаблон и скриншот скопированы");
+                Notifier.show(rankMissing
+                        ? "Скопировано; ранг не найден в данных сервера"
+                        : "Шаблон и скриншот скопированы");
             } else if (textCopied) {
-                Notifier.show("Шаблон скопирован; свежий скриншот не найден");
+                Notifier.show(rankMissing
+                        ? "Текст скопирован; скриншот не найден; ранг не найден"
+                        : "Шаблон скопирован; свежий скриншот не найден");
             } else if (imageCopied) {
                 Notifier.show("Скриншот скопирован; ошибка копирования шаблона");
             } else {
