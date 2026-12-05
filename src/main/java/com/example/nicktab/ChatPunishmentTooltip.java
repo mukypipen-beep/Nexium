@@ -24,7 +24,7 @@ public final class ChatPunishmentTooltip {
 
     public static Component decorate(Component message) {
         if (message == null || !ModSettings.isEnabled()) return message;
-        return decorateNode(message, knownNames());
+        return decorateNode(message, knownNames(), message.getString().contains("[FlappyAC]"));
     }
 
     private static Map<String, String> knownNames() {
@@ -50,7 +50,34 @@ public final class ChatPunishmentTooltip {
         }
     }
 
-    private static Component decorateNode(Component component, Map<String, String> names) {
+
+    private static Component stylePlainText(String text, net.minecraft.network.chat.Style baseStyle,
+                                            boolean flappyAc) {
+        if (!flappyAc || text.isEmpty()) {
+            return Component.literal(text).withStyle(baseStyle);
+        }
+
+        MutableComponent result = Component.empty();
+        Pattern special = Pattern.compile("\\[FlappyAC\\]|×\\d+");
+        Matcher matcher = special.matcher(text);
+        int cursor = 0;
+        while (matcher.find()) {
+            if (matcher.start() > cursor) {
+                result.append(Component.literal(text.substring(cursor, matcher.start()))
+                        .withStyle(baseStyle));
+            }
+            String token = matcher.group();
+            int color = token.equals("[FlappyAC]") ? 0xFFAAFF55 : 0xFF55AAFF;
+            result.append(Component.literal(token).withStyle(baseStyle.withColor(color)));
+            cursor = matcher.end();
+        }
+        if (cursor < text.length()) {
+            result.append(Component.literal(text.substring(cursor)).withStyle(baseStyle));
+        }
+        return result;
+    }
+
+    private static Component decorateNode(Component component, Map<String, String> names, boolean flappyAc) {
         MutableComponent result;
 
         if (component.getContents() instanceof PlainTextContents plain) {
@@ -59,7 +86,7 @@ public final class ChatPunishmentTooltip {
             orderedNames.sort(Comparator.comparingInt(String::length).reversed());
 
             if (orderedNames.isEmpty()) {
-                result = Component.literal(text).withStyle(component.getStyle());
+                result = stylePlainText(text, component.getStyle(), flappyAc);
             } else {
                 String alternatives = orderedNames.stream()
                         .map(Pattern::quote)
@@ -73,31 +100,28 @@ public final class ChatPunishmentTooltip {
                 int cursor = 0;
                 while (matcher.find()) {
                     if (matcher.start() > cursor) {
-                        result.append(Component.literal(text.substring(cursor, matcher.start()))
-                                .withStyle(component.getStyle()));
+                        result.append(stylePlainText(text.substring(cursor, matcher.start()), component.getStyle(), flappyAc));
                     }
                     String shownNick = matcher.group();
                     String canonicalNick = names.getOrDefault(
                             shownNick.toLowerCase(Locale.ROOT), shownNick);
                     result.append(Component.literal(shownNick).withStyle(
-                            component.getStyle().withHoverEvent(
-                                    new HoverEvent.ShowText(buildTooltip(canonicalNick))
-                            )
+                            component.getStyle().withColor(flappyAc ? 0xFFEEA45B : component.getStyle().getColor())
+                                    .withHoverEvent(new HoverEvent.ShowText(buildTooltip(canonicalNick)))
                     ));
                     cursor = matcher.end();
                 }
                 if (cursor < text.length()) {
-                    result.append(Component.literal(text.substring(cursor))
-                            .withStyle(component.getStyle()));
+                    result.append(stylePlainText(text.substring(cursor), component.getStyle(), flappyAc));
                 }
             }
         } else if (component.getContents() instanceof TranslatableContents translated) {
             Object[] args = translated.getArgs().clone();
             for (int i = 0; i < args.length; i++) {
                 if (args[i] instanceof Component argument) {
-                    args[i] = decorateNode(argument, names);
+                    args[i] = decorateNode(argument, names, flappyAc);
                 } else if (args[i] instanceof String argumentText) {
-                    args[i] = decorateNode(Component.literal(argumentText), names);
+                    args[i] = decorateNode(Component.literal(argumentText), names, flappyAc);
                 }
             }
             result = Component.translatableWithFallback(
@@ -108,7 +132,7 @@ public final class ChatPunishmentTooltip {
         }
 
         for (Component sibling : component.getSiblings()) {
-            result.append(decorateNode(sibling, names));
+            result.append(decorateNode(sibling, names, flappyAc));
         }
         return result;
     }
