@@ -174,10 +174,6 @@ public final class PunishLog {
     }
 
     /**
-     * Records a confirmed punishment broadcast from the server chat.
-     * Example: "Player was muted by Moderator: 2.2 [expired]".
-     */
-    /**
      * Starts a fresh snapshot before the player runs /history <nick>.
      * Previous server-derived rows for this player are replaced by the full response.
      */
@@ -254,16 +250,6 @@ public final class PunishLog {
                             && now - event.timestamp <= 120_000L
                             && !"server".equals(event.command)
             );
-
-            // Re-running /history must not duplicate the same historical row.
-            boolean duplicate = EVENTS.stream().anyMatch(event ->
-                    event.nick.equalsIgnoreCase(nick)
-                            && "server".equals(event.command)
-                            && event.reason != null
-                            && event.reason.equalsIgnoreCase(rule)
-                            && Math.abs(event.timestamp - eventTimestamp) < 60_000L
-            );
-            if (duplicate) continue;
 
             EVENTS.addFirst(new Punishment(
                     nick, "server", "", rule, eventTimestamp, 0L
