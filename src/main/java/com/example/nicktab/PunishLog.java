@@ -32,6 +32,10 @@ public final class PunishLog {
 
     private static final LinkedList<PlayerStamp> PLAYERS = new LinkedList<>();
     private static final LinkedList<Punishment> EVENTS = new LinkedList<>();
+    private static final Pattern SERVER_PUNISHMENT = Pattern.compile(
+            "(?iu)\\b([A-Za-z0-9_]{1,16})\\s+был\\s+(?:замучен|забанен|заблокирован|кикнут)\\s+"
+                    + "[A-Za-z0-9_]{1,16}\\s*:\\s*(\\d+(?:\\.\\d+)+)"
+    );
 
     public static final class Punishment {
         public final String nick;
@@ -158,6 +162,59 @@ public final class PunishLog {
         } catch (ArithmeticException error) {
             return 0L;
         }
+    }
+
+    /**
+     * Records a confirmed punishment broadcast from the server chat.
+     * Example: "Player was muted by Moderator: 2.2 [expired]".
+     */
+    public static synchronized void recordFromServerMessage(String message) {
+        if (message == null || message.isBlank()) return;
+
+        Matcher matcher = SERVER_PUNISHMENT.matcher(message);
+        if (!matcher.find()) return;
+
+        String nick = matcher.group(1);
+        String rule = matcher.group(2);
+        long now = System.currentTimeMillis();
+
+        // A locally journaled command and its server confirmation are one event.
+        EVENTS.removeIf(event ->
+                event.nick.equalsIgnoreCase(nick)
+                        && event.reason != null
+                        && event.reason.trim().equalsIgnoreCase(rule)
+                        && now - event.timestamp >= 0L
+                        && now - event.timestamp <= 120_000L
+        );
+
+        EVENTS.addFirst(new Punishment(
+                nick, "server", "", rule, now, 0L
+        ));
+        PLAYERS.removeIf(player -> player.nick.equalsIgnoreCase(nick));
+        PLAYERS.addFirst(new PlayerStamp(nick, now));
+        save();
+    }
+
+    public static synchronized java.util.Map<String, Integer> ruleCountsFor(String nick) {
+        java.util.Map<String, Integer> counts = new java.util.TreeMap<>(
+                (a, b) -> {
+                    String[] aa = a.split("\\.");
+                    String[] bb = b.split("\\.");
+                    int length = Math.min(aa.length, bb.length);
+                    for (int i = 0; i < length; i++) {
+                        int compare = Integer.compare(
+                                Integer.parseInt(aa[i]), Integer.parseInt(bb[i]));
+                        if (compare != 0) return compare;
+                    }
+                    return Integer.compare(aa.length, bb.length);
+                });
+        for (Punishment event : EVENTS) {
+            if (!event.nick.equalsIgnoreCase(nick) || event.reason == null) continue;
+            Matcher rule = Pattern.compile("^\\s*(\\d+(?:\\.\\d+)+)\\s*$")
+                    .matcher(event.reason);
+            if (rule.matches()) counts.merge(rule.group(1), 1, Integer::sum);
+        }
+        return java.util.Collections.unmodifiableMap(counts);
     }
 
     public static synchronized void recordFromCommand(String message) {
