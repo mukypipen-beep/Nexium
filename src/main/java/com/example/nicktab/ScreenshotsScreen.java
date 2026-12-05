@@ -135,8 +135,8 @@ public final class ScreenshotsScreen extends Screen {
 
     private void rebuildButtons() {
         clearWidgets();
-        addRenderableWidget(Button.builder(Component.literal("\u041D\u0430\u0437\u0430\u0434"), button -> NexiumTabs.open(this, NexiumTabs.RULES))
-            .bounds(px + 16, py + ph - 30, 90, 18).build());
+        addRenderableWidget(Button.builder(Component.literal("На главную"), button -> NexiumTabs.open(this, NexiumTabs.HOME))
+            .bounds(px + 16, py + ph - 30, 96, 18).build());
         addRenderableWidget(Button.builder(Component.literal("\u041F\u043B\u0438\u0442\u043A\u0438 \u0432 \u0440\u044F\u0434: " + ModSettings.getScreenshotColumns()), button -> {
             ModSettings.setScreenshotColumns(ModSettings.getScreenshotColumns() == 3 ? 4 : 3);
             layout();
