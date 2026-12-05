@@ -27,6 +27,7 @@ public final class NickTabClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         ChatNickTracker.register();
+        Evidence.startScreenshotWatcher();
 
         HudElementRegistry.attachElementAfter(
                 VanillaHudElements.BOSS_BAR,
