@@ -6,6 +6,7 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.contents.PlainTextContents;
+import net.minecraft.network.chat.contents.TranslatableContents;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -86,10 +87,20 @@ public final class ChatPunishmentTooltip {
                             .withStyle(component.getStyle()));
                 }
             }
+        } else if (component.getContents() instanceof TranslatableContents translated) {
+            Object[] args = translated.getArgs().clone();
+            for (int i = 0; i < args.length; i++) {
+                if (args[i] instanceof Component argument) {
+                    args[i] = decorateNode(argument, names);
+                } else if (args[i] instanceof String argumentText) {
+                    args[i] = decorateNode(Component.literal(argumentText), names);
+                }
+            }
+            result = Component.translatableWithFallback(
+                    translated.getKey(), translated.getFallback(), args
+            ).withStyle(component.getStyle());
         } else {
-            // Translatable components may contain structured arguments; keep them intact.
-            // Literal siblings are decorated recursively below without duplicating the tree.
-            return component.copy();
+            result = component.copyContentOnly().withStyle(component.getStyle());
         }
 
         for (Component sibling : component.getSiblings()) {
