@@ -41,7 +41,7 @@ public abstract class CommandSuggestionsMixin {
         "ban", "mute", "banip", "ipban", "muteip", "ipmute",
         "tempban", "tempmute", "kick", "warn", "tempwarn",
         "unban", "unmute", "unwarn", "jail", "unjail",
-        "freeze", "unfreeze", "dupeip",
+        "freeze", "unfreeze", "dupeip", "gamemode",
         "tp", "tpa", "tpahere", "tphere", "teleport", "tpo",
         "history", "checkban", "checkmute", "check", "invsee", "ec"
     );
@@ -93,6 +93,14 @@ public abstract class CommandSuggestionsMixin {
         int secondSpace = arguments.indexOf(' ');
 
         if (secondSpace < 0) {
+            if (label.equals("gamemode") || label.equals("gm")) {
+                String modeQuery = arguments.toLowerCase(Locale.ROOT);
+                List<String> modes = List.of("survival", "spectator").stream()
+                    .filter(mode -> mode.startsWith(modeQuery))
+                    .toList();
+                return CompletableFuture.completedFuture(buildSuggestions(text, firstSpace + 1, modes));
+            }
+
             if (!NICKTAB_COMMANDS.contains(label)) {
                 return original.call(dispatcher, parse, cursor);
             }
