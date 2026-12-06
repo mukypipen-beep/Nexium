@@ -1,4 +1,4 @@
-name: Build Nexium # v2.90 - native Windows screenshot clipboard
+name: Build Nexium # v2.91 - unified wipe-filtered punishment journal
 
 on:
   push:
@@ -37,7 +37,7 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: Nexium-2.90
+          name: Nexium-2.91
           path: build/libs/*.jar
           if-no-files-found: error
           retention-days: 14
