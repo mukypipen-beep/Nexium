@@ -6,7 +6,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 public final class SettingsScreen extends Screen {
-    private static final String[] ACCENT_NAMES = {"Золото", "Синий", "Зелёный", "Красный", "Розовый"};
+    private static final String[] ACCENT_NAMES = {"Фиолетовый", "Синий", "Зелёный", "Красный", "Розовый"};
     private final Screen parent;
     private int px, py, pw;
     private final int ph = 372;
