@@ -310,6 +310,10 @@ public final class ServerRules {
         Minecraft.getInstance().execute(() -> callback.accept(data));
     }
 
+    private static void publish(Consumer<Boolean> callback, Boolean changed) {
+        Minecraft.getInstance().execute(() -> callback.accept(changed));
+    }
+
     private static RulesData parse(String html) {
         if (html == null || html.length() < 1000) {
             return null;
