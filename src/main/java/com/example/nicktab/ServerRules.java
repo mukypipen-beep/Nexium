@@ -72,10 +72,23 @@ public final class ServerRules {
     }
 
     public static void load(Consumer<RulesData> callback) {
-        Path cache = FabricLoader.getInstance()
-            .getConfigDir()
-            .resolve("nicktab")
-            .resolve("server-rules.txt");
+        loadInternal(callback, changed -> { }, false);
+    }
+
+    public static void loadOnOpen(
+        Consumer<RulesData> callback,
+        Consumer<Boolean> updateNotice
+    ) {
+        loadInternal(callback, updateNotice, true);
+    }
+
+    private static void loadInternal(
+        Consumer<RulesData> callback,
+        Consumer<Boolean> updateNotice,
+        boolean forceRefresh
+    ) {
+        Path cache = FabricLoader.getInstance().getConfigDir()
+            .resolve("nicktab").resolve("server-rules.txt");
 
         if (!cacheLoaded) {
             synchronized (ServerRules.class) {
@@ -83,9 +96,7 @@ public final class ServerRules {
                     cacheLoaded = true;
                     try {
                         if (Files.exists(cache)) {
-                            RulesData cached = parse(
-                                Files.readString(cache, StandardCharsets.UTF_8)
-                            );
+                            RulesData cached = parse(Files.readString(cache, StandardCharsets.UTF_8));
                             if (cached != null) {
                                 currentRules = cached;
                                 publish(callback, cached);
@@ -99,10 +110,8 @@ public final class ServerRules {
 
         synchronized (ServerRules.class) {
             long now = System.currentTimeMillis();
-            if (now - lastFetchAttempt < REFRESH_INTERVAL) {
-                if (currentRules != null) {
-                    publish(callback, currentRules);
-                }
+            if (!forceRefresh && now - lastFetchAttempt < REFRESH_INTERVAL) {
+                if (currentRules != null) publish(callback, currentRules);
                 return;
             }
             lastFetchAttempt = now;
@@ -110,40 +119,41 @@ public final class ServerRules {
 
         CompletableFuture.runAsync(() -> {
             HttpURLConnection connection = null;
-
             try {
                 connection = (HttpURLConnection) new URL(RULES_URL).openConnection();
                 connection.setRequestMethod("GET");
                 connection.setConnectTimeout(8000);
                 connection.setReadTimeout(12000);
                 connection.setInstanceFollowRedirects(true);
-                connection.setRequestProperty("User-Agent", "Mozilla/5.0 Nexium/2.24");
+                connection.setRequestProperty("User-Agent", "Mozilla/5.0 Nexium/3.09");
 
-                if (connection.getResponseCode() != 200) {
-                    return;
-                }
+                if (connection.getResponseCode() != 200) return;
 
                 String content = new String(
-                    connection.getInputStream().readAllBytes(),
-                    StandardCharsets.UTF_8
+                    connection.getInputStream().readAllBytes(), StandardCharsets.UTF_8
                 );
-
                 RulesData data = parse(content);
-                if (data == null) {
-                    return;
-                }
+                if (data == null) return;
 
+                RulesData previous = currentRules;
+                boolean changed = previous != null && !sameRules(previous, data);
                 currentRules = data;
+
                 Files.createDirectories(cache.getParent());
                 Files.writeString(cache, content, StandardCharsets.UTF_8);
                 publish(callback, data);
+                if (changed) publish(updateNotice, true);
             } catch (Exception ignored) {
             } finally {
-                if (connection != null) {
-                    connection.disconnect();
-                }
+                if (connection != null) connection.disconnect();
             }
         });
+    }
+
+    private static boolean sameRules(RulesData first, RulesData second) {
+        return java.util.Arrays.equals(first.sectionNames(), second.sectionNames())
+            && java.util.Arrays.equals(first.navNames(), second.navNames())
+            && first.sections().equals(second.sections());
     }
 
     public static void ensureLoaded() {
