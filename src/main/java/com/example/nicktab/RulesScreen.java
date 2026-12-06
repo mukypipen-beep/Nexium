@@ -533,7 +533,7 @@ public final class RulesScreen extends Screen {
         int textRight = Math.min(panelX + panelWidth - 22, x + 14 + font.width(text) + 8);
         graphics.fill(x0, y - 3, textRight, y + 11, lightTheme ? 0x40C62828 : 0x40B00020);
         graphics.fill(x0, y - 3, x0 + 1, y + 11, lightTheme ? 0xFFC62828 : 0xFFFF7777);
-        if (text.startsWith("[")) drawPenaltyIcon(graphics, text, x - 9, y);
+        if (text.startsWith("[")) drawPenaltyIcon(graphics, text, x - 5, y);
     }
 
     private void drawPenaltyIcon(GuiGraphicsExtractor graphics, String text, int ix, int iy) {
