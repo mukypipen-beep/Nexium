@@ -1,5 +1,6 @@
 package com.example.nicktab.mixin;
 
+import com.example.nicktab.Evidence;
 import com.example.nicktab.ModSettings;
 import com.example.nicktab.NickHistory;
 import com.example.nicktab.PunishLog;
@@ -27,5 +28,6 @@ public abstract class ChatScreenMixin {
             }
         }
 
+        Evidence.onCommand(message);
     }
 }
