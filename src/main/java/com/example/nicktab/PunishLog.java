@@ -359,7 +359,8 @@ public final class PunishLog {
 
             String ruleId = rule.group(1);
             java.util.Map<String, List<Punishment>> target =
-                    "server".equals(event.command) ? serverByRule : localByRule;
+                    (event.command.startsWith("server_") || "server".equals(event.command))
+                            ? serverByRule : localByRule;
             target.computeIfAbsent(ruleId, ignored -> new ArrayList<>()).add(event);
         }
 
