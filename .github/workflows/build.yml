@@ -1,4 +1,4 @@
-name: Build Nexium # v3.05 - darker ban/mute gradient colors
+name: Build Nexium # v3.06 - leaner build configuration
 
 on:
   push:
@@ -37,7 +37,7 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: Nexium-3.05
-          path: build/libs/*.jar
+          name: Nexium-3.06
+          path: build/libs/nexium-3.06.jar
           if-no-files-found: error
           retention-days: 14
