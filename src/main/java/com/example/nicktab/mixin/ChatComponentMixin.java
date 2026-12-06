@@ -1,7 +1,6 @@
 package com.example.nicktab.mixin;
 
 import com.example.nicktab.ChatPunishmentTooltip;
-import com.example.nicktab.Evidence;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,9 +17,6 @@ public abstract class ChatComponentMixin {
             ordinal = 0
     )
     private Component nicktab$decorateSystemMessage(Component message) {
-        if (message != null) {
-            Evidence.onServerMessage(message.getString());
-        }
         return ChatPunishmentTooltip.decorate(message);
     }
 
