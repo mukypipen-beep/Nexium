@@ -48,10 +48,10 @@ public abstract class PlayerPingNameTagMixin {
         int mutes = PunishLog.countMutes(player.getGameProfile().name());
         int ping = Math.max(0, playerInfo.getLatency());
 
-        MutableComponent label = Component.literal("ᴮ" + bans)
+        MutableComponent label = Component.literal("b-" + bans)
             .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0x8BCB72)));
         label.append(Component.literal("|").withStyle(ChatFormatting.DARK_GRAY));
-        label.append(Component.literal("ᴹ" + mutes)
+        label.append(Component.literal("m-" + mutes)
             .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0x8BCB72))));
         label.append(Component.literal("|").withStyle(ChatFormatting.DARK_GRAY));
         label.append(Component.literal(ping + " ")
