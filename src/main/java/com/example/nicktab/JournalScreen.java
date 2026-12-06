@@ -30,7 +30,7 @@ public final class JournalScreen extends Screen {
     @Override
     protected void init() {
         List<String> nicks = PunishLog.recent();
-        pw = Math.min(292, Math.max(252, width - 24));
+        pw = Math.min(340, Math.max(280, width - 24));
         ph = Math.min(height - 16,
                 Math.max(190, Math.min(420, 112 + Math.min(nicks.size(), 13) * (ROW_HEIGHT + ROW_GAP))));
         px = (width - pw) / 2;
@@ -90,12 +90,11 @@ public final class JournalScreen extends Screen {
 
         graphics.text(font, "Игроки: " + PunishLog.recent().size(),
                 px + 15, py + 44, UiTheme.muted(), shadow);
-        graphics.fill(px + 12, listTop - 3, px + pw - 12, listBottom,
-                UiTheme.light() ? 0x18000000 : 0x30000000);
+        UiTheme.drawCard(graphics, px + 12, listTop - 3, pw - 24, listBottom - listTop + 3, false);
 
         if (empty) {
-            graphics.text(font, "No history",
-                    px + 15, listTop + 4, UiTheme.text(), shadow);
+            graphics.text(font, "История пока пуста",
+                    px + 22, listTop + 8, UiTheme.muted(), shadow);
         }
 
         if (maxScroll > 0) {
