@@ -24,7 +24,8 @@ public final class ModSettings {
 
     private static volatile boolean enabled = true;
     private static volatile boolean englishOnChat = true;
-    private static volatile boolean evidenceEnabled = true;
+    private static volatile boolean evidenceServerEnabled = true;
+    private static volatile boolean evidenceSingleplayerEnabled = true;
     private static volatile boolean lightTheme = false;
     private static volatile int windowSize = 1;
     private static volatile int accent = 0;
@@ -52,8 +53,18 @@ public final class ModSettings {
     public static boolean isEnglishOnChat() { return englishOnChat; }
     public static void setEnglishOnChat(boolean value) { englishOnChat = value; save(); }
 
-    public static boolean isEvidenceEnabled() { return evidenceEnabled; }
-    public static void setEvidenceEnabled(boolean value) { evidenceEnabled = value; save(); }
+    public static boolean isEvidenceServerEnabled() { return evidenceServerEnabled; }
+    public static void setEvidenceServerEnabled(boolean value) { evidenceServerEnabled = value; save(); }
+
+    public static boolean isEvidenceSingleplayerEnabled() { return evidenceSingleplayerEnabled; }
+    public static void setEvidenceSingleplayerEnabled(boolean value) { evidenceSingleplayerEnabled = value; save(); }
+
+    public static boolean isEvidenceEnabled() { return evidenceServerEnabled || evidenceSingleplayerEnabled; }
+    public static void setEvidenceEnabled(boolean value) {
+        evidenceServerEnabled = value;
+        evidenceSingleplayerEnabled = value;
+        save();
+    }
 
     public static boolean isLightTheme() { return lightTheme; }
     public static void setLightTheme(boolean value) { lightTheme = value; save(); }
@@ -177,7 +188,9 @@ public final class ModSettings {
             props.load(reader);
             enabled = readBool(props, "enabled", true);
             englishOnChat = readBool(props, "english_on_chat", true);
-            evidenceEnabled = readBool(props, "evidence_enabled", true);
+            boolean legacyEvidenceEnabled = readBool(props, "evidence_enabled", true);
+            evidenceServerEnabled = readBool(props, "evidence_server_enabled", legacyEvidenceEnabled);
+            evidenceSingleplayerEnabled = readBool(props, "evidence_singleplayer_enabled", legacyEvidenceEnabled);
             lightTheme = "true".equalsIgnoreCase(props.getProperty("light_theme", "false").trim());
             windowSize = readInt(props, "window_size", 1, 0, WINDOW_WIDTHS.length - 1);
             accent = readInt(props, "accent", 0, 0, ACCENTS.length - 1);
@@ -201,7 +214,8 @@ public final class ModSettings {
             Properties props = new Properties();
             props.setProperty("enabled", Boolean.toString(enabled));
             props.setProperty("english_on_chat", Boolean.toString(englishOnChat));
-            props.setProperty("evidence_enabled", Boolean.toString(evidenceEnabled));
+            props.setProperty("evidence_server_enabled", Boolean.toString(evidenceServerEnabled));
+            props.setProperty("evidence_singleplayer_enabled", Boolean.toString(evidenceSingleplayerEnabled));
             props.setProperty("light_theme", Boolean.toString(lightTheme));
             props.setProperty("window_size", Integer.toString(windowSize));
             props.setProperty("accent", Integer.toString(accent));
