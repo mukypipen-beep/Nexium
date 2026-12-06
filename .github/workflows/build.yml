@@ -1,4 +1,4 @@
-name: Build Nexium # v2.69 - text-only evidence copier
+name: Build Nexium # v2.70 - evidence chat hook
 
 on:
   push:
@@ -37,7 +37,7 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: Nexium-2.69
-          path: build/libs/nexium-2.69.jar
+          name: Nexium-2.70
+          path: build/libs/nexium-2.70.jar
           if-no-files-found: error
           retention-days: 14
