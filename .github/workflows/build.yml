@@ -1,4 +1,4 @@
-name: Build Nexium # v2.89 - punishment layout
+name: Build Nexium # v2.90 - native Windows screenshot clipboard
 
 on:
   push:
@@ -37,7 +37,7 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: Nexium-2.89
+          name: Nexium-2.90
           path: build/libs/*.jar
           if-no-files-found: error
           retention-days: 14
