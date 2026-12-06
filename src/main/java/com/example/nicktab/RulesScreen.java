@@ -303,7 +303,8 @@ public final class RulesScreen extends Screen {
             if (!line.text().isEmpty() && y >= contentY && y + 9 <= contentBottom) {
                 if (line.gradient()) {
                     drawPenaltyPlaque(graphics, line.text(), contentX, y);
-                    drawGradientText(graphics, line.text(), contentX, y,
+                    int penaltyTextX = contentX + 14;
+                    drawGradientText(graphics, line.text(), penaltyTextX, y,
                         lightTheme ? 0xFFB71C1C : PENALTY_START, lightTheme ? 0xFF7F0015 : PENALTY_END);
                 } else {
                     graphics.text(font, line.text(), contentX, y, themed(line.color()), !lightTheme);
@@ -528,11 +529,11 @@ public final class RulesScreen extends Screen {
     }
 
     private void drawPenaltyPlaque(GuiGraphicsExtractor graphics, String text, int x, int y) {
-        int w = font.width(text);
         int x0 = x - 10;
-        graphics.fill(x0, y - 3, panelX + panelWidth - 22, y + 11, lightTheme ? 0x40C62828 : 0x40B00020);
+        int textRight = Math.min(panelX + panelWidth - 22, x + 14 + font.width(text) + 8);
+        graphics.fill(x0, y - 3, textRight, y + 11, lightTheme ? 0x40C62828 : 0x40B00020);
         graphics.fill(x0, y - 3, x0 + 1, y + 11, lightTheme ? 0xFFC62828 : 0xFFFF7777);
-        if (text.startsWith("[")) drawPenaltyIcon(graphics, text, x - 7, y);
+        if (text.startsWith("[")) drawPenaltyIcon(graphics, text, x - 9, y);
     }
 
     private void drawPenaltyIcon(GuiGraphicsExtractor graphics, String text, int ix, int iy) {
