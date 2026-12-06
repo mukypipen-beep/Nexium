@@ -1,4 +1,4 @@
-name: Build Nexium # v3.07 - smaller home menu without unused history card
+name: Build Nexium # v3.08 - searchable and filterable punishment journal
 
 on:
   push:
@@ -37,7 +37,7 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: Nexium-3.07
-          path: build/libs/nexium-3.07.jar
+          name: Nexium-3.08
+          path: build/libs/nexium-3.08.jar
           if-no-files-found: error
           retention-days: 14
