@@ -41,7 +41,6 @@ public final class Evidence {
         if (ClipboardUtil.copyText(text)) {
             Notifier.show("Текст доказательства скопирован.");
         } else {
-            Minecraft mc = Minecraft.getInstance();
             try {
                 if (mc != null) {
                     mc.execute(() -> mc.keyboardHandler.setClipboard(text));
