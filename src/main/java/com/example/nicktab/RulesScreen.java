@@ -145,6 +145,7 @@ public final class RulesScreen extends Screen {
     private int contentBottom;
     private List<CopyTarget> copyTargets = new ArrayList<>();
     private long copyNoticeUntil;
+    private long rulesUpdatedUntil;
     private long openStart;
     private int modCategory;
     private int scrollTarget;
@@ -164,7 +165,9 @@ public final class RulesScreen extends Screen {
         this.parent = parent;
         this.openStart = System.currentTimeMillis();
         this.selectedSection = Math.max(0, Math.min(ModSettings.getLastSection(), SECTION_NAMES.length - 1));
-        ServerRules.load(this::applyServerRules);
+        ServerRules.loadOnOpen(this::applyServerRules, changed -> {
+            if (changed) rulesUpdatedUntil = System.currentTimeMillis() + 4500L;
+        });
         if (!keepSection) {
             
             NexiumTabs.root = parent;
@@ -334,7 +337,15 @@ public final class RulesScreen extends Screen {
             String copiedText = "\u0421\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u043D\u043E!";
             graphics.text(font, copiedText, panelX + panelWidth - 40 - font.width(copiedText) - 8,
                 panelY + panelHeight - 23, lightTheme ? 0xFF2D3748 : 0xFFC4CBD6, true);
-        }if (maxScroll > 0) {
+        }
+        if (System.currentTimeMillis() < rulesUpdatedUntil) {
+            String updatedText = "Правила обновились";
+            graphics.text(font, updatedText,
+                panelX + (panelWidth - font.width(updatedText)) / 2,
+                panelY + panelHeight - 20,
+                lightTheme ? 0xFF23834A : 0xFF75D99A, true);
+        }
+        if (maxScroll > 0) {
             int barX = panelX + panelWidth - 16;
             graphics.fill(barX, contentY, barX + 3, contentBottom, 0xFF3B4657);
             int thumbHeight = Math.max(18, viewportHeight * viewportHeight / Math.max(viewportHeight, totalHeight));
