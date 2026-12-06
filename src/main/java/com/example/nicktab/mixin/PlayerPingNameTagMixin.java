@@ -19,6 +19,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LivingEntityRenderer.class)
 public abstract class PlayerPingNameTagMixin {
+    private static final int GRADIENT_RED = 0x963F46;
+    private static final int GRADIENT_PURPLE = 0x7650A8;
+
     @Inject(
         method = "extractNameTags(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/entity/state/EntityRenderState;F)V",
         at = @At("TAIL")
@@ -48,15 +51,10 @@ public abstract class PlayerPingNameTagMixin {
         int mutes = PunishLog.countMutes(player.getGameProfile().name());
         int ping = Math.max(0, playerInfo.getLatency());
 
-        MutableComponent label = Component.literal("b-")
-            .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0xD98282)));
-        label.append(Component.literal(String.valueOf(bans))
-            .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0xB58AE8))));
+        MutableComponent label = Component.empty();
+        appendGradient(label, "b-" + bans, GRADIENT_RED, GRADIENT_PURPLE);
         label.append(Component.literal("|").withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0xB8B8B8))));
-        label.append(Component.literal("m-")
-            .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0xD98282))));
-        label.append(Component.literal(String.valueOf(mutes))
-            .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0xB58AE8))));
+        appendGradient(label, "m-" + mutes, GRADIENT_RED, GRADIENT_PURPLE);
         label.append(Component.literal("|").withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0xB8B8B8))));
         label.append(Component.literal(ping + " ")
             .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0x8BCB72))));
@@ -64,5 +62,21 @@ public abstract class PlayerPingNameTagMixin {
 
         state.nameTag = label;
         state.scoreText = lowerLine;
+    }
+
+    private static void appendGradient(MutableComponent target, String text, int startRgb, int endRgb) {
+        int length = text.length();
+        for (int i = 0; i < length; i++) {
+            float progress = length <= 1 ? 0.0F : (float) i / (length - 1);
+            int red = Math.round(((startRgb >> 16) & 0xFF) * (1.0F - progress)
+                + ((endRgb >> 16) & 0xFF) * progress);
+            int green = Math.round(((startRgb >> 8) & 0xFF) * (1.0F - progress)
+                + ((endRgb >> 8) & 0xFF) * progress);
+            int blue = Math.round((startRgb & 0xFF) * (1.0F - progress)
+                + (endRgb & 0xFF) * progress);
+            int color = (red << 16) | (green << 8) | blue;
+            target.append(Component.literal(String.valueOf(text.charAt(i)))
+                .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(color))));
+        }
     }
 }
