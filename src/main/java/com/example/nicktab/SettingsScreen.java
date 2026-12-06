@@ -81,8 +81,11 @@ public final class SettingsScreen extends Screen {
         graphics.text(font, "/ Настройки", px + 18 + font.width("NEXIUM") + 6, py + 17, UiTheme.muted(), shadow);
         graphics.fill(px + 12, py + 40, px + pw - 12, py + 41, UiTheme.sep());
         boolean enabled = ModSettings.isEnabled();
-        graphics.text(font, "Мод: " + (enabled ? "Включён" : "Выключен"),
-                px + 18, py + 49, enabled ? 0xFF55DD77 : 0xFFFF5555, shadow);
+        UiTheme.drawCard(graphics, px + 14, py + 46, pw - 28, 19, false);
+        graphics.text(font, "СОСТОЯНИЕ МОДА", px + 22, py + 52, UiTheme.muted(), shadow);
+        String state = enabled ? "ВКЛЮЧЁН" : "ВЫКЛЮЧЕН";
+        graphics.text(font, state, px + pw - 22 - font.width(state), py + 52,
+                enabled ? 0xFF55DD77 : 0xFFFF7777, shadow);
         drawGroup(graphics, "ФУНКЦИИ", py + 64, py + 72, py + 130, shadow);
         drawGroup(graphics, "ВНЕШНИЙ ВИД", py + 139, py + 147, py + 178, shadow);
         drawGroup(graphics, "ИНСТРУМЕНТЫ", py + 200, py + 208, py + 271, shadow);
@@ -93,8 +96,7 @@ public final class SettingsScreen extends Screen {
     private void drawGroup(GuiGraphicsExtractor graphics, String title, int titleY, int top, int bottom, boolean shadow) {
         int left = px + 14;
         int right = px + pw - 14;
-        graphics.fill(left, top, right, bottom, UiTheme.light() ? 0x1A000000 : 0x33000000);
-        graphics.fill(left, top, left + 3, bottom, UiTheme.accent());
+        UiTheme.drawCard(graphics, left, top, right - left, bottom - top, true);
         graphics.text(font, title, left + 10, titleY, UiTheme.accent(), shadow);
     }
 
