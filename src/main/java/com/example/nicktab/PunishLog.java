@@ -332,7 +332,8 @@ public final class PunishLog {
 
             // The age header belongs to the next punishment event in the server history.
             // Consume it exactly once, when that event is parsed.
-            String eventDetails = matcher.group(3) == null ? "" : matcher.group(3).trim();
+            // Group 3 is the moderator; group 4 is the actual punishment reason.
+            String eventDetails = matcher.group(4) == null ? "" : matcher.group(4).trim();
             String historyStatus = null;
             Matcher statusSuffix = HISTORY_STATUS_SUFFIX.matcher(eventDetails);
             if (statusSuffix.find()) {
