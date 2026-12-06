@@ -148,7 +148,7 @@ public final class ChatPunishmentTooltip {
         MutableComponent tooltip = Component.empty();
         Map<String, Integer> counts = PunishLog.ruleCountsFor(nick);
         if (counts.isEmpty()) {
-            tooltip.append(Component.literal("No rule history recorded"));
+            tooltip.append(Component.literal("No history"));
             return tooltip;
         }
 
