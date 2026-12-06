@@ -9,12 +9,7 @@ public final class ChatNickTracker {
     }
 
     public static void register() {
-        ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
-            if (ModSettings.isEnabled() && !overlay) {
-                Evidence.onServerMessage(message.getString());
-            }
-
-            if (ModSettings.isEnabled() && !overlay
+        ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {if (ModSettings.isEnabled() && !overlay
                     && FlappyAcGrouper.accept(message)) {
                 NickRegistry.recordFromChatText(message.getString());
                 return false;
@@ -23,11 +18,7 @@ public final class ChatNickTracker {
             return true;
         });
         ClientReceiveMessageEvents.CHAT.register((message, signedMessage, sender, params, receptionTimestamp) -> {
-            if (ModSettings.isEnabled()) {
-                // Punishment confirmations may arrive as player-chat messages,
-                // not only as system/game messages.
-                Evidence.onServerMessage(message.getString());
-                if (sender != null) {
+            if (ModSettings.isEnabled()) {if (sender != null) {
                     NickRegistry.recordChatNick(sender.name());
                 }
             }
