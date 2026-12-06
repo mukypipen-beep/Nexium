@@ -1,8 +1,7 @@
 package com.example.nicktab.mixin;
 
-import com.example.nicktab.ModSettings;
-import com.example.nicktab.ModSettings;
 import com.example.nicktab.Evidence;
+import com.example.nicktab.ModSettings;
 import com.example.nicktab.NickHistory;
 import com.example.nicktab.PunishLog;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -18,11 +17,17 @@ public abstract class ChatScreenMixin {
         if (!ModSettings.isEnabled()) {
             return;
         }
-        if (!ModSettings.isEnabled()) {
-            return;
-        }
         NickHistory.recordFromCommand(message);
         PunishLog.recordFromCommand(message);
+
+        String trimmed = message == null ? "" : message.trim();
+        if (trimmed.startsWith("/")) {
+            String[] args = trimmed.substring(1).split("\\s+");
+            if (args.length >= 2 && args[0].equalsIgnoreCase("history")) {
+                PunishLog.beginServerHistory(args[1]);
+            }
+        }
+
         Evidence.onCommand(message);
     }
 }

@@ -135,8 +135,8 @@ public final class ScreenshotsScreen extends Screen {
 
     private void rebuildButtons() {
         clearWidgets();
-        addRenderableWidget(Button.builder(Component.literal("\u041D\u0430\u0437\u0430\u0434"), button -> NexiumTabs.open(this, NexiumTabs.RULES))
-            .bounds(px + 16, py + ph - 30, 90, 18).build());
+        addRenderableWidget(Button.builder(Component.literal("На главную"), button -> NexiumTabs.open(this, NexiumTabs.HOME))
+            .bounds(px + 16, py + ph - 30, 96, 18).build());
         addRenderableWidget(Button.builder(Component.literal("\u041F\u043B\u0438\u0442\u043A\u0438 \u0432 \u0440\u044F\u0434: " + ModSettings.getScreenshotColumns()), button -> {
             ModSettings.setScreenshotColumns(ModSettings.getScreenshotColumns() == 3 ? 4 : 3);
             layout();
@@ -574,13 +574,12 @@ public final class ScreenshotsScreen extends Screen {
     private void copyFile(Path path) {
         Minecraft mc = Minecraft.getInstance();
         Thread worker = new Thread(() -> {
-            boolean ok = ClipboardUtil.copyTextAndFile(null, path);
+            boolean ok = ClipboardUtil.copyImageWithRetry(path, 10, 100L);
             mc.execute(() -> {
                 if (ok) {
                     showNotice("\u0421\u043A\u0440\u0438\u043D\u0448\u043E\u0442 \u0441\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u043D");
                 } else {
-                    mc.keyboardHandler.setClipboard(path.toAbsolutePath().toString());
-                    showNotice("\u0421\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u043D \u043F\u0443\u0442\u044C \u043A \u0444\u0430\u0439\u043B\u0443");
+                    showNotice("Не удалось скопировать изображение");
                 }
             });
         }, "nicktab-copy");

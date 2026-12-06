@@ -39,8 +39,8 @@ public final class PlayerDetailsScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = ModSettings.panelWidth(width);
-        ph = Math.min(height - 16, Math.max(360, ModSettings.panelHeight(height)));
+        pw = Math.min(320, Math.max(260, width - 24));
+        ph = Math.min(350, height - 16);
         px = (width - pw) / 2;
         py = (height - ph) / 2;
 
@@ -100,11 +100,11 @@ public final class PlayerDetailsScreen extends Screen {
 
     private String commandName(PunishLog.Punishment event) {
         return switch (event.command) {
-            case "ban", "ipban", "banip" -> "Бан";
+            case "ban", "ipban", "banip", "server_ban" -> "Бан";
             case "tempban" -> "Временный бан";
-            case "mute" -> "Мут";
+            case "mute", "server_mute" -> "Мут";
             case "tempmute" -> "Временный мут";
-            case "kick" -> "Кик";
+            case "kick", "server_kick" -> "Кик";
             case "warn", "tempwarn" -> "Предупреждение";
             case "jail" -> "Тюрьма";
             case "freeze" -> "Заморозка";
@@ -230,6 +230,11 @@ public final class PlayerDetailsScreen extends Screen {
     private void drawRealHistory(GuiGraphicsExtractor graphics,
                                  int x, int y, boolean shadow) {
         List<PunishLog.Punishment> events = PunishLog.punishmentsFor(nick);
+        if (events.isEmpty()) {
+            graphics.text(font, "No history", x, y, UiTheme.muted(), shadow);
+            return;
+        }
+
         List<PunishLog.Punishment> mutes = new ArrayList<>();
         List<PunishLog.Punishment> bans = new ArrayList<>();
         List<PunishLog.Punishment> other = new ArrayList<>();
@@ -239,16 +244,6 @@ public final class PlayerDetailsScreen extends Screen {
             else if (event.isBan()) bans.add(event);
             else other.add(event);
         }
-
-        graphics.text(font, "ЛОКАЛЬНО ЗАПИСАННЫЕ КОМАНДЫ",
-                x, y, 0xFFFFB347, shadow);
-        y += 14;
-        graphics.text(font, "Это не подтверждённая сервером история.",
-                x, y, UiTheme.muted(), shadow);
-        y += 12;
-        graphics.text(font, "Данные записаны при отправке команды.",
-                x, y, UiTheme.muted(), shadow);
-        y += 18;
 
         graphics.text(font, "МУТЫ: " + mutes.size(),
                 x, y, UiTheme.text(), shadow);
@@ -304,10 +299,6 @@ public final class PlayerDetailsScreen extends Screen {
             }
         }
 
-        if (events.isEmpty()) {
-            graphics.text(font, "Для этого игрока пока нет записанных команд.",
-                    x, y, UiTheme.muted(), shadow);
-        }
     }
 
     @Override
@@ -330,21 +321,27 @@ public final class PlayerDetailsScreen extends Screen {
 
         graphics.fill(px + 12, py + 40, px + pw - 12, py + 41, UiTheme.sep());
 
+        UiTheme.drawCard(graphics, px + 12, py + 48, pw - 24, ph - 92, false);
         int x = px + 20;
         int y = py + 58;
 
-        graphics.text(font, "Игрок: " + nick, x, y, UiTheme.text(), shadow);
-        y += 16;
-
-        long timestamp = example ? 0L : PunishLog.timestampFor(nick);
-        graphics.text(font, "Последняя команда: "
-                        + (example ? "03.12.2026 19:54" : formatDate(timestamp)),
-                x, y, UiTheme.muted(), shadow);
+        graphics.text(font, "ИГРОК", x, y, UiTheme.muted(), shadow);
+        y += 12;
+        graphics.text(font, nick, x, y, UiTheme.text(), shadow);
         y += 20;
 
         if (example) {
+            graphics.text(font, "Последняя команда: 03.12.2026 19:54",
+                    x, y, UiTheme.muted(), shadow);
+            y += 20;
             drawExample(graphics, x, y, shadow);
+        } else if (PunishLog.punishmentsFor(nick).isEmpty()) {
+            graphics.text(font, "No history", x, y, UiTheme.muted(), shadow);
         } else {
+            long timestamp = PunishLog.timestampFor(nick);
+            graphics.text(font, "Последнее наказание: " + formatDate(timestamp),
+                    x, y, UiTheme.muted(), shadow);
+            y += 20;
             graphics.text(font,
                     "Записано мутов: " + PunishLog.countMutes(nick)
                             + "     Банов: " + PunishLog.countBans(nick),

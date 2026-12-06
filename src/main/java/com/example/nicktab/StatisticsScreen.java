@@ -23,7 +23,7 @@ public final class StatisticsScreen extends Screen {
     @Override
     protected void init() {
         pw = Math.min(520, Math.max(420, width - 24));
-        ph = 360;
+        ph = 330;
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         rebuild();
@@ -100,25 +100,25 @@ public final class StatisticsScreen extends Screen {
 
         PunishmentStats.Snapshot s = PunishmentStats.getSnapshot();
 
-        graphics.text(font, "СЕГОДНЯ", px + 20, py + 55, UiTheme.accent(), shadow);
-        graphics.text(font, "Муты: " + s.todayMutes, px + 24, py + 78, UiTheme.text(), shadow);
-        graphics.text(font, "Временные баны: " + s.todayTempBans, px + 24, py + 96, UiTheme.text(), shadow);
-        graphics.text(font, "Постоянные баны: " + s.todayPermanentBans, px + 24, py + 114, UiTheme.text(), shadow);
-        graphics.text(font, "Кики: " + s.todayKicks, px + 24, py + 132, UiTheme.text(), shadow);
-        graphics.text(font, "Предупреждения: " + s.todayWarnings, px + 24, py + 150, UiTheme.text(), shadow);
+        graphics.text(font, "СЕГОДНЯ", px + 20, py + 50, UiTheme.accent(), shadow);
+        graphics.text(font, "Муты: " + s.todayMutes, px + 24, py + 70, UiTheme.text(), shadow);
+        graphics.text(font, "Временные баны: " + s.todayTempBans, px + 24, py + 87, UiTheme.text(), shadow);
+        graphics.text(font, "Постоянные баны: " + s.todayPermanentBans, px + 24, py + 104, UiTheme.text(), shadow);
+        graphics.text(font, "Кики: " + s.todayKicks, px + 24, py + 121, UiTheme.text(), shadow);
+        graphics.text(font, "Предупреждения: " + s.todayWarnings, px + 24, py + 138, UiTheme.text(), shadow);
 
-        graphics.text(font, "ЗА ВСЁ ВРЕМЯ", px + 20, py + 180, UiTheme.accent(), shadow);
-        graphics.text(font, "Муты: " + s.totalMutes, px + 24, py + 203, UiTheme.text(), shadow);
-        graphics.text(font, "Временные баны: " + s.totalTempBans, px + 24, py + 221, UiTheme.text(), shadow);
-        graphics.text(font, "Постоянные баны: " + s.totalPermanentBans, px + 24, py + 239, UiTheme.text(), shadow);
-        graphics.text(font, "Кики: " + s.totalKicks, px + 24, py + 257, UiTheme.text(), shadow);
-        graphics.text(font, "Предупреждения: " + s.totalWarnings, px + 24, py + 275, UiTheme.text(), shadow);
+        graphics.text(font, "ЗА ВСЁ ВРЕМЯ", px + 20, py + 160, UiTheme.accent(), shadow);
+        graphics.text(font, "Муты: " + s.totalMutes, px + 24, py + 181, UiTheme.text(), shadow);
+        graphics.text(font, "Временные баны: " + s.totalTempBans, px + 24, py + 198, UiTheme.text(), shadow);
+        graphics.text(font, "Постоянные баны: " + s.totalPermanentBans, px + 24, py + 215, UiTheme.text(), shadow);
+        graphics.text(font, "Кики: " + s.totalKicks, px + 24, py + 232, UiTheme.text(), shadow);
+        graphics.text(font, "Предупреждения: " + s.totalWarnings, px + 24, py + 249, UiTheme.text(), shadow);
 
         if (confirmReset) {
             graphics.text(
                     font,
                     "Сбросится только статистика за всё время.",
-                    px + 20, py + 307, 0xFFFF7777, shadow
+                    px + 20, py + 278, 0xFFFF7777, shadow
             );
         } else {
             graphics.text(

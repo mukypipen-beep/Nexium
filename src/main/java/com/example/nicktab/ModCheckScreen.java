@@ -31,7 +31,7 @@ public final class ModCheckScreen extends Screen {
         py = (height - ph) / 2;
         hits = ModScanner.scan();
         clearWidgets();
-        addRenderableWidget(Button.builder(Component.literal("\u041D\u0430\u0437\u0430\u0434"), button -> NexiumTabs.open(this, NexiumTabs.RULES))
+        addRenderableWidget(Button.builder(Component.literal("\u041D\u0430\u0437\u0430\u0434"), button -> minecraft.gui.setScreen(parent))
             .bounds(px + 16, py + ph - 30, 90, 18).build());
         addRenderableWidget(Button.builder(Component.literal("\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u0437\u0430\u043D\u043E\u0432\u043E"), button -> {
             hits = ModScanner.scan();
