@@ -37,7 +37,7 @@ public final class PunishLog {
     private static final Pattern SERVER_PUNISHMENT = Pattern.compile(
             "(?iu)\\b([A-Za-z0-9_]{1,16})\\s+(?:был|была|были)\\s+"
                     + "(замучен|забанен|заблокирован|кикнут)\\s+"
-                    + "[A-Za-z0-9_]{1,16}\\s*:\\s*(\\d+(?:\\.\\d+)+)"
+                    + "[A-Za-z0-9_]{1,16}\\s*:\\s*(\\d+(?:\\.\\d+)+)(?:\\s*\\[([^\\]]+)\\])?"
     );
     private static final Pattern HISTORY_AGE = Pattern.compile(
             "(?iu)--\\s*\\[\\s*((?:\\d+\\s*(?:дней|день|дня|часов|час|часа|минут|минута|минуты|секунд|секунда|секунды)\\s*,?\\s*)+)назад\\s*]\\s*--"
@@ -331,8 +331,14 @@ public final class PunishLog {
             String rule = matcher.group(3);
             long eventTimestamp = pendingHistoryAgeMillis >= 0L
                     ? Math.max(0L, pendingHistoryAgeReferenceTime - pendingHistoryAgeMillis) : now;
+            String historyStatus = matcher.group(4);
+            boolean historyExpired = historyStatus != null
+                    && (historyStatus.toLowerCase(Locale.ROOT).contains("прош")
+                    || historyStatus.toLowerCase(Locale.ROOT).contains("истек")
+                    || historyStatus.toLowerCase(Locale.ROOT).contains("expired"));
             long expiresAt = pendingHistoryRemainingMillis >= 0L
-                    ? now + pendingHistoryRemainingMillis : 0L;
+                    ? now + pendingHistoryRemainingMillis
+                    : historyExpired ? Math.max(1L, eventTimestamp) : 0L;
             String duration = pendingHistoryRemainingMillis >= 0L
                     ? formatHistoryDuration(pendingHistoryRemainingMillis) : "";
             pendingHistoryAgeMillis = -1L;
@@ -491,6 +497,7 @@ public final class PunishLog {
         for (Punishment event : EVENTS) {
             if (event.nick.equalsIgnoreCase(nick) && isAfterWipe(event)) result.add(event);
         }
+        result.sort((a, b) -> Long.compare(b.timestamp, a.timestamp));
         return result;
     }
 
