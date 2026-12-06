@@ -22,7 +22,7 @@ public abstract class ScreenshotRecorderMixin {
         }
 
         Thread worker = new Thread(() -> {
-            if (!ClipboardUtil.copyImage(file.toPath())) {
+            if (!ClipboardUtil.copyImageWithRetry(file.toPath(), 30, 100L)) {
                 System.err.println("[Nexium] Could not copy screenshot to clipboard: " + file);
             }
         }, "nicktab-screenshot-clipboard");
