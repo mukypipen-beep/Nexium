@@ -1,5 +1,6 @@
 package com.example.nicktab.mixin;
 
+import com.example.nicktab.PunishLog;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
@@ -37,19 +38,27 @@ public abstract class PlayerPingNameTagMixin {
             return;
         }
 
-        // The nameTag is rendered above scoreText. Put the ping in nameTag
-        // and move the original nickname below it, preserving any scoreboard text.
         Component originalName = state.nameTag;
         MutableComponent lowerLine = Component.empty().append(originalName);
         if (state.scoreText != null) {
             lowerLine.append(Component.literal(" ")).append(state.scoreText);
         }
 
+        int bans = PunishLog.countBans(player.getGameProfile().name());
+        int mutes = PunishLog.countMutes(player.getGameProfile().name());
         int ping = Math.max(0, playerInfo.getLatency());
-        MutableComponent pingLabel = Component.literal(ping + " ")
+
+        MutableComponent label = Component.literal("ᴮ" + bans)
             .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0x8BCB72)));
-        pingLabel.append(Component.literal("ms").withStyle(ChatFormatting.BLUE));
-        state.nameTag = pingLabel;
+        label.append(Component.literal("|").withStyle(ChatFormatting.DARK_GRAY));
+        label.append(Component.literal("ᴹ" + mutes)
+            .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0x8BCB72))));
+        label.append(Component.literal("|").withStyle(ChatFormatting.DARK_GRAY));
+        label.append(Component.literal(ping + " ")
+            .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0x8BCB72))));
+        label.append(Component.literal("ms").withStyle(ChatFormatting.BLUE));
+
+        state.nameTag = label;
         state.scoreText = lowerLine;
     }
 }
