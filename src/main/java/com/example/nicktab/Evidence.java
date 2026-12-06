@@ -17,7 +17,15 @@ public final class Evidence {
      * Parsing the outgoing command avoids waiting for a server response.
      */
     public static void onCommand(String message) {
-        if (!ModSettings.isEnabled() || !ModSettings.isEvidenceEnabled()) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!ModSettings.isEnabled() || mc == null) {
+            return;
+        }
+
+        boolean singleplayer = mc.hasSingleplayerServer();
+        if (singleplayer
+                ? !ModSettings.isEvidenceSingleplayerEnabled()
+                : !ModSettings.isEvidenceServerEnabled()) {
             return;
         }
 
