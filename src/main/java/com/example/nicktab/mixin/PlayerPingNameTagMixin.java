@@ -7,6 +7,8 @@ import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
@@ -44,7 +46,10 @@ public abstract class PlayerPingNameTagMixin {
         }
 
         int ping = Math.max(0, playerInfo.getLatency());
-        state.nameTag = Component.literal(ping + " ms").withStyle(ChatFormatting.GRAY);
+        MutableComponent pingLabel = Component.literal(ping + " ")
+            .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0x8BCB72)));
+        pingLabel.append(Component.literal("ms").withStyle(ChatFormatting.BLUE));
+        state.nameTag = pingLabel;
         state.scoreText = lowerLine;
     }
 }
