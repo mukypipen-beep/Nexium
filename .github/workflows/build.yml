@@ -1,4 +1,4 @@
-name: Build Nexium # v3.08 - searchable and filterable punishment journal
+name: Build Nexium # v3.09 - refresh server rules on every open
 
 on:
   push:
@@ -37,7 +37,7 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: Nexium-3.08
-          path: build/libs/nexium-3.08.jar
+          name: Nexium-3.09
+          path: build/libs/nexium-3.09.jar
           if-no-files-found: error
           retention-days: 14
