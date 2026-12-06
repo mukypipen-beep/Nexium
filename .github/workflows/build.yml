@@ -1,4 +1,4 @@
-name: Build Nexium # v2.91 - unified wipe-filtered punishment journal
+name: Build Nexium # v2.92 - parse remaining time from server history
 
 on:
   push:
@@ -37,7 +37,7 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: Nexium-2.91
+          name: Nexium-2.92
           path: build/libs/*.jar
           if-no-files-found: error
           retention-days: 14
