@@ -26,6 +26,7 @@ public final class NickTabClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        PunishLog.removeOwnNickFromJournal();
         ChatNickTracker.register();
 
         HudElementRegistry.attachElementAfter(
