@@ -7,80 +7,65 @@ import net.minecraft.network.chat.Component;
 
 import java.lang.reflect.Method;
 import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
-/**
- * Copies a fixed evidence text only after the server sends a punishment confirmation.
- * The offender and reason are read from that server message; moderator and rank
- * are read from the server player list / scoreboard.
- */
 public final class Evidence {
-    private static final Pattern SERVER_PUNISHMENT = Pattern.compile(
-            "(?iu)(?:временно\\s+)?(?:замутил|замутила|забанил|забанила|"
-                    + "заблокировал|заблокировала|кикнул|кикнула)\\s+"
-                    + "([A-Za-z0-9_]{1,16})\\s+по\\s+причине\\s+(.+)$"
-    );
-
-    private static final Pattern TRAILING_DURATION = Pattern.compile(
-            "(?iu)\\s+на\\s+\\d+\\s+\\S+(?:\\s+\\S+)*\\s*$"
-    );
-
     private Evidence() {
     }
 
-    public static void onServerMessage(String message) {
-        if (!ModSettings.isEnabled() || !ModSettings.isEvidenceEnabled()
-                || message == null || message.isBlank()) {
+    /**
+     * Called locally as soon as the player submits a command.
+     * Parsing the outgoing command avoids waiting for a server response.
+     */
+    public static void onCommand(String message) {
+        if (!ModSettings.isEnabled() || !ModSettings.isEvidenceEnabled()) {
             return;
         }
 
-        Matcher matcher = SERVER_PUNISHMENT.matcher(message);
-        if (!matcher.find()) {
-            return;
-        }
-
-        String offender = matcher.group(1).trim();
-        String reason = matcher.group(2).trim();
-
-        Matcher duration = TRAILING_DURATION.matcher(reason);
-        if (duration.find()) {
-            reason = reason.substring(0, duration.start()).trim();
-        }
-
-        if (offender.isBlank() || reason.isBlank()) {
-            Notifier.show("Не удалось прочитать ник нарушителя или причину");
+        String[] parsed = PunishLog.parse(message);
+        if (parsed == null) {
             return;
         }
 
         String moderator = ownNick();
-        if (moderator.isBlank()) {
-            Notifier.show("Не удалось получить ник модератора");
-            return;
-        }
-
         String rank = ownRank(moderator);
-        if (rank.isBlank()) {
-            Notifier.show("Не удалось получить ранг из TAB");
-            return;
-        }
-
-        String text = moderator + "\n"
-                + rank + "\n"
-                + offender + " + " + reason + "\n"
-                + "прикрепил";
+        String text = buildText(moderator, rank, parsed[0], parsed[3]);
 
         if (ClipboardUtil.copyText(text)) {
-            Notifier.show("Текст доказательства скопирован");
+            Notifier.show("Текст доказательства скопирован.");
         } else {
-            Notifier.show("Не удалось скопировать текст");
+            Minecraft mc = Minecraft.getInstance();
+            try {
+                if (mc != null) {
+                    mc.execute(() -> mc.keyboardHandler.setClipboard(text));
+                    Notifier.show("Текст скопирован через Minecraft.");
+                } else {
+                    Notifier.show("Не удалось скопировать текст.");
+                }
+            } catch (Throwable error) {
+                System.err.println("[Nexium] Minecraft clipboard fallback failed: " + error);
+                Notifier.show("Не удалось скопировать текст.");
+            }
         }
+    }
+
+    static String buildText(String own, String rank, String nick, String reason) {
+        String template = ModSettings.getEvidenceTemplate();
+
+        return template
+                .replace("{ник}", safe(own))
+                .replace("{ранг}", safe(rank))
+                .replace("{нарушитель}", safe(nick))
+                .replace("{причина}", safe(reason).trim());
+    }
+
+    private static String safe(String value) {
+        return value == null ? "" : value;
     }
 
     private static String ownNick() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
-            return "";
+            return ModSettings.getModerNick();
         }
 
         try {
@@ -173,6 +158,7 @@ public final class Evidence {
                 Method method = target.getClass().getMethod(name);
                 return method.invoke(target);
             } catch (Throwable ignored) {
+ {
                 // Try the next mapped/API accessor.
             }
         }
