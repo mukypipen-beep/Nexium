@@ -70,15 +70,11 @@ public final class Evidence {
                 + offender + " + " + reason + "\n"
                 + "прикрепил";
 
-        Thread copier = new Thread(() -> {
-            if (ClipboardUtil.copyText(text)) {
-                Notifier.show("Текст доказательства скопирован");
-            } else {
-                Notifier.show("Не удалось скопировать текст");
-            }
-        }, "nexium-evidence-text");
-        copier.setDaemon(true);
-        copier.start();
+        if (ClipboardUtil.copyText(text)) {
+            Notifier.show("Текст доказательства скопирован");
+        } else {
+            Notifier.show("Не удалось скопировать текст");
+        }
     }
 
     private static String ownNick() {
