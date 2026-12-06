@@ -1,6 +1,7 @@
 package com.example.nicktab;
 
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -103,6 +104,29 @@ public final class PunishLog {
     private PunishLog() {
     }
 
+    private static String ownNick() {
+        try {
+            Minecraft mc = Minecraft.getInstance();
+            return mc == null || mc.getUser() == null ? "" : mc.getUser().getName();
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
+    private static boolean isOwnNick(String nick) {
+        String own = ownNick();
+        return nick != null && !own.isBlank() && own.equalsIgnoreCase(nick.trim());
+    }
+
+    /** Removes this client's own nickname and its punishments from the local journal. */
+    public static synchronized void removeOwnNickFromJournal() {
+        String own = ownNick();
+        if (own.isBlank()) return;
+        boolean changed = PLAYERS.removeIf(player -> player.nick.equalsIgnoreCase(own));
+        changed |= EVENTS.removeIf(event -> event.nick.equalsIgnoreCase(own));
+        if (changed) save();
+    }
+
     private static List<String> tokenize(String input) {
         List<String> result = new ArrayList<>();
         Matcher matcher = Pattern.compile("\"([^\"]*)\"|'([^']*)'|(\\S+)").matcher(input);
@@ -179,7 +203,7 @@ public final class PunishLog {
      * Previous server-derived rows for this player are replaced by the full response.
      */
     public static synchronized void beginServerHistory(String nick) {
-        if (nick == null || !nick.matches("[A-Za-z0-9_]{1,16}")) return;
+        if (nick == null || !nick.matches("[A-Za-z0-9_]{1,16}") || isOwnNick(nick)) return;
         pendingHistoryAgeMillis = -1L;
         pendingHistoryAgeExpiresAt = 0L;
         EVENTS.removeIf(event -> event.nick.equalsIgnoreCase(nick)
@@ -235,6 +259,7 @@ public final class PunishLog {
         while (matcher.find()) {
             String nick = matcher.group(1);
             String rule = matcher.group(2);
+            if (isOwnNick(nick)) continue;
 
 
             long eventTimestamp = pendingHistoryAgeMillis >= 0L
@@ -325,6 +350,7 @@ public final class PunishLog {
         if (parsed == null) return;
 
         String nick = parsed[0];
+        if (isOwnNick(nick)) return;
         String command = parsed[1];
         String duration = parsed[2];
         String reason = parsed[3];
@@ -342,6 +368,7 @@ public final class PunishLog {
     }
 
     public static synchronized List<String> recent() {
+        removeOwnNickFromJournal();
         List<String> result = new ArrayList<>();
         for (PlayerStamp player : PLAYERS) result.add(player.nick);
         return result;
@@ -355,6 +382,8 @@ public final class PunishLog {
     }
 
     public static synchronized List<Punishment> punishmentsFor(String nick) {
+        removeOwnNickFromJournal();
+        if (isOwnNick(nick)) return List.of();
         List<Punishment> result = new ArrayList<>();
         for (Punishment event : EVENTS) {
             if (event.nick.equalsIgnoreCase(nick)) result.add(event);
@@ -363,6 +392,8 @@ public final class PunishLog {
     }
 
     public static synchronized int countBans(String nick) {
+        removeOwnNickFromJournal();
+        if (isOwnNick(nick)) return 0;
         int count = 0;
         for (Punishment event : EVENTS) {
             if (event.nick.equalsIgnoreCase(nick) && event.isBan()) count++;
@@ -371,6 +402,8 @@ public final class PunishLog {
     }
 
     public static synchronized int countMutes(String nick) {
+        removeOwnNickFromJournal();
+        if (isOwnNick(nick)) return 0;
         int count = 0;
         for (Punishment event : EVENTS) {
             if (event.nick.equalsIgnoreCase(nick) && event.isMute()) count++;
