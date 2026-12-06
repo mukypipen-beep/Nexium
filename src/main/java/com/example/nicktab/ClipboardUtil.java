@@ -1,9 +1,9 @@
 package com.example.nicktab;
 
 import java.awt.Image;
+import net.minecraft.client.Minecraft;
 import java.awt.Toolkit;
 import java.awt.datatransfer.DataFlavor;
-import java.awt.datatransfer.StringSelection;
 import java.awt.datatransfer.Transferable;
 import java.awt.datatransfer.UnsupportedFlavorException;
 import java.awt.image.BufferedImage;
@@ -17,9 +17,12 @@ public final class ClipboardUtil {
 
     public static boolean copyText(String text) {
         try {
-            Toolkit.getDefaultToolkit()
-                    .getSystemClipboard()
-                    .setContents(new StringSelection(text == null ? "" : text), null);
+            Minecraft minecraft = Minecraft.getInstance();
+            if (minecraft == null || minecraft.keyboardHandler == null) {
+                return false;
+            }
+
+            minecraft.keyboardHandler.setClipboard(text == null ? "" : text);
             return true;
         } catch (Throwable error) {
             System.err.println("[Nexium] Could not copy text: " + error);
