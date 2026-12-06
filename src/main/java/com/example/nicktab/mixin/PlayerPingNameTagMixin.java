@@ -48,12 +48,16 @@ public abstract class PlayerPingNameTagMixin {
         int mutes = PunishLog.countMutes(player.getGameProfile().name());
         int ping = Math.max(0, playerInfo.getLatency());
 
-        MutableComponent label = Component.literal("b-" + bans)
-            .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0x8BCB72)));
-        label.append(Component.literal("|").withStyle(ChatFormatting.DARK_GRAY));
-        label.append(Component.literal("m-" + mutes)
-            .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0x8BCB72))));
-        label.append(Component.literal("|").withStyle(ChatFormatting.DARK_GRAY));
+        MutableComponent label = Component.literal("b-")
+            .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0xD98282)));
+        label.append(Component.literal(String.valueOf(bans))
+            .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0xB58AE8))));
+        label.append(Component.literal("|").withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0xB8B8B8))));
+        label.append(Component.literal("m-")
+            .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0xD98282))));
+        label.append(Component.literal(String.valueOf(mutes))
+            .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0xB58AE8))));
+        label.append(Component.literal("|").withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0xB8B8B8))));
         label.append(Component.literal(ping + " ")
             .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0x8BCB72))));
         label.append(Component.literal("ms").withStyle(ChatFormatting.BLUE));
