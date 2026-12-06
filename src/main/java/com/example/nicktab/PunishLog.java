@@ -37,8 +37,10 @@ public final class PunishLog {
     private static final Pattern SERVER_PUNISHMENT = Pattern.compile(
             "(?iu)\\b([A-Za-z0-9_]{1,16})\\s+(?:был|была|были)\\s+"
                     + "(замучен|забанен|заблокирован|кикнут)\\s+"
-                    + "[A-Za-z0-9_]{1,16}\\s*:\\s*(\\d+(?:\\.\\d+)+)(?:\\s*\\[([^\\]]+)\\])?"
+                    + "(?:\\[[^\\]]+\\]|[A-Za-z0-9_]{1,32})\\s*:\\s*(.*)$"
     );
+    private static final Pattern HISTORY_STATUS_SUFFIX =
+            Pattern.compile("(?iu)\\s*\\[([^\\]]+)\\]\\s*$");
     private static final Pattern HISTORY_AGE = Pattern.compile(
             "(?iu)--\\s*\\[\\s*((?:\\d+\\s*(?:дней|день|дня|часов|час|часа|минут|минута|минуты|секунд|секунда|секунды)\\s*,?\\s*)+)назад\\s*]\\s*--"
     );
@@ -328,10 +330,18 @@ public final class PunishLog {
             };
             if (serverCommand == null) continue;
 
-            String rule = matcher.group(3);
+            // The age header belongs to the next punishment event in the server history.
+            // Consume it exactly once, when that event is parsed.
+            String eventDetails = matcher.group(3) == null ? "" : matcher.group(3).trim();
+            String historyStatus = null;
+            Matcher statusSuffix = HISTORY_STATUS_SUFFIX.matcher(eventDetails);
+            if (statusSuffix.find()) {
+                historyStatus = statusSuffix.group(1);
+                eventDetails = eventDetails.substring(0, statusSuffix.start()).trim();
+            }
+            String rule = eventDetails;
             long eventTimestamp = pendingHistoryAgeMillis >= 0L
                     ? Math.max(0L, pendingHistoryAgeReferenceTime - pendingHistoryAgeMillis) : now;
-            String historyStatus = matcher.group(4);
             boolean historyExpired = historyStatus != null
                     && (historyStatus.toLowerCase(Locale.ROOT).contains("прош")
                     || historyStatus.toLowerCase(Locale.ROOT).contains("истек")
