@@ -94,7 +94,7 @@ public final class JournalScreen extends Screen {
                 UiTheme.light() ? 0x18000000 : 0x30000000);
 
         if (empty) {
-            graphics.text(font, "Журнал пуст.",
+            graphics.text(font, "No history",
                     px + 15, listTop + 4, UiTheme.text(), shadow);
         }
 
