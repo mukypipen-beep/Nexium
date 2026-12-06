@@ -36,6 +36,8 @@ public final class ModSettings {
     private static volatile long wipeStartTimestamp = 1796391000000L;
     private static volatile String moderNick = "Nethrly_Hil";
     private static volatile String discordWebhookUrl = "";
+    private static final String DEFAULT_EVIDENCE_TEMPLATE = "{ник}\\n{ранг}\\n{нарушитель} + {причина}\\nприкрепил";
+    private static volatile String evidenceTemplate = DEFAULT_EVIDENCE_TEMPLATE;
 
     static {
         load();
@@ -131,6 +133,14 @@ public final class ModSettings {
     }
 
     public static String getModerNick() { return moderNick; }
+    public static String getEvidenceTemplate() { return evidenceTemplate.replace("\\n", "\n"); }
+    public static String getDefaultEvidenceTemplate() { return DEFAULT_EVIDENCE_TEMPLATE.replace("\\n", "\n"); }
+    public static void setEvidenceTemplate(String value) {
+        if (value != null && value.length() <= 1024 && value.split("\n", -1).length == 4) {
+            evidenceTemplate = value.replace("\n", "\\n");
+            save();
+        }
+    }
 
     private static int readInt(Properties props, String key, int fallback, int min, int max) {
         try {
@@ -179,6 +189,7 @@ public final class ModSettings {
             moderNick = props.getProperty("moder_nick", "Nethrly_Hil").trim();
             String webhook = props.getProperty("discord_webhook_url", "").trim();
             discordWebhookUrl = isValidDiscordWebhookUrl(webhook) ? webhook : "";
+            evidenceTemplate = props.getProperty("evidence_template", DEFAULT_EVIDENCE_TEMPLATE);
         } catch (IOException error) {
             System.err.println("[NickTab] Could not load settings: " + error.getMessage());
         }
@@ -201,6 +212,7 @@ public final class ModSettings {
             props.setProperty("wipe_start_timestamp", Long.toString(wipeStartTimestamp));
             props.setProperty("moder_nick", moderNick);
             props.setProperty("discord_webhook_url", discordWebhookUrl);
+            props.setProperty("evidence_template", evidenceTemplate);
             try (var writer = Files.newBufferedWriter(FILE, StandardCharsets.UTF_8)) {
                 props.store(writer, "Nexium settings");
             }
