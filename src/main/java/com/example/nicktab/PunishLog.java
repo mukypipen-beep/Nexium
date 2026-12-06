@@ -45,7 +45,12 @@ public final class PunishLog {
     private static final Pattern HISTORY_AGE_PART = Pattern.compile(
             "(?iu)(\\d+)\\s*(дней|день|дня|часов|час|часа|минут|минута|минуты|секунд|секунда|секунды)"
     );
+    private static final Pattern HISTORY_REMAINING = Pattern.compile(
+            "(?iu)Окончание\\s+через\\s*:\\s*((?:\\d+\\s*(?:дней|день|дня|часов|час|часа|минут|минута|минуты|секунд|секунда|секунды)\\s*,?\\s*)+)"
+    );
     private static long pendingHistoryAgeMillis = -1L;
+    private static long pendingHistoryRemainingMillis = -1L;
+    private static long pendingHistoryRemainingExpiresAt = 0L;
     private static long pendingHistoryAgeExpiresAt = 0L;
     private static String pendingHistoryNick = "";
     private static long pendingHistoryExpiresAt = 0L;
@@ -215,18 +220,20 @@ public final class PunishLog {
         pendingHistoryExpiresAt = System.currentTimeMillis() + 30_000L;
         pendingHistoryAgeMillis = -1L;
         pendingHistoryAgeExpiresAt = 0L;
+        pendingHistoryRemainingMillis = -1L;
+        pendingHistoryRemainingExpiresAt = 0L;
         EVENTS.removeIf(event -> event.nick.equalsIgnoreCase(nick)
                 && (event.command.startsWith("server_") || "server".equals(event.command)));
         save();
     }
 
-    private static long parseHistoryAgeMillis(String message) {
-        Matcher header = HISTORY_AGE.matcher(message);
-        if (!header.find()) return -1L;
-
+    private static long parseTimeParts(String value) {
+        if (value == null || value.isBlank()) return -1L;
         long total = 0L;
-        Matcher part = HISTORY_AGE_PART.matcher(header.group(1));
+        Matcher part = HISTORY_AGE_PART.matcher(value);
+        boolean found = false;
         while (part.find()) {
+            found = true;
             long amount;
             try {
                 amount = Long.parseLong(part.group(1));
@@ -247,7 +254,26 @@ public final class PunishLog {
                 return -1L;
             }
         }
-        return total;
+        return found ? total : -1L;
+    }
+
+    private static long parseHistoryAgeMillis(String message) {
+        Matcher header = HISTORY_AGE.matcher(message);
+        return header.find() ? parseTimeParts(header.group(1)) : -1L;
+    }
+
+    private static String formatHistoryDuration(long millis) {
+        long seconds = Math.max(1L, (millis + 999L) / 1_000L);
+        long days = seconds / 86_400L;
+        long hours = (seconds % 86_400L) / 3_600L;
+        long minutes = (seconds % 3_600L) / 60L;
+        long restSeconds = seconds % 60L;
+        StringBuilder result = new StringBuilder();
+        if (days > 0) result.append(days).append("d");
+        if (hours > 0) result.append(hours).append("h");
+        if (minutes > 0) result.append(minutes).append("m");
+        if (restSeconds > 0 && days == 0 && hours == 0) result.append(restSeconds).append("s");
+        return result.toString();
     }
 
     public static synchronized void recordFromServerMessage(String message) {
@@ -263,6 +289,15 @@ public final class PunishLog {
 
         if (now > pendingHistoryAgeExpiresAt) {
             pendingHistoryAgeMillis = -1L;
+        }
+        if (now > pendingHistoryRemainingExpiresAt) {
+            pendingHistoryRemainingMillis = -1L;
+        }
+
+        Matcher remainingMatcher = HISTORY_REMAINING.matcher(message);
+        if (remainingMatcher.find()) {
+            pendingHistoryRemainingMillis = parseTimeParts(remainingMatcher.group(1));
+            pendingHistoryRemainingExpiresAt = now + 15_000L;
         }
 
         long parsedAge = parseHistoryAgeMillis(message);
@@ -289,8 +324,14 @@ public final class PunishLog {
             String rule = matcher.group(3);
             long eventTimestamp = pendingHistoryAgeMillis >= 0L
                     ? Math.max(0L, now - pendingHistoryAgeMillis) : now;
+            long expiresAt = pendingHistoryRemainingMillis >= 0L
+                    ? now + pendingHistoryRemainingMillis : 0L;
+            String duration = pendingHistoryRemainingMillis >= 0L
+                    ? formatHistoryDuration(pendingHistoryRemainingMillis) : "";
             pendingHistoryAgeMillis = -1L;
             pendingHistoryAgeExpiresAt = 0L;
+            pendingHistoryRemainingMillis = -1L;
+            pendingHistoryRemainingExpiresAt = 0L;
 
             // The wipe timestamp is the single cutoff for both imported and local records.
             if (eventTimestamp < ModSettings.getWipeStartTimestamp()) continue;
@@ -319,7 +360,7 @@ public final class PunishLog {
             if (duplicate) continue;
 
             EVENTS.addFirst(new Punishment(
-                    nick, serverCommand, "", rule, eventTimestamp, 0L
+                    nick, serverCommand, duration, rule, eventTimestamp, expiresAt
             ));
             PLAYERS.removeIf(player -> player.nick.equalsIgnoreCase(nick));
             PLAYERS.addFirst(new PlayerStamp(nick, now));
