@@ -1,4 +1,4 @@
-name: Build Nexium # v2.97 - separate moderator from history reason
+name: Build Nexium # v2.98 - show player ping above nametags
 
 on:
   push:
@@ -37,7 +37,7 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: Nexium-2.97
+          name: Nexium-2.98
           path: build/libs/*.jar
           if-no-files-found: error
           retention-days: 14
