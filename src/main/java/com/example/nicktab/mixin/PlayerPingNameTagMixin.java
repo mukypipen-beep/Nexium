@@ -6,6 +6,7 @@ import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
@@ -35,11 +36,11 @@ public abstract class PlayerPingNameTagMixin {
         }
 
         int ping = Math.max(0, playerInfo.getLatency());
-        Component pingText = Component.literal(ping + " ms").withStyle(ChatFormatting.GRAY);
+        MutableComponent pingText = Component.literal(ping + " ms").withStyle(ChatFormatting.GRAY);
 
         // Keep any existing below-name scoreboard text visible alongside the ping.
         if (state.scoreText != null) {
-            pingText = pingText.append(Component.literal(" ")).append(state.scoreText);
+            pingText.append(Component.literal(" ")).append(state.scoreText);
         }
         state.scoreText = pingText;
     }
