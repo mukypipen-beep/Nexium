@@ -1,4 +1,4 @@
-name: Build Nexium # v2.82 - Neon Purple UI refresh
+name: Build Nexium # v2.83 - UI redesign
 
 on:
   push:
@@ -37,7 +37,7 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: Nexium-2.82
+          name: Nexium-2.83
           path: build/libs/*.jar
           if-no-files-found: error
           retention-days: 14
