@@ -189,13 +189,13 @@ public final class RulesScreen extends Screen {
     }
     @Override
     protected void init() {
-        panelWidth = Math.min(ModSettings.panelWidth(width), Math.min(PANEL_MAX_WIDTH, Math.max(360, width - 64)));
+        panelWidth = Math.min(ModSettings.panelWidth(width), Math.max(420, width - 64));
         panelHeight = ModSettings.panelHeight(height);
         panelX = (width - panelWidth) / 2;
         panelY = (height - panelHeight) / 2;
         contentX = panelX + 24;
         contentY = panelY + 100;
-        contentWidth = panelWidth - 96;
+        contentWidth = panelWidth - 72;
         contentBottom = panelY + panelHeight - 32;
         rebuildButtons();
     }
