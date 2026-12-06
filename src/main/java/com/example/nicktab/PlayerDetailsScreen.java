@@ -86,10 +86,11 @@ public final class PlayerDetailsScreen extends Screen {
     }
 
     private String statusText(PunishLog.Punishment event) {
-        if (event.isPermanent()) return "НАВСЕГДА";
+        String type = event.isMute() ? "МУТ" : event.isBan() ? "БАН" : "НАКАЗАНИЕ";
+        if (event.isPermanent()) return type + " БЕССРОЧНЫЙ";
         if (event.hasExpiry()) {
-            if (event.isExpired()) return "ИСТЁК";
-            return "АКТИВЕН · осталось "
+            if (event.isExpired()) return type + " ИСТЁК";
+            return type + " ДЕЙСТВУЕТ · осталось "
                     + formatRemaining(event.expiresAt - System.currentTimeMillis());
         }
         if (event.duration != null && !event.duration.isBlank()) {
@@ -235,70 +236,23 @@ public final class PlayerDetailsScreen extends Screen {
             return;
         }
 
-        List<PunishLog.Punishment> mutes = new ArrayList<>();
-        List<PunishLog.Punishment> bans = new ArrayList<>();
-        List<PunishLog.Punishment> other = new ArrayList<>();
-
-        for (PunishLog.Punishment event : events) {
-            if (event.isMute()) mutes.add(event);
-            else if (event.isBan()) bans.add(event);
-            else other.add(event);
-        }
-
-        graphics.text(font, "МУТЫ: " + mutes.size(),
+        graphics.text(font, "ИСТОРИЯ НАКАЗАНИЙ: " + events.size(),
                 x, y, UiTheme.text(), shadow);
         y += 14;
 
         int bottom = py + ph - 58;
         int shown = 0;
-
-        for (PunishLog.Punishment event : mutes) {
+        for (PunishLog.Punishment event : events) {
             if (y + 38 > bottom) break;
             drawEvent(graphics, event, x, y, shadow);
             y += 40;
             shown++;
         }
 
-        if (!mutes.isEmpty() && shown < mutes.size()) {
-            graphics.text(font, "…и ещё " + (mutes.size() - shown),
+        if (shown < events.size() && y + 12 <= bottom) {
+            graphics.text(font, "…и ещё " + (events.size() - shown),
                     x, y, UiTheme.muted(), shadow);
-            y += 14;
         }
-
-        y += 6;
-        if (y + 14 <= bottom) {
-            graphics.text(font, "БАНЫ: " + bans.size(),
-                    x, y, UiTheme.text(), shadow);
-            y += 14;
-        }
-
-        shown = 0;
-        for (PunishLog.Punishment event : bans) {
-            if (y + 38 > bottom) break;
-            drawEvent(graphics, event, x, y, shadow);
-            y += 40;
-            shown++;
-        }
-
-        if (!bans.isEmpty() && shown < bans.size() && y + 12 <= bottom) {
-            graphics.text(font, "…и ещё " + (bans.size() - shown),
-                    x, y, UiTheme.muted(), shadow);
-            y += 14;
-        }
-
-        if (!other.isEmpty() && y + 14 <= bottom) {
-            y += 6;
-            graphics.text(font, "ДРУГИЕ КОМАНДЫ: " + other.size(),
-                    x, y, UiTheme.text(), shadow);
-            y += 14;
-
-            for (PunishLog.Punishment event : other) {
-                if (y + 38 > bottom) break;
-                drawEvent(graphics, event, x, y, shadow);
-                y += 40;
-            }
-        }
-
     }
 
     @Override
