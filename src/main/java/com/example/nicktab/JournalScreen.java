@@ -23,6 +23,8 @@ public final class JournalScreen extends Screen {
     private EditBox searchBox;
     private List<PlayerRow> visibleRows = List.of();
     private int pageCount = 1;
+    private int filteredCount;
+    private int searchWidth;
     private int listTop;
     private int listBottom;
 
@@ -41,12 +43,16 @@ public final class JournalScreen extends Screen {
         py = (height - ph) / 2;
         listTop = py + 88;
         listBottom = py + ph - 43;
+        searchWidth = Math.min(180, pw - 28 - 190);
 
-        searchBox = new EditBox(font, px + 14, py + 48, Math.min(190, pw - 28), 18,
+        searchBox = new EditBox(font, px + 14, py + 48, searchWidth, 18,
                 Component.literal("Search journal"));
         searchBox.setMaxLength(64);
         searchBox.setHint(Component.literal("Ник или причина"));
-        searchBox.setResponder(value -> page = 0);
+        searchBox.setResponder(value -> {
+            page = 0;
+            refreshRows();
+        });
         addRenderableWidget(searchBox);
         refreshRows();
     }
@@ -92,6 +98,7 @@ public final class JournalScreen extends Screen {
         if (!oldestFirst) comparator = comparator.reversed();
         rows.sort(comparator.thenComparing(row -> row.nick().toLowerCase(Locale.ROOT)));
 
+        filteredCount = rows.size();
         pageCount = Math.max(1, (rows.size() + PAGE_SIZE - 1) / PAGE_SIZE);
         page = Math.max(0, Math.min(page, pageCount - 1));
         int from = Math.min(rows.size(), page * PAGE_SIZE);
@@ -132,7 +139,6 @@ public final class JournalScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX,
                                    int mouseY, float partialTick) {
-        refreshRows();
         UiTheme.drawPanel(graphics, px, py, pw, ph);
         boolean shadow = !UiTheme.light();
 
@@ -141,10 +147,12 @@ public final class JournalScreen extends Screen {
                 px + 16 + font.width("NEXIUM") + 6, py + 13, UiTheme.muted(), shadow);
         graphics.fill(px + 10, py + 34, px + pw - 10, py + 35, UiTheme.sep());
 
-        graphics.text(font, "Фильтр: " + filterName(), px + Math.min(216, pw - 180),
+        int filterX = px + 14 + searchWidth + 8;
+        int sortX = filterX + 86;
+        graphics.text(font, "Фильтр: " + filterName(), filterX,
                 py + 53, UiTheme.accent(), shadow);
-        graphics.text(font, "Сортировка: " + (oldestFirst ? "старые" : "новые"),
-                px + Math.min(300, pw - 110), py + 53, UiTheme.muted(), shadow);
+        graphics.text(font, "Сорт.: " + (oldestFirst ? "старые" : "новые"),
+                sortX, py + 53, UiTheme.muted(), shadow);
 
         UiTheme.drawCard(graphics, px + 12, listTop - 3, pw - 24,
                 listBottom - listTop + 4, false);
@@ -160,7 +168,7 @@ public final class JournalScreen extends Screen {
                 boolean hovered = mouseX >= px + 16 && mouseX <= px + pw - 16
                         && mouseY >= y && mouseY < y + ROW_HEIGHT;
                 if (hovered) graphics.fill(px + 16, y, px + pw - 16,
-                        y + ROW_HEIGHT - 1, UiTheme.hover());
+                        y + ROW_HEIGHT - 1, UiTheme.surfaceRaised());
 
                 graphics.text(font, row.nick(), px + 22, y + 7,
                         UiTheme.text(), shadow);
@@ -173,7 +181,7 @@ public final class JournalScreen extends Screen {
         }
 
         String pageText = "Страница " + (page + 1) + " / " + pageCount
-                + " · Игроков: " + countFilteredPlayers();
+                + " · Игроков: " + filteredCount;
         graphics.text(font, pageText, px + 16, py + ph - 31, UiTheme.muted(), shadow);
 
         graphics.text(font, "Обновить", px + pw - 202, py + ph - 31,
@@ -192,34 +200,18 @@ public final class JournalScreen extends Screen {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
-    private int countFilteredPlayers() {
-        String q = query();
-        int count = 0;
-        for (String nick : PunishLog.recent()) {
-            boolean matched = q.isEmpty() || nick.toLowerCase(Locale.ROOT).contains(q);
-            for (PunishLog.Punishment event : PunishLog.punishmentsFor(nick)) {
-                if (!matchesFilter(event)) continue;
-                if (!matched && ((event.reason != null
-                        && event.reason.toLowerCase(Locale.ROOT).contains(q))
-                        || event.command.toLowerCase(Locale.ROOT).contains(q))) matched = true;
-            }
-            if (matched && PunishLog.punishmentsFor(nick).stream().anyMatch(this::matchesFilter)) count++;
-        }
-        return count;
-    }
-
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0) {
-            int filterX = px + Math.min(210, pw - 190);
+            int filterX = px + 14 + searchWidth + 8;
             if (mouseY >= py + 43 && mouseY <= py + 65
-                    && mouseX >= filterX && mouseX < filterX + 82) {
+                    && mouseX >= filterX && mouseX < filterX + 80) {
                 filter = (filter + 1) % 4;
                 page = 0;
                 refreshRows();
                 return true;
             }
-            int sortX = px + Math.min(294, pw - 112);
+            int sortX = filterX + 86;
             if (mouseY >= py + 43 && mouseY <= py + 65
                     && mouseX >= sortX && mouseX < sortX + 108) {
                 oldestFirst = !oldestFirst;
