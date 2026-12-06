@@ -63,15 +63,17 @@ public final class PunishLog {
         public final String command;
         public final String duration;
         public final String reason;
+        public final String moderator;
         public final long timestamp;
         public final long expiresAt;
 
         private Punishment(String nick, String command, String duration,
-                           String reason, long timestamp, long expiresAt) {
+                           String reason, long timestamp, long expiresAt, String moderator) {
             this.nick = nick;
             this.command = command;
             this.duration = duration;
             this.reason = reason;
+            this.moderator = moderator == null ? "" : moderator;
             this.timestamp = timestamp;
             this.expiresAt = expiresAt;
         }
@@ -385,7 +387,8 @@ public final class PunishLog {
             if (duplicate) continue;
 
             EVENTS.addFirst(new Punishment(
-                    nick, serverCommand, duration, rule, eventTimestamp, expiresAt
+                    nick, serverCommand, duration, rule, eventTimestamp, expiresAt,
+                    matcher.group(3) == null ? "" : matcher.group(3).trim()
             ));
             PLAYERS.removeIf(player -> player.nick.equalsIgnoreCase(nick));
             PLAYERS.addFirst(new PlayerStamp(nick, now));
@@ -468,7 +471,7 @@ public final class PunishLog {
                 ? calculateExpiry(duration, now) : 0L;
 
         EVENTS.addFirst(new Punishment(
-                nick, command, duration, reason, now, expiry
+                nick, command, duration, reason, now, expiry, ownNick()
         ));
 
         PLAYERS.removeIf(player -> player.nick.equalsIgnoreCase(nick));
@@ -532,6 +535,15 @@ public final class PunishLog {
         return count;
     }
 
+    public static synchronized void reloadFromDisk() {
+        PLAYERS.clear();
+        EVENTS.clear();
+        pendingHistoryNick = "";
+        pendingHistoryAgeMillis = -1L;
+        pendingHistoryRemainingMillis = -1L;
+        load();
+    }
+
     public static synchronized void clear() {
         PLAYERS.clear();
         EVENTS.clear();
@@ -563,11 +575,12 @@ public final class PunishLog {
 
                 String[] fields = line.split("\\|", -1);
 
-                if (fields.length == 7 && fields[0].equals("E")) {
+                if ((fields.length == 7 || fields.length == 8) && fields[0].equals("E")) {
                     String nick = decode(fields[1]);
                     String command = decode(fields[2]);
                     String duration = decode(fields[3]);
                     String reason = decode(fields[4]);
+                    String moderator = fields.length == 8 ? decode(fields[7]) : "";
 
                     try {
                         long timestamp = Long.parseLong(fields[5]);
@@ -575,7 +588,7 @@ public final class PunishLog {
 
                         if (!nick.isBlank()) {
                             EVENTS.add(new Punishment(nick, command, duration,
-                                    reason, timestamp, expiry));
+                                    reason, timestamp, expiry, moderator));
                             legacy.merge(nick, timestamp, Math::max);
                         }
                     } catch (NumberFormatException ignored) {
@@ -630,7 +643,8 @@ public final class PunishLog {
                         + "|" + encode(event.duration)
                         + "|" + encode(event.reason)
                         + "|" + event.timestamp
-                        + "|" + event.expiresAt);
+                        + "|" + event.expiresAt
+                        + "|" + encode(event.moderator));
             }
 
             Files.write(FILE, lines, StandardCharsets.UTF_8);
