@@ -574,13 +574,12 @@ public final class ScreenshotsScreen extends Screen {
     private void copyFile(Path path) {
         Minecraft mc = Minecraft.getInstance();
         Thread worker = new Thread(() -> {
-            boolean ok = ClipboardUtil.copyTextAndFile(null, path);
+            boolean ok = ClipboardUtil.copyImageWithRetry(path, 10, 100L);
             mc.execute(() -> {
                 if (ok) {
                     showNotice("\u0421\u043A\u0440\u0438\u043D\u0448\u043E\u0442 \u0441\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u043D");
                 } else {
-                    mc.keyboardHandler.setClipboard(path.toAbsolutePath().toString());
-                    showNotice("\u0421\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u043D \u043F\u0443\u0442\u044C \u043A \u0444\u0430\u0439\u043B\u0443");
+                    showNotice("Не удалось скопировать изображение");
                 }
             });
         }, "nicktab-copy");
