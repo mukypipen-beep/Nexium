@@ -100,11 +100,11 @@ public final class PlayerDetailsScreen extends Screen {
 
     private String commandName(PunishLog.Punishment event) {
         return switch (event.command) {
-            case "ban", "ipban", "banip" -> "Бан";
+            case "ban", "ipban", "banip", "server_ban" -> "Бан";
             case "tempban" -> "Временный бан";
-            case "mute" -> "Мут";
+            case "mute", "server_mute" -> "Мут";
             case "tempmute" -> "Временный мут";
-            case "kick" -> "Кик";
+            case "kick", "server_kick" -> "Кик";
             case "warn", "tempwarn" -> "Предупреждение";
             case "jail" -> "Тюрьма";
             case "freeze" -> "Заморозка";
@@ -245,16 +245,6 @@ public final class PlayerDetailsScreen extends Screen {
             else other.add(event);
         }
 
-        graphics.text(font, "ЛОКАЛЬНО ЗАПИСАННЫЕ КОМАНДЫ",
-                x, y, 0xFFFFB347, shadow);
-        y += 14;
-        graphics.text(font, "Это не подтверждённая сервером история.",
-                x, y, UiTheme.muted(), shadow);
-        y += 12;
-        graphics.text(font, "Данные записаны при отправке команды.",
-                x, y, UiTheme.muted(), shadow);
-        y += 18;
-
         graphics.text(font, "МУТЫ: " + mutes.size(),
                 x, y, UiTheme.text(), shadow);
         y += 14;
@@ -349,7 +339,7 @@ public final class PlayerDetailsScreen extends Screen {
             graphics.text(font, "No history", x, y, UiTheme.muted(), shadow);
         } else {
             long timestamp = PunishLog.timestampFor(nick);
-            graphics.text(font, "Последняя команда: " + formatDate(timestamp),
+            graphics.text(font, "Последнее наказание: " + formatDate(timestamp),
                     x, y, UiTheme.muted(), shadow);
             y += 20;
             graphics.text(font,
