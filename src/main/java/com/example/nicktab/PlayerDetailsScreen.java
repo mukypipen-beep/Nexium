@@ -176,6 +176,10 @@ public final class PlayerDetailsScreen extends Screen {
         String title = commandName(event) + " · " + formatDate(event.timestamp);
         graphics.text(font, title, x, y, UiTheme.text(), shadow);
         y += 12;
+        String moderator = event.moderator == null || event.moderator.isBlank()
+                ? "Неизвестен" : event.moderator;
+        graphics.text(font, "Модератор: " + moderator, x, y, UiTheme.muted(), shadow);
+        y += 12;
 
         String status = statusText(event);
         if (event.isPermanent()) {
@@ -243,9 +247,9 @@ public final class PlayerDetailsScreen extends Screen {
         int bottom = py + ph - 58;
         int shown = 0;
         for (PunishLog.Punishment event : events) {
-            if (y + 38 > bottom) break;
+            if (y + 50 > bottom) break;
             drawEvent(graphics, event, x, y, shadow);
-            y += 40;
+            y += 52;
             shown++;
         }
 
