@@ -8,8 +8,8 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 public final class JournalScreen extends Screen {
-    private static final int ROW_HEIGHT = 18;
-    private static final int ROW_GAP = 3;
+    private static final int ROW_HEIGHT = 22;
+    private static final int ROW_GAP = 4;
 
     private final Screen parent;
     private int px;
@@ -55,7 +55,7 @@ public final class JournalScreen extends Screen {
             if (y < listTop || y + ROW_HEIGHT > listBottom) continue;
 
             String nick = nicks.get(i);
-            addRenderableWidget(Button.builder(Component.literal(nick),
+            addRenderableWidget(Button.builder(Component.empty(),
                     button -> minecraft.gui.setScreen(new PlayerDetailsScreen(this, nick, false)))
                     .bounds(px + 14, y, pw - 28, ROW_HEIGHT)
                     .build());
@@ -108,6 +108,21 @@ public final class JournalScreen extends Screen {
         }
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+
+        // Draw nicknames separately at a slightly larger scale than standard button text.
+        final float nickScale = 1.15f;
+        graphics.pose().pushMatrix();
+        graphics.pose().scale(nickScale, nickScale);
+        List<String> visibleNicks = PunishLog.recent();
+        for (int i = 0; i < visibleNicks.size(); i++) {
+            int rowY = listTop + i * (ROW_HEIGHT + ROW_GAP) - scrollOffset;
+            if (rowY < listTop || rowY + ROW_HEIGHT > listBottom) continue;
+            String nick = visibleNicks.get(i);
+            float drawX = (px + pw / 2.0f) / nickScale - font.width(nick) / 2.0f;
+            float drawY = (rowY + (ROW_HEIGHT - font.lineHeight * nickScale) / 2.0f) / nickScale;
+            graphics.text(font, nick, (int) drawX, (int) drawY, 0xFFFFFFFF, !UiTheme.light());
+        }
+        graphics.pose().popMatrix();
     }
 
     @Override
