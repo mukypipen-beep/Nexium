@@ -331,10 +331,13 @@ public final class PlayerDetailsScreen extends Screen {
 
         graphics.fill(px + 12, py + 40, px + pw - 12, py + 41, UiTheme.sep());
 
+        UiTheme.drawCard(graphics, px + 12, py + 48, pw - 24, ph - 92, false);
         int x = px + 20;
         int y = py + 58;
 
-        graphics.text(font, "Игрок: " + nick, x, y, UiTheme.text(), shadow);
+        graphics.text(font, "ИГРОК", x, y, UiTheme.muted(), shadow);
+        y += 12;
+        graphics.text(font, nick, x, y, UiTheme.text(), shadow);
         y += 20;
 
         if (example) {
