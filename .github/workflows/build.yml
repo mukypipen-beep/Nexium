@@ -1,4 +1,4 @@
-name: Build Nexium # v2.92 - parse remaining time from server history
+name: Build Nexium # v2.93 - anchor punishment date to history age header
 
 on:
   push:
@@ -37,7 +37,7 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: Nexium-2.92
+          name: Nexium-2.93
           path: build/libs/*.jar
           if-no-files-found: error
           retention-days: 14
