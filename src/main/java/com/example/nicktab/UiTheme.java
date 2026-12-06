@@ -50,51 +50,57 @@ final class UiTheme {
         return light() ? 0xFFE5E8F2 : 0xF52A1D3D;
     }
 
+    /** Draws the shared Nexium surface used by every menu screen. */
     static void drawPanel(GuiGraphicsExtractor g, int px, int py, int w, int h) {
         if (w <= 0 || h <= 0) return;
 
         int right = px + w;
         int bottom = py + h;
         boolean light = light();
+        int accentA = ModSettings.accentA();
+        int accentB = ModSettings.accentB();
 
-        // Soft outer glow: several low-alpha layers avoid a harsh neon outline.
-        if (!light) {
-            for (int i = 9; i >= 1; i--) {
-                int alpha = Math.max(1, 11 - i);
-                int color = (alpha << 24) | (PURPLE_GLOW & 0x00FFFFFF);
-                g.fill(px - i, py - i, right + i, bottom + i, color);
-            }
-        } else {
-            g.fill(px - 2, py - 2, right + 2, bottom + 2, 0x18000000);
-        }
+        // Restrained shadow and a crisp one-pixel frame.
+        g.fill(px - 3, py - 3, right + 3, bottom + 3,
+                light ? 0x18000000 : 0x30000000);
+        int frame = light ? blend(accentA, 0xFFFFFFFF, 0.48f)
+                : blend(accentA, 0xFF000000, 0.24f);
+        g.fill(px - 1, py - 1, right + 1, bottom + 1, frame);
 
-        // Thin gradient frame.
-        int frameLeft = light ? blend(ModSettings.accentA(), 0xFFFFFFFF, 0.35f) : VIOLET;
-        int frameRight = light ? blend(ModSettings.accentB(), 0xFFFFFFFF, 0.35f) : PURPLE_GLOW;
-        g.fill(px - 1, py - 1, right + 1, bottom + 1, frameLeft);
-
-        // Main vertical surface gradient.
+        // Clean surface gradient; avoid the heavy neon halo of the previous panel.
+        int top = light ? 0xFFF9FAFD : 0xF51A1426;
+        int lower = light ? 0xFFE9ECF4 : 0xF50D0A17;
         for (int row = 0; row < h; row += 2) {
             float t = (float) row / Math.max(1, h - 1);
-            int color = light
-                    ? blend(0xFFF9FAFD, 0xFFE5E8F2, t)
-                    : blend(SURFACE_TOP, SURFACE_BOTTOM, t);
-            g.fill(px, py + row, right, Math.min(bottom, py + row + 2), color);
+            g.fill(px, py + row, right, Math.min(bottom, py + row + 2),
+                    blend(top, lower, t));
         }
 
-        // Accent strip across the top.
+        // Accent header rail and subtle left-side identity marker.
         for (int x = 0; x < w; x += 2) {
             float t = (float) x / Math.max(1, w - 1);
-            int color = blend(frameLeft, frameRight, t);
-            g.fill(px + x, py, Math.min(right, px + x + 2), py + 3, color);
+            g.fill(px + x, py, Math.min(right, px + x + 2), py + 3,
+                    blend(accentA, accentB, t));
         }
+        g.fill(px, py + 4, px + 2, bottom - 1,
+                light ? blend(accentA, 0xFFFFFFFF, 0.18f) : blend(accentA, 0xFF000000, 0.12f));
+        g.fill(px + 8, py + 4, right - 8, py + 5,
+                light ? 0x66FFFFFF : 0x22FFFFFF);
+    }
 
-        if (!light) {
-            // Subtle inner highlights give the panel depth without reducing text contrast.
-            g.fill(px + 1, py + 4, right - 1, py + 5, 0x22FFFFFF);
-            g.fill(px + 1, bottom - 2, right - 1, bottom - 1, 0x553A2855);
-            g.fill(px + 1, py + 5, px + 2, bottom - 2, 0x887E55B9);
-            g.fill(right - 2, py + 5, right - 1, bottom - 2, 0x443B2856);
+    /** Draws a reusable inset card for grouped settings and content sections. */
+    static void drawCard(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean highlighted) {
+        if (w <= 0 || h <= 0) return;
+        int fill = light() ? 0xFFE9ECF4 : 0xB51E172C;
+        int edge = light() ? 0xFFCCD2E0 : 0x664F3B70;
+        g.fill(x, y, x + w, y + h, fill);
+        g.fill(x, y, x + w, y + 1, edge);
+        g.fill(x, y + h - 1, x + w, y + h, edge);
+        g.fill(x, y, x + 1, y + h, edge);
+        g.fill(x + w - 1, y, x + w, y + h, edge);
+        if (highlighted) {
+            g.fill(x, y, x + 3, y + h, ModSettings.accentA());
         }
     }
+
 }
