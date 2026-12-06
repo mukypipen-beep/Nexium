@@ -1,4 +1,4 @@
-name: Build Nexium # v2.73 - reliable automatic evidence clipboard
+name: Build Nexium # v2.74 - copy evidence immediately on command submission
 
 on:
   push:
@@ -37,7 +37,7 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: Nexium-2.73
-          path: build/libs/nexium-2.73.jar
+          name: Nexium-2.74
+          path: build/libs/nexium-2.74.jar
           if-no-files-found: error
           retention-days: 14
