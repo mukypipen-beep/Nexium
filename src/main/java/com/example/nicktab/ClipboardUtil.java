@@ -18,6 +18,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import javax.imageio.ImageIO;
 
 public final class ClipboardUtil {
+    private static volatile boolean clipboardErrorLogged;
+
     private ClipboardUtil() {
     }
 
@@ -123,9 +125,14 @@ public final class ClipboardUtil {
                     throw new IllegalStateException("AWT clipboard rejected the image", failure.get());
                 }
             }
+            clipboardErrorLogged = false;
             return true;
         } catch (Throwable error) {
-            System.err.println("[Nexium] Could not copy screenshot image: " + error);
+            if (!clipboardErrorLogged) {
+                clipboardErrorLogged = true;
+                System.err.println("[Nexium] Could not copy screenshot image; full cause:");
+                error.printStackTrace(System.err);
+            }
             return false;
         }
     }
