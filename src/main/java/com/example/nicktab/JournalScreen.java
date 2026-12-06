@@ -109,7 +109,7 @@ public final class JournalScreen extends Screen {
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
 
-        // Draw nicknames separately at a slightly larger scale than standard button text.
+        // Draw journal nicknames separately at a slightly larger scale than standard button text.
         final float nickScale = 1.15f;
         graphics.pose().pushMatrix();
         graphics.pose().scale(nickScale, nickScale);
