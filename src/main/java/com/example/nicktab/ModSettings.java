@@ -13,7 +13,7 @@ public final class ModSettings {
             .getConfigDir().resolve("nicktab-settings.properties");
 
     private static final int[][] ACCENTS = {
-        {0xFFFFC857, 0xFF9B6BFF},
+        {0xFFB98AFF, 0xFF7042D2},
         {0xFF55D7FF, 0xFF4B7BFF},
         {0xFF76D7A7, 0xFF2FA67A},
         {0xFFFF7A7A, 0xFFFF9F43},
