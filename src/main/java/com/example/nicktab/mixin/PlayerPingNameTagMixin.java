@@ -3,7 +3,7 @@ package com.example.nicktab.mixin;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(EntityRenderer.class)
+@Mixin(LivingEntityRenderer.class)
 public abstract class PlayerPingNameTagMixin {
     @Inject(
         method = "extractNameTags(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/entity/state/EntityRenderState;F)V",
@@ -35,13 +35,16 @@ public abstract class PlayerPingNameTagMixin {
             return;
         }
 
-        int ping = Math.max(0, playerInfo.getLatency());
-        MutableComponent pingText = Component.literal(ping + " ms").withStyle(ChatFormatting.GRAY);
-
-        // Keep any existing below-name scoreboard text visible alongside the ping.
+        // The nameTag is rendered above scoreText. Put the ping in nameTag
+        // and move the original nickname below it, preserving any scoreboard text.
+        Component originalName = state.nameTag;
+        MutableComponent lowerLine = Component.empty().append(originalName);
         if (state.scoreText != null) {
-            pingText.append(Component.literal(" ")).append(state.scoreText);
+            lowerLine.append(Component.literal(" ")).append(state.scoreText);
         }
-        state.scoreText = pingText;
+
+        int ping = Math.max(0, playerInfo.getLatency());
+        state.nameTag = Component.literal(ping + " ms").withStyle(ChatFormatting.GRAY);
+        state.scoreText = lowerLine;
     }
 }
