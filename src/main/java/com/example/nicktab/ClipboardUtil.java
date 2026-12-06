@@ -9,6 +9,7 @@ import java.awt.datatransfer.UnsupportedFlavorException;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.nio.file.Files;
 import javax.imageio.ImageIO;
 
 public final class ClipboardUtil {
@@ -39,10 +40,42 @@ public final class ClipboardUtil {
     }
 
     public static boolean copyImage(Path file) {
-        if (file == null || !file.toFile().isFile()) {
+        return copyImageWithRetry(file, 1, 0L);
+    }
+
+    /**
+     * Waits for Minecraft to finish writing the PNG and retries if the system clipboard
+     * is temporarily unavailable. Call this method off the render thread.
+     */
+    public static boolean copyImageWithRetry(Path file, int attempts, long delayMillis) {
+        if (file == null || attempts < 1) {
             return false;
         }
 
+        for (int attempt = 0; attempt < attempts; attempt++) {
+            if (Files.isRegularFile(file)) {
+                try {
+                    if (Files.size(file) > 0 && copyImageOnce(file)) {
+                        return true;
+                    }
+                } catch (IOException ignored) {
+                    // The screenshot may still be getting written.
+                }
+            }
+
+            if (attempt + 1 < attempts && delayMillis > 0L) {
+                try {
+                    Thread.sleep(delayMillis);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    return false;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean copyImageOnce(Path file) {
         try {
             BufferedImage image = ImageIO.read(file.toFile());
             if (image == null) {
