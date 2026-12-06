@@ -9,7 +9,7 @@ public final class SettingsScreen extends Screen {
     private static final String[] ACCENT_NAMES = {"Золото", "Синий", "Зелёный", "Красный", "Розовый"};
     private final Screen parent;
     private int px, py, pw;
-    private final int ph = 344;
+    private final int ph = 372;
 
     public SettingsScreen(Screen parent) {
         super(Component.literal("Nexium - Settings"));
@@ -39,30 +39,32 @@ public final class SettingsScreen extends Screen {
         int gap = 12;
         int bw = (pw - 40 - gap) / 2;
         addRenderableWidget(Button.builder(Component.literal(label), button -> action.run())
-                .bounds(px + 20 + (index % 2) * (bw + gap), py + 190 + (index / 2) * 27, bw, 20).build());
+                .bounds(px + 20 + (index % 2) * (bw + gap), py + 218 + (index / 2) * 27, bw, 20).build());
     }
 
     private void rebuild() {
         clearWidgets();
         toggle(0, py + 78, "ENG в чате: " + onOff(ModSettings.isEnglishOnChat()),
                 () -> ModSettings.setEnglishOnChat(!ModSettings.isEnglishOnChat()));
-        toggle(1, py + 78, "Доказательства: " + onOff(ModSettings.isEvidenceEnabled()),
-                () -> ModSettings.setEvidenceEnabled(!ModSettings.isEvidenceEnabled()));
-        toggle(0, py + 132, "Тема: " + (RulesScreen.lightTheme ? "светлая" : "тёмная"), () -> {
+        toggle(1, py + 78, "Доказательства (сервер): " + onOff(ModSettings.isEvidenceServerEnabled()),
+                () -> ModSettings.setEvidenceServerEnabled(!ModSettings.isEvidenceServerEnabled()));
+        toggle(0, py + 105, "Доказательства (одиночка): " + onOff(ModSettings.isEvidenceSingleplayerEnabled()),
+                () -> ModSettings.setEvidenceSingleplayerEnabled(!ModSettings.isEvidenceSingleplayerEnabled()));
+        toggle(0, py + 153, "Тема: " + (RulesScreen.lightTheme ? "светлая" : "тёмная"), () -> {
             RulesScreen.lightTheme = !RulesScreen.lightTheme;
             ModSettings.setLightTheme(RulesScreen.lightTheme);
         });
-        toggle(1, py + 132, "Цвет: " + ACCENT_NAMES[ModSettings.getAccent()],
+        toggle(1, py + 153, "Цвет: " + ACCENT_NAMES[ModSettings.getAccent()],
                 () -> ModSettings.setAccent(ModSettings.getAccent() + 1));
         tool(0, "Проверка модов", () -> minecraft.gui.setScreen(new ModCheckScreen(this)));
         tool(1, "Статистика наказаний", () -> minecraft.gui.setScreen(new StatisticsScreen(this)));
         tool(2, "Discord webhook", () -> minecraft.gui.setScreen(new DiscordWebhookScreen(this)));
         addRenderableWidget(Button.builder(Component.literal("Дата вайпа"),
                 button -> minecraft.gui.setScreen(new WipeDateScreen(this)))
-                .bounds(px + 20, py + 271, pw - 40, 20).build());
+                .bounds(px + 20, py + 299, pw - 40, 20).build());
         addRenderableWidget(Button.builder(Component.literal("На главную"),
                 button -> NexiumTabs.open(this, NexiumTabs.HOME))
-                .bounds(px + 20, py + 307, pw - 40, 20).build());
+                .bounds(px + 20, py + 335, pw - 40, 20).build());
     }
 
     @Override
@@ -81,9 +83,9 @@ public final class SettingsScreen extends Screen {
         boolean enabled = ModSettings.isEnabled();
         graphics.text(font, "Мод: " + (enabled ? "Включён" : "Выключен"),
                 px + 18, py + 49, enabled ? 0xFF55DD77 : 0xFFFF5555, shadow);
-        drawGroup(graphics, "ФУНКЦИИ", py + 64, py + 72, py + 103, shadow);
-        drawGroup(graphics, "ВНЕШНИЙ ВИД", py + 118, py + 126, py + 157, shadow);
-        drawGroup(graphics, "ИНСТРУМЕНТЫ", py + 172, py + 180, py + 243, shadow);
+        drawGroup(graphics, "ФУНКЦИИ", py + 64, py + 72, py + 130, shadow);
+        drawGroup(graphics, "ВНЕШНИЙ ВИД", py + 139, py + 147, py + 178, shadow);
+        drawGroup(graphics, "ИНСТРУМЕНТЫ", py + 200, py + 208, py + 271, shadow);
         graphics.text(font, "Личные настройки сохраняются автоматически", px + 18, py + ph - 17, UiTheme.muted(), shadow);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
