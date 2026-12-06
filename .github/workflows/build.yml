@@ -38,6 +38,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Nexium-2.80
-          path: build/libs/nexium-2.80.jar
+          path: build/libs/*.jar
           if-no-files-found: error
           retention-days: 14
