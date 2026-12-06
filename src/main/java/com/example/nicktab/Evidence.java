@@ -158,7 +158,6 @@ public final class Evidence {
                 Method method = target.getClass().getMethod(name);
                 return method.invoke(target);
             } catch (Throwable ignored) {
- {
                 // Try the next mapped/API accessor.
             }
         }
