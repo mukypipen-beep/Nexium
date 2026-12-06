@@ -37,7 +37,7 @@ public final class PunishLog {
     private static final Pattern SERVER_PUNISHMENT = Pattern.compile(
             "(?iu)\\b([A-Za-z0-9_]{1,16})\\s+(?:был|была|были)\\s+"
                     + "(замучен|забанен|заблокирован|кикнут)\\s+"
-                    + "(?:\\[[^\\]]+\\]|[A-Za-z0-9_]{1,32})\\s*:\\s*(.*)$"
+                    + "([A-Za-z0-9_]{1,32})\\s*:\\s*(.*)$"
     );
     private static final Pattern HISTORY_STATUS_SUFFIX =
             Pattern.compile("(?iu)\\s*\\[([^\\]]+)\\]\\s*$");
