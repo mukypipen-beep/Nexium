@@ -1,5 +1,10 @@
 package com.example.nicktab;
 
+import com.sun.jna.Native;
+import com.sun.jna.NativeLibrary;
+import com.sun.jna.Pointer;
+import com.sun.jna.Function;
+
 import java.awt.Color;
 import java.awt.EventQueue;
 import java.awt.Graphics2D;
@@ -11,6 +16,8 @@ import java.awt.datatransfer.Transferable;
 import java.awt.datatransfer.UnsupportedFlavorException;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.file.Path;
 import java.nio.file.Files;
 import java.lang.reflect.InvocationTargetException;
@@ -19,6 +26,10 @@ import javax.imageio.ImageIO;
 
 public final class ClipboardUtil {
     private static volatile boolean clipboardErrorLogged;
+
+    private static final int CF_DIB = 8;
+    private static final int GMEM_MOVEABLE = 0x0002;
+    private static final int BI_RGB = 0;
 
     private ClipboardUtil() {
     }
@@ -89,7 +100,6 @@ public final class ClipboardUtil {
                 return false;
             }
 
-            // Windows clipboard image transfer is more reliable with an opaque RGB bitmap.
             BufferedImage clipboardImage = new BufferedImage(
                     image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_RGB);
             Graphics2D graphics = clipboardImage.createGraphics();
@@ -101,29 +111,10 @@ public final class ClipboardUtil {
                 graphics.dispose();
             }
 
-            Runnable setClipboard = () -> Toolkit.getDefaultToolkit()
-                    .getSystemClipboard()
-                    .setContents(new ImagePayload(clipboardImage), null);
-
-            // Perform AWT clipboard operations on its event-dispatch thread.
-            if (EventQueue.isDispatchThread()) {
-                setClipboard.run();
+            if (isWindows()) {
+                copyWindowsDib(clipboardImage);
             } else {
-                AtomicReference<Throwable> failure = new AtomicReference<>();
-                try {
-                    EventQueue.invokeAndWait(() -> {
-                        try {
-                            setClipboard.run();
-                        } catch (Throwable error) {
-                            failure.set(error);
-                        }
-                    });
-                } catch (InvocationTargetException error) {
-                    failure.set(error.getCause() == null ? error : error.getCause());
-                }
-                if (failure.get() != null) {
-                    throw new IllegalStateException("AWT clipboard rejected the image", failure.get());
-                }
+                copyAwtImage(clipboardImage);
             }
             clipboardErrorLogged = false;
             return true;
@@ -134,6 +125,141 @@ public final class ClipboardUtil {
                 error.printStackTrace(System.err);
             }
             return false;
+        }
+    }
+
+    private static boolean isWindows() {
+        return System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win");
+    }
+
+    /**
+     * Writes a CF_DIB bitmap directly to the Windows clipboard. This avoids AWT's
+     * image Transferable implementation, which can be rejected by some Windows setups.
+     */
+    private static void copyWindowsDib(BufferedImage image) throws Exception {
+        byte[] dib = createDib(image);
+        NativeLibrary user32 = NativeLibrary.getInstance("user32");
+        NativeLibrary kernel32 = NativeLibrary.getInstance("kernel32");
+
+        Function openClipboard = user32.getFunction("OpenClipboard");
+        Function emptyClipboard = user32.getFunction("EmptyClipboard");
+        Function setClipboardData = user32.getFunction("SetClipboardData");
+        Function closeClipboard = user32.getFunction("CloseClipboard");
+        Function globalAlloc = kernel32.getFunction("GlobalAlloc");
+        Function globalLock = kernel32.getFunction("GlobalLock");
+        Function globalUnlock = kernel32.getFunction("GlobalUnlock");
+        Function globalFree = kernel32.getFunction("GlobalFree");
+
+        boolean opened = false;
+        Pointer memory = Pointer.NULL;
+        boolean transferred = false;
+        try {
+            // Other applications may briefly own the clipboard; wait for it to open.
+            for (int attempt = 0; attempt < 20; attempt++) {
+                if (openClipboard.invokeInt(new Object[]{Pointer.NULL}) != 0) {
+                    opened = true;
+                    break;
+                }
+                Thread.sleep(50L);
+            }
+            if (!opened) {
+                throw new IllegalStateException("Windows OpenClipboard failed (error "
+                        + Native.getLastError() + ")");
+            }
+
+            if (emptyClipboard.invokeInt(new Object[0]) == 0) {
+                throw new IllegalStateException("Windows EmptyClipboard failed (error "
+                        + Native.getLastError() + ")");
+            }
+
+            memory = globalAlloc.invokePointer(new Object[]{GMEM_MOVEABLE, (long) dib.length});
+            if (memory == null || Pointer.nativeValue(memory) == 0L) {
+                throw new IllegalStateException("Windows GlobalAlloc failed (error "
+                        + Native.getLastError() + ")");
+            }
+
+            Pointer locked = globalLock.invokePointer(new Object[]{memory});
+            if (locked == null || Pointer.nativeValue(locked) == 0L) {
+                throw new IllegalStateException("Windows GlobalLock failed (error "
+                        + Native.getLastError() + ")");
+            }
+            locked.write(0L, dib, 0, dib.length);
+            globalUnlock.invokeInt(new Object[]{memory});
+
+            Pointer result = setClipboardData.invokePointer(new Object[]{CF_DIB, memory});
+            if (result == null || Pointer.nativeValue(result) == 0L) {
+                throw new IllegalStateException("Windows SetClipboardData(CF_DIB) failed (error "
+                        + Native.getLastError() + ")");
+            }
+            // Windows owns the HGLOBAL after SetClipboardData succeeds.
+            transferred = true;
+        } finally {
+            if (opened) {
+                closeClipboard.invokeInt(new Object[0]);
+            }
+            if (memory != null && Pointer.nativeValue(memory) != 0L && !transferred) {
+                globalFree.invokePointer(new Object[]{memory});
+            }
+        }
+    }
+
+    private static byte[] createDib(BufferedImage image) {
+        int width = image.getWidth();
+        int height = image.getHeight();
+        int stride = (width * 3 + 3) & ~3;
+        ByteBuffer buffer = ByteBuffer.allocate(40 + stride * height).order(ByteOrder.LITTLE_ENDIAN);
+
+        // BITMAPINFOHEADER
+        buffer.putInt(40);
+        buffer.putInt(width);
+        buffer.putInt(height); // Positive height means bottom-up pixel rows.
+        buffer.putShort((short) 1);
+        buffer.putShort((short) 24);
+        buffer.putInt(BI_RGB);
+        buffer.putInt(stride * height);
+        buffer.putInt(0);
+        buffer.putInt(0);
+        buffer.putInt(0);
+        buffer.putInt(0);
+
+        byte[] row = new byte[stride];
+        for (int y = height - 1; y >= 0; y--) {
+            java.util.Arrays.fill(row, (byte) 0);
+            for (int x = 0; x < width; x++) {
+                int rgb = image.getRGB(x, y);
+                int offset = x * 3;
+                row[offset] = (byte) rgb;
+                row[offset + 1] = (byte) (rgb >>> 8);
+                row[offset + 2] = (byte) (rgb >>> 16);
+            }
+            buffer.put(row);
+        }
+        return buffer.array();
+    }
+
+    private static void copyAwtImage(BufferedImage image) throws Exception {
+        Runnable setClipboard = () -> Toolkit.getDefaultToolkit()
+                .getSystemClipboard()
+                .setContents(new ImagePayload(image), null);
+
+        if (EventQueue.isDispatchThread()) {
+            setClipboard.run();
+        } else {
+            AtomicReference<Throwable> failure = new AtomicReference<>();
+            try {
+                EventQueue.invokeAndWait(() -> {
+                    try {
+                        setClipboard.run();
+                    } catch (Throwable error) {
+                        failure.set(error);
+                    }
+                });
+            } catch (InvocationTargetException error) {
+                failure.set(error.getCause() == null ? error : error.getCause());
+            }
+            if (failure.get() != null) {
+                throw new IllegalStateException("AWT clipboard rejected the image", failure.get());
+            }
         }
     }
 
