@@ -44,11 +44,11 @@ public final class SettingsScreen extends Screen {
 
     private void rebuild() {
         clearWidgets();
-        toggle(0, py + 78, "ENG в чате: " + onOff(ModSettings.isEnglishOnChat()),
+        toggle(0, py + 82, "ENG в чате: " + onOff(ModSettings.isEnglishOnChat()),
                 () -> ModSettings.setEnglishOnChat(!ModSettings.isEnglishOnChat()));
-        toggle(1, py + 78, "Доказательства (сервер): " + onOff(ModSettings.isEvidenceServerEnabled()),
+        toggle(1, py + 82, "Доказательства (сервер): " + onOff(ModSettings.isEvidenceServerEnabled()),
                 () -> ModSettings.setEvidenceServerEnabled(!ModSettings.isEvidenceServerEnabled()));
-        toggle(0, py + 105, "Доказательства (одиночка): " + onOff(ModSettings.isEvidenceSingleplayerEnabled()),
+        toggle(0, py + 109, "Доказательства (одиночка): " + onOff(ModSettings.isEvidenceSingleplayerEnabled()),
                 () -> ModSettings.setEvidenceSingleplayerEnabled(!ModSettings.isEvidenceSingleplayerEnabled()));
         toggle(0, py + 153, "Тема: " + (RulesScreen.lightTheme ? "светлая" : "тёмная"), () -> {
             RulesScreen.lightTheme = !RulesScreen.lightTheme;
@@ -86,7 +86,7 @@ public final class SettingsScreen extends Screen {
         String state = enabled ? "ВКЛЮЧЁН" : "ВЫКЛЮЧЕН";
         graphics.text(font, state, px + pw - 22 - font.width(state), py + 52,
                 enabled ? 0xFF55DD77 : 0xFFFF7777, shadow);
-        drawGroup(graphics, "ФУНКЦИИ", py + 64, py + 72, py + 130, shadow);
+        drawGroup(graphics, "ФУНКЦИИ", py + 68, py + 76, py + 134, shadow);
         drawGroup(graphics, "ВНЕШНИЙ ВИД", py + 139, py + 147, py + 178, shadow);
         drawGroup(graphics, "ИНСТРУМЕНТЫ", py + 200, py + 208, py + 271, shadow);
         graphics.text(font, "Личные настройки сохраняются автоматически", px + 18, py + ph - 17, UiTheme.muted(), shadow);
