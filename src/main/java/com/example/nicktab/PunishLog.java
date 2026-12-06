@@ -49,6 +49,7 @@ public final class PunishLog {
             "(?iu)Окончание\\s+через\\s*:\\s*((?:\\d+\\s*(?:дней|день|дня|часов|час|часа|минут|минута|минуты|секунд|секунда|секунды)\\s*,?\\s*)+)"
     );
     private static long pendingHistoryAgeMillis = -1L;
+    private static long pendingHistoryAgeReferenceTime = 0L;
     private static long pendingHistoryRemainingMillis = -1L;
     private static long pendingHistoryRemainingExpiresAt = 0L;
     private static long pendingHistoryAgeExpiresAt = 0L;
@@ -219,6 +220,7 @@ public final class PunishLog {
         pendingHistoryNick = nick;
         pendingHistoryExpiresAt = System.currentTimeMillis() + 30_000L;
         pendingHistoryAgeMillis = -1L;
+        pendingHistoryAgeReferenceTime = 0L;
         pendingHistoryAgeExpiresAt = 0L;
         pendingHistoryRemainingMillis = -1L;
         pendingHistoryRemainingExpiresAt = 0L;
@@ -283,12 +285,14 @@ public final class PunishLog {
         if (pendingHistoryNick.isBlank() || now > pendingHistoryExpiresAt) {
             pendingHistoryNick = "";
             pendingHistoryAgeMillis = -1L;
+            pendingHistoryAgeReferenceTime = 0L;
             pendingHistoryAgeExpiresAt = 0L;
             return;
         }
 
         if (now > pendingHistoryAgeExpiresAt) {
             pendingHistoryAgeMillis = -1L;
+            pendingHistoryAgeReferenceTime = 0L;
         }
         if (now > pendingHistoryRemainingExpiresAt) {
             pendingHistoryRemainingMillis = -1L;
@@ -303,6 +307,9 @@ public final class PunishLog {
         long parsedAge = parseHistoryAgeMillis(message);
         if (parsedAge >= 0L) {
             pendingHistoryAgeMillis = parsedAge;
+            // Anchor the relative age to the moment the server's history header arrived,
+            // not to the later punishment line that may be delayed in chat delivery.
+            pendingHistoryAgeReferenceTime = now;
             pendingHistoryAgeExpiresAt = now + 15_000L;
         }
 
@@ -323,12 +330,13 @@ public final class PunishLog {
 
             String rule = matcher.group(3);
             long eventTimestamp = pendingHistoryAgeMillis >= 0L
-                    ? Math.max(0L, now - pendingHistoryAgeMillis) : now;
+                    ? Math.max(0L, pendingHistoryAgeReferenceTime - pendingHistoryAgeMillis) : now;
             long expiresAt = pendingHistoryRemainingMillis >= 0L
                     ? now + pendingHistoryRemainingMillis : 0L;
             String duration = pendingHistoryRemainingMillis >= 0L
                     ? formatHistoryDuration(pendingHistoryRemainingMillis) : "";
             pendingHistoryAgeMillis = -1L;
+            pendingHistoryAgeReferenceTime = 0L;
             pendingHistoryAgeExpiresAt = 0L;
             pendingHistoryRemainingMillis = -1L;
             pendingHistoryRemainingExpiresAt = 0L;
