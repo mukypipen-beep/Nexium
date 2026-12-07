@@ -432,7 +432,8 @@ public final class ScreenshotsScreen extends Screen {
             String label = tile.failed ? "?" : "...";
             graphics.text(font, label, left + areaW / 2, top + areaH / 2, UiTheme.muted(), shadow);
         }
-        graphics.text(font, "\u041A\u043B\u0438\u043A \u0438\u043B\u0438 Esc \u2014 \u0437\u0430\u043A\u0440\u044B\u0442\u044C", px + 120, py + ph - 26, UiTheme.muted(), shadow);
+        String hint = "Клик или Esc — закрыть";
+        graphics.text(font, hint, px + (pw - font.width(hint)) / 2, py + ph - 48, UiTheme.muted(), shadow);
     }
 
     /** Draws the whole original picture, scaled to fit the box without distortion. */
