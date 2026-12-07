@@ -1,4 +1,4 @@
-name: Build Nexium # v3.33 - responsive pixel-aligned interface
+name: Build Nexium # v3.34 - per-rule notes and spacing polish
 
 on:
   push:
@@ -6,6 +6,7 @@ on:
       - main
       - cleanup/project-structure
       - 'fix/**'
+      - 'feature/**'
   pull_request:
     branches:
       - main
@@ -34,7 +35,7 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: Nexium-3.33
-          path: build/libs/nexium-3.33.jar
+          name: Nexium-3.34
+          path: build/libs/nexium-3.34.jar
           if-no-files-found: error
           retention-days: 14

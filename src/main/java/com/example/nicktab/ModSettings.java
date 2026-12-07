@@ -7,6 +7,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public final class ModSettings {
     private static final Path FILE = FabricLoader.getInstance()
@@ -39,6 +41,7 @@ public final class ModSettings {
     private static volatile String discordWebhookUrl = "";
     private static final String DEFAULT_EVIDENCE_TEMPLATE = "{ник}\\n{ранг}\\n{нарушитель} + {причина}\\nприкрепил";
     private static volatile String evidenceTemplate = DEFAULT_EVIDENCE_TEMPLATE;
+    private static final Map<String, String> ruleNotes = new LinkedHashMap<>();
 
     static {
         load();
@@ -143,6 +146,21 @@ public final class ModSettings {
         }
     }
 
+    public static String getRuleNote(String key) {
+        synchronized (ruleNotes) { return ruleNotes.getOrDefault(key, ""); }
+    }
+
+    public static void setRuleNote(String key, String value) {
+        if (key == null || key.isBlank()) return;
+        String note = value == null ? "" : value;
+        if (note.length() > 512) note = note.substring(0, 512);
+        synchronized (ruleNotes) {
+            if (note.isBlank()) ruleNotes.remove(key);
+            else ruleNotes.put(key, note);
+        }
+        save();
+    }
+
     public static String getModerNick() { return moderNick; }
     public static String getEvidenceTemplate() { return evidenceTemplate.replace("\\n", "\n"); }
     public static String getDefaultEvidenceTemplate() { return DEFAULT_EVIDENCE_TEMPLATE.replace("\\n", "\n"); }
@@ -203,6 +221,15 @@ public final class ModSettings {
             String webhook = props.getProperty("discord_webhook_url", "").trim();
             discordWebhookUrl = isValidDiscordWebhookUrl(webhook) ? webhook : "";
             evidenceTemplate = props.getProperty("evidence_template", DEFAULT_EVIDENCE_TEMPLATE);
+            synchronized (ruleNotes) {
+                ruleNotes.clear();
+                for (String key : props.stringPropertyNames()) {
+                    if (key.startsWith("rule_note.")) {
+                        String value = props.getProperty(key, "");
+                        if (!value.isBlank()) ruleNotes.put(key.substring("rule_note.".length()), value);
+                    }
+                }
+            }
         } catch (IOException error) {
             System.err.println("[NickTab] Could not load settings: " + error.getMessage());
         }
@@ -227,6 +254,11 @@ public final class ModSettings {
             props.setProperty("moder_nick", moderNick);
             props.setProperty("discord_webhook_url", discordWebhookUrl);
             props.setProperty("evidence_template", evidenceTemplate);
+            synchronized (ruleNotes) {
+                for (Map.Entry<String, String> entry : ruleNotes.entrySet()) {
+                    props.setProperty("rule_note." + entry.getKey(), entry.getValue());
+                }
+            }
             try (var writer = Files.newBufferedWriter(FILE, StandardCharsets.UTF_8)) {
                 props.store(writer, "Nexium settings");
             }
