@@ -38,8 +38,12 @@ public final class ModCheckScreen extends Screen {
         }).bounds(px + pw - 16 - 140, py + ph - 30, 140, 18).build());
     }
 
-    private static String cut(String value, int max) {
-        return value.length() <= max ? value : value.substring(0, max - 3) + "...";
+    private String fit(String value, int maxWidth) {
+        if (font.width(value) <= maxWidth) return value;
+        String suffix = "...";
+        int end = value.length();
+        while (end > 0 && font.width(value.substring(0, end) + suffix) > maxWidth) end--;
+        return value.substring(0, end) + suffix;
     }
 
     @Override
@@ -71,8 +75,8 @@ public final class ModCheckScreen extends Screen {
                 int color = hit.category() == 1 ? CATEGORY_A_COLOR : CATEGORY_B_COLOR;
                 String tag = hit.category() == 1 ? "[A] " : "[B] ";
                 graphics.fill(px + 16, y - 2, px + 19, y + 10, color);
-                graphics.text(font, tag + cut(hit.name(), 48) + "  (" + cut(hit.source(), 40) + ")",
-                    px + 26, y, color, shadow);
+                String entry = tag + hit.name() + "  (" + hit.source() + ")";
+                graphics.text(font, fit(entry, pw - 54), px + 26, y, color, shadow);
                 y += 14;
             }
             if (hits.size() > shown) {
