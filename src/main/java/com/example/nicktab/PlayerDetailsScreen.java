@@ -259,8 +259,11 @@ public final class PlayerDetailsScreen extends Screen {
 
         int from = punishmentPage * EVENTS_PER_PAGE;
         int to = Math.min(events.size(), from + EVENTS_PER_PAGE);
-        graphics.text(font, "ИСТОРИЯ НАКАЗАНИЙ: " + events.size(),
-                x, y, UiTheme.text(), shadow);
+        String historyTitle = "ИСТОРИЯ НАКАЗАНИЙ: " + events.size();
+        graphics.text(font, historyTitle, x, y, UiTheme.text(), shadow);
+        String pageText = "Стр. " + (punishmentPage + 1) + "/" + pages;
+        graphics.text(font, pageText,
+                x + font.width(historyTitle) + 8, y, UiTheme.muted(), shadow);
         y += 14;
 
         for (int i = from; i < to; i++) {
@@ -268,10 +271,6 @@ public final class PlayerDetailsScreen extends Screen {
             y += 52;
         }
 
-        String pageText = "Страница " + (punishmentPage + 1) + " / " + pages;
-        graphics.text(font, pageText,
-                px + (pw - font.width(pageText)) / 2,
-                py + ph - 56, UiTheme.muted(), shadow);
     }
 
     @Override
