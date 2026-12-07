@@ -371,7 +371,7 @@ public final class ScreenshotsScreen extends Screen {
         }
 
         // Keep every tile, including its footer and action icons, inside the gallery viewport.
-        graphics.enableScissor(left, top, right, bottom);
+        graphics.enableScissor(left - 1, top - 1, right, bottom);
         boolean uploadedThisFrame = false;
         for (int index = first; index < last; index++) {
             Path path = files.get(index);
