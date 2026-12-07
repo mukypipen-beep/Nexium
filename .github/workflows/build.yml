@@ -1,4 +1,4 @@
-name: Build Nexium # v3.30 - restore original mod icon; keep separate Discord webhook avatar
+name: Build Nexium # v3.30 - clip screenshot gallery viewport
 
 on:
   push:
