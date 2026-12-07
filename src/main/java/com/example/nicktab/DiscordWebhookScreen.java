@@ -16,6 +16,8 @@ public final class DiscordWebhookScreen extends Screen {
     private int ph;
     private String status = "";
 
+    private int u(int value) { return Math.max(1, (int) Math.round(value * (ph / 210.0))); }
+
     public DiscordWebhookScreen(Screen parent) {
         super(Component.literal("Nexium - Discord Webhook"));
         this.parent = parent;
@@ -23,15 +25,15 @@ public final class DiscordWebhookScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = Math.max(420, Math.min(width - 24, 560));
-        ph = Math.min(210, height - 20);
+        pw = Math.min(560, Math.max(280, width - 24));
+        ph = Math.min(210, Math.max(170, height - 20));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
 
         clearWidgets();
 
         webhookField = new EditBox(
-                font, px + 18, py + 84, pw - 36, 20,
+                font, px + 18, py + u(84), pw - 36, 20,
                 Component.literal("Discord webhook URL")
         );
         webhookField.setMaxLength(500);
@@ -40,22 +42,22 @@ public final class DiscordWebhookScreen extends Screen {
 
         int gap = 8;
         int bw = (pw - 36 - gap * 2) / 3;
-        int y = py + ph - 32;
+        int y = py + ph - u(32);
 
         addRenderableWidget(Button.builder(
                 Component.literal("Сохранить"),
                 button -> save()
-        ).bounds(px + 18, y, bw, 20).build());
+        ).bounds(px + 18, y, bw, u(20)).build());
 
         addRenderableWidget(Button.builder(
                 Component.literal("Тест"),
                 button -> test()
-        ).bounds(px + 18 + bw + gap, y, bw, 20).build());
+        ).bounds(px + 18 + bw + gap, y, bw, u(20)).build());
 
         addRenderableWidget(Button.builder(
                 Component.literal("Назад"),
                 button -> minecraft.gui.setScreen(parent)
-        ).bounds(px + 18 + (bw + gap) * 2, y, bw, 20).build());
+        ).bounds(px + 18 + (bw + gap) * 2, y, bw, u(20)).build());
     }
 
     private void save() {
@@ -125,12 +127,12 @@ public final class DiscordWebhookScreen extends Screen {
         graphics.fill(px + 12, py + 40, px + pw - 12, py + 41, UiTheme.sep());
 
         graphics.text(font, "Вставь webhook нужного Discord-канала:",
-                px + 18, py + 57, UiTheme.text(), shadow);
+                px + 18, py + u(57), UiTheme.text(), shadow);
         graphics.text(font, "Ссылка хранится локально в config. Не передавай её другим.",
-                px + 18, py + 112, UiTheme.muted(), shadow);
+                px + 18, py + u(112), UiTheme.muted(), shadow);
 
         if (!status.isBlank()) {
-            graphics.text(font, status, px + 18, py + 140,
+            graphics.text(font, status, px + 18, py + u(140),
                     status.startsWith("Ошибка") || status.startsWith("Невер")
                             ? 0xFFFF7777 : UiTheme.accent(), shadow);
         }
