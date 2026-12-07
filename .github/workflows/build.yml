@@ -1,4 +1,4 @@
-name: Build Nexium # v3.27 - restore original mod icon; keep separate Discord webhook avatar
+name: Build Nexium # v3.28 - restore original mod icon; keep separate Discord webhook avatar
 
 on:
   push:

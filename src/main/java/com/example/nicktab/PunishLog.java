@@ -352,8 +352,7 @@ public final class PunishLog {
             long expiresAt = pendingHistoryRemainingMillis >= 0L
                     ? now + pendingHistoryRemainingMillis
                     : historyExpired ? Math.max(1L, eventTimestamp) : 0L;
-            String duration = pendingHistoryRemainingMillis >= 0L
-                    ? formatHistoryDuration(pendingHistoryRemainingMillis) : "";
+            String duration = "";
             pendingHistoryAgeMillis = -1L;
             pendingHistoryAgeReferenceTime = 0L;
             pendingHistoryAgeExpiresAt = 0L;
@@ -364,7 +363,7 @@ public final class PunishLog {
             if (eventTimestamp < ModSettings.getWipeStartTimestamp()) continue;
 
             String localCommand = serverCommand.substring("server_".length());
-            EVENTS.removeIf(event -> {
+            Punishment matchingLocal = EVENTS.stream().filter(event -> {
                 boolean sameType = switch (localCommand) {
                     case "mute" -> event.isMute();
                     case "ban" -> event.isBan();
@@ -376,7 +375,7 @@ public final class PunishLog {
                         && event.reason.trim().equalsIgnoreCase(rule)
                         && !event.command.startsWith("server_")
                         && Math.abs(event.timestamp - eventTimestamp) <= 120_000L;
-            });
+            }).findFirst().orElse(null);
 
             boolean duplicate = EVENTS.stream().anyMatch(event ->
                     event.nick.equalsIgnoreCase(nick)
@@ -385,6 +384,21 @@ public final class PunishLog {
                             && event.reason.trim().equalsIgnoreCase(rule)
                             && Math.abs(event.timestamp - eventTimestamp) <= 120_000L);
             if (duplicate) continue;
+
+            // Keep the exact duration captured when this client observed the command.
+            // For server-only active entries, calculate the original term as elapsed age
+            // plus the remaining time, rather than displaying only the remaining time.
+            if (matchingLocal != null) {
+                if (matchingLocal.duration != null && !matchingLocal.duration.isBlank()) {
+                    duration = matchingLocal.duration;
+                }
+                if (matchingLocal.expiresAt > 0L) {
+                    expiresAt = matchingLocal.expiresAt;
+                }
+                EVENTS.remove(matchingLocal);
+            } else if (pendingHistoryRemainingMillis >= 0L && expiresAt > eventTimestamp) {
+                duration = formatHistoryDuration(expiresAt - eventTimestamp);
+            }
 
             EVENTS.addFirst(new Punishment(
                     nick, serverCommand, duration, rule, eventTimestamp, expiresAt,
