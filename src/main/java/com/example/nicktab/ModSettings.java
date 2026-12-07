@@ -32,7 +32,7 @@ public final class ModSettings {
     private static volatile int lastSection = 0;
     private static volatile int lastTab = 0;
     private static volatile int screenshotColumns = 3;
-    private static volatile int evidenceMaxAgeMinutes = 5;
+    private static volatile int evidenceMaxAgeMinutes = 10;
     // Default VexWorld wipe start: 04.12.2026 16:30 Moscow time.
     private static volatile long wipeStartTimestamp = 1796391000000L;
     private static volatile String moderNick = "Nethrly_Hil";
@@ -197,7 +197,7 @@ public final class ModSettings {
             lastSection = readInt(props, "last_section", 0, 0, 50);
             lastTab = readInt(props, "last_tab", 5, 0, 5);
             screenshotColumns = readInt(props, "screenshot_columns", 3, 3, 4);
-            evidenceMaxAgeMinutes = readInt(props, "evidence_max_age_minutes", 5, 1, 1440);
+            evidenceMaxAgeMinutes = readInt(props, "evidence_max_age_minutes", 10, 1, 1440);
             wipeStartTimestamp = readLong(props, "wipe_start_timestamp", 1796391000000L, 1L);
             moderNick = props.getProperty("moder_nick", "Nethrly_Hil").trim();
             String webhook = props.getProperty("discord_webhook_url", "").trim();
