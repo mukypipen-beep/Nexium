@@ -79,7 +79,7 @@ public final class ScreenshotsScreen extends Screen {
     private int tileImgH;
     private int rowH;
     private int visibleRows;
-    private int scrollRow;
+    private int scrollOffset;
 
     private Path pendingDelete;
     private long pendingDeleteUntil;
@@ -130,7 +130,7 @@ public final class ScreenshotsScreen extends Screen {
         tileImgH = tileW * 9 / 16;
         rowH = tileImgH + FOOTER + GAP;
         visibleRows = Math.max(1, (bottom - top + GAP) / rowH);
-        scrollRow = 0;
+        scrollOffset = 0;
     }
 
     private void rebuildButtons() {
@@ -350,11 +350,14 @@ public final class ScreenshotsScreen extends Screen {
 
     private void drawGrid(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean shadow) {
         int totalRows = (files.size() + cols - 1) / cols;
-        int maxRow = Math.max(0, totalRows - visibleRows);
-        scrollRow = Math.max(0, Math.min(scrollRow, maxRow));
+        int viewportHeight = bottom - top;
+        int maxScroll = Math.max(0, totalRows * rowH - GAP - viewportHeight);
+        scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
 
-        int first = scrollRow * cols;
-        int last = Math.min(files.size(), (scrollRow + visibleRows) * cols);
+        int firstRow = Math.min(totalRows, scrollOffset / rowH);
+        int lastRow = Math.min(totalRows, (scrollOffset + viewportHeight + rowH - 1) / rowH);
+        int first = firstRow * cols;
+        int last = Math.min(files.size(), lastRow * cols);
 
         // only the tiles that are on screen keep a texture
         Set<Path> visible = new HashSet<>(files.subList(first, last));
@@ -371,9 +374,9 @@ public final class ScreenshotsScreen extends Screen {
         for (int index = first; index < last; index++) {
             Path path = files.get(index);
             int col = index % cols;
-            int row = index / cols - scrollRow;
+            int row = index / cols;
             int x = left + col * (tileW + GAP);
-            int y = top + row * rowH;
+            int y = top + row * rowH - scrollOffset;
 
             Tile tile = tiles.computeIfAbsent(path, key -> new Tile());
             request(path, tile);
@@ -399,12 +402,13 @@ public final class ScreenshotsScreen extends Screen {
             drawTrashIcon(graphics, x + tileW - 17, footerY + 2, isOver(mouseX, mouseY, x + tileW - 17, footerY + 2), confirm);
         }
 
-        if (maxRow > 0) {
+        if (maxScroll > 0) {
             int barX = px + pw - 16;
             graphics.fill(barX, top, barX + 3, bottom, UiTheme.sep());
             int trackH = bottom - top;
-            int thumbH = Math.max(18, trackH * visibleRows / totalRows);
-            int thumbY = top + (trackH - thumbH) * scrollRow / maxRow;
+            int contentH = totalRows * rowH - GAP;
+            int thumbH = Math.max(18, trackH * viewportHeight / Math.max(viewportHeight, contentH));
+            int thumbY = top + (trackH - thumbH) * scrollOffset / maxScroll;
             graphics.fill(barX, thumbY, barX + 3, thumbY + thumbH, UiTheme.accent());
         }
     }
@@ -508,14 +512,18 @@ public final class ScreenshotsScreen extends Screen {
             }
             int mx = (int) event.x();
             int my = (int) event.y();
-            int first = scrollRow * cols;
-            int last = Math.min(files.size(), (scrollRow + visibleRows) * cols);
+            int totalRows = (files.size() + cols - 1) / cols;
+            int viewportHeight = bottom - top;
+            int maxScroll = Math.max(0, totalRows * rowH - GAP - viewportHeight);
+            scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
+            int first = Math.min(files.size(), (scrollOffset / rowH) * cols);
+            int last = Math.min(files.size(), ((scrollOffset + viewportHeight + rowH - 1) / rowH) * cols);
             for (int index = first; index < last; index++) {
                 Path path = files.get(index);
                 int col = index % cols;
-                int row = index / cols - scrollRow;
+                int row = index / cols;
                 int x = left + col * (tileW + GAP);
-                int y = top + row * rowH;
+                int y = top + row * rowH - scrollOffset;
                 int footerY = y + tileImgH;
                 if (isOver(mx, my, x + tileW - 34, footerY + 2)) {
                     copyFile(path);
@@ -538,7 +546,10 @@ public final class ScreenshotsScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
         if (viewing == null && mouseX >= px && mouseX <= px + pw && mouseY >= top && mouseY <= bottom) {
-            scrollRow -= (int) Math.signum(verticalAmount);
+            int totalRows = (files.size() + cols - 1) / cols;
+            int viewportHeight = bottom - top;
+            int maxScroll = Math.max(0, totalRows * rowH - GAP - viewportHeight);
+            scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset - (int) Math.round(verticalAmount * 42.0)));
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
