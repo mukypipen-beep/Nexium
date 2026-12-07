@@ -30,10 +30,19 @@ import java.util.concurrent.CompletableFuture;
 public abstract class CommandSuggestionsMixin {
     private static final Set<String> NICKTAB_COMMANDS = Set.of(
         "tp", "tpa", "tpahere", "tphere", "teleport", "tpo",
-        "ban", "tempban", "unban", "ipban", "banip",
+        "ban", "tempban", "unban", "ipban", "banip", "muteip", "ipmute", "dupeip",
         "mute", "tempmute", "unmute",
         "kick", "warn", "tempwarn", "unwarn",
         "jail", "unjail", "freeze", "unfreeze",
+        "history", "checkban", "checkmute", "check", "invsee", "ec"
+    );
+
+    private static final Set<String> ADMIN_COMMANDS = Set.of(
+        "ban", "mute", "banip", "ipban", "muteip", "ipmute",
+        "tempban", "tempmute", "kick", "warn", "tempwarn",
+        "unban", "unmute", "unwarn", "jail", "unjail",
+        "freeze", "unfreeze", "dupeip", "gamemode",
+        "fly", "tpo", "tp", "tpa", "tpahere", "tphere", "teleport",
         "history", "checkban", "checkmute", "check", "invsee", "ec"
     );
 
@@ -67,6 +76,10 @@ public abstract class CommandSuggestionsMixin {
         int commandStart = text.startsWith("/") ? 1 : 0;
         int firstSpace = text.indexOf(' ', commandStart);
         if (firstSpace < 0) {
+            if (text.startsWith("/")) {
+                return original.call(dispatcher, parse, cursor)
+                    .thenApply(CommandSuggestionsMixin::sortAdminCommandsFirst);
+            }
             return original.call(dispatcher, parse, cursor);
         }
 
@@ -80,6 +93,14 @@ public abstract class CommandSuggestionsMixin {
         int secondSpace = arguments.indexOf(' ');
 
         if (secondSpace < 0) {
+            if (label.equals("gamemode") || label.equals("gm")) {
+                String modeQuery = arguments.toLowerCase(Locale.ROOT);
+                List<String> modes = List.of("survival", "spectator").stream()
+                    .filter(mode -> mode.startsWith(modeQuery))
+                    .toList();
+                return CompletableFuture.completedFuture(buildSuggestions(text, firstSpace + 1, modes));
+            }
+
             if (!NICKTAB_COMMANDS.contains(label)) {
                 return original.call(dispatcher, parse, cursor);
             }
@@ -92,10 +113,12 @@ public abstract class CommandSuggestionsMixin {
             String query = arguments.toLowerCase(Locale.ROOT);
             int suggestionStart = firstSpace + 1;
             List<String> names = new ArrayList<>(getCachedPlayerNames(connection));
-            Set<String> haveNames = new java.util.HashSet<>();
-            for (String existing : names) {
-                haveNames.add(existing.toLowerCase(Locale.ROOT));
+            Set<String> onlineNames = new java.util.HashSet<>();
+            for (String online : names) {
+                onlineNames.add(online.toLowerCase(Locale.ROOT));
             }
+
+            Set<String> haveNames = new java.util.HashSet<>(onlineNames);
             for (String known : NickRegistry.allKnown()) {
                 if (haveNames.add(known.toLowerCase(Locale.ROOT))) {
                     names.add(known);
@@ -110,7 +133,9 @@ public abstract class CommandSuggestionsMixin {
 
             names.removeIf(name -> !name.toLowerCase(Locale.ROOT).contains(query));
             names.sort(Comparator
-                .comparingInt((String name) -> name.toLowerCase(Locale.ROOT).startsWith(query) ? 0 : 1)
+                // Online players always stay above offline names, regardless of recency.
+                .comparingInt((String name) -> onlineNames.contains(name.toLowerCase(Locale.ROOT)) ? 0 : 1)
+                .thenComparingInt(name -> name.toLowerCase(Locale.ROOT).startsWith(query) ? 0 : 1)
                 .thenComparingInt(name -> recentRanks.getOrDefault(name.toLowerCase(Locale.ROOT), Integer.MAX_VALUE))
                 .thenComparing(String.CASE_INSENSITIVE_ORDER));
 
@@ -156,6 +181,31 @@ public abstract class CommandSuggestionsMixin {
             .toList();
 
         return CompletableFuture.completedFuture(buildSuggestions(text, durationStart, durations));
+    }
+
+    private static Suggestions sortAdminCommandsFirst(Suggestions suggestions) {
+        List<Suggestion> sorted = new ArrayList<>(suggestions.getList());
+        sorted.sort(Comparator
+            .comparingInt((Suggestion suggestion) -> {
+                String command = suggestion.getText();
+                if (command.startsWith("/")) {
+                    command = command.substring(1);
+                }
+                int space = command.indexOf(' ');
+                if (space >= 0) {
+                    command = command.substring(0, space);
+                }
+                int colon = command.lastIndexOf(':');
+                if (colon >= 0) {
+                    command = command.substring(colon + 1);
+                }
+                command = command.toLowerCase(Locale.ROOT);
+                if (command.equals("fly")) return 0;
+                if (command.equals("tpo")) return 1;
+                return ADMIN_COMMANDS.contains(command) ? 2 : 3;
+            })
+            .thenComparing(suggestion -> suggestion.getText(), String.CASE_INSENSITIVE_ORDER));
+        return new Suggestions(suggestions.getRange(), sorted);
     }
 
     private static List<String> getCachedPlayerNames(ClientPacketListener connection) {

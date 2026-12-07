@@ -79,7 +79,7 @@ public final class ScreenshotsScreen extends Screen {
     private int tileImgH;
     private int rowH;
     private int visibleRows;
-    private int scrollRow;
+    private int scrollOffset;
 
     private Path pendingDelete;
     private long pendingDeleteUntil;
@@ -122,7 +122,7 @@ public final class ScreenshotsScreen extends Screen {
     private void layout() {
         releaseTiles();
         cols = ModSettings.getScreenshotColumns();
-        left = px + 16;
+        left = px + 24;
         right = px + pw - 24;
         top = py + 52;
         bottom = py + ph - 40;
@@ -130,13 +130,13 @@ public final class ScreenshotsScreen extends Screen {
         tileImgH = tileW * 9 / 16;
         rowH = tileImgH + FOOTER + GAP;
         visibleRows = Math.max(1, (bottom - top + GAP) / rowH);
-        scrollRow = 0;
+        scrollOffset = 0;
     }
 
     private void rebuildButtons() {
         clearWidgets();
-        addRenderableWidget(Button.builder(Component.literal("\u041D\u0430\u0437\u0430\u0434"), button -> NexiumTabs.open(this, NexiumTabs.RULES))
-            .bounds(px + 16, py + ph - 30, 90, 18).build());
+        addRenderableWidget(Button.builder(Component.literal("На главную"), button -> NexiumTabs.open(this, NexiumTabs.HOME))
+            .bounds(px + 16, py + ph - 30, 96, 18).build());
         addRenderableWidget(Button.builder(Component.literal("\u041F\u043B\u0438\u0442\u043A\u0438 \u0432 \u0440\u044F\u0434: " + ModSettings.getScreenshotColumns()), button -> {
             ModSettings.setScreenshotColumns(ModSettings.getScreenshotColumns() == 3 ? 4 : 3);
             layout();
@@ -350,11 +350,14 @@ public final class ScreenshotsScreen extends Screen {
 
     private void drawGrid(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean shadow) {
         int totalRows = (files.size() + cols - 1) / cols;
-        int maxRow = Math.max(0, totalRows - visibleRows);
-        scrollRow = Math.max(0, Math.min(scrollRow, maxRow));
+        int viewportHeight = bottom - top;
+        int maxScroll = Math.max(0, totalRows * rowH - GAP - viewportHeight);
+        scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
 
-        int first = scrollRow * cols;
-        int last = Math.min(files.size(), (scrollRow + visibleRows) * cols);
+        int firstRow = Math.min(totalRows, scrollOffset / rowH);
+        int lastRow = Math.min(totalRows, (scrollOffset + viewportHeight + rowH - 1) / rowH);
+        int first = firstRow * cols;
+        int last = Math.min(files.size(), lastRow * cols);
 
         // only the tiles that are on screen keep a texture
         Set<Path> visible = new HashSet<>(files.subList(first, last));
@@ -367,13 +370,16 @@ public final class ScreenshotsScreen extends Screen {
             }
         }
 
+        // Keep every tile, including its footer and action icons, inside the gallery viewport.
+        // Keep a small inner margin around the first row/column so their violet borders are not clipped.
+        graphics.enableScissor(px + 20, py + 44, Math.min(px + pw - 12, right + 2), Math.min(py + ph - 12, bottom + 1));
         boolean uploadedThisFrame = false;
         for (int index = first; index < last; index++) {
             Path path = files.get(index);
             int col = index % cols;
-            int row = index / cols - scrollRow;
+            int row = index / cols;
             int x = left + col * (tileW + GAP);
-            int y = top + row * rowH;
+            int y = top + row * rowH - scrollOffset;
 
             Tile tile = tiles.computeIfAbsent(path, key -> new Tile());
             request(path, tile);
@@ -398,19 +404,21 @@ public final class ScreenshotsScreen extends Screen {
             boolean confirm = path.equals(pendingDelete) && System.currentTimeMillis() < pendingDeleteUntil;
             drawTrashIcon(graphics, x + tileW - 17, footerY + 2, isOver(mouseX, mouseY, x + tileW - 17, footerY + 2), confirm);
         }
+        graphics.disableScissor();
 
-        if (maxRow > 0) {
+        if (maxScroll > 0) {
             int barX = px + pw - 16;
             graphics.fill(barX, top, barX + 3, bottom, UiTheme.sep());
             int trackH = bottom - top;
-            int thumbH = Math.max(18, trackH * visibleRows / totalRows);
-            int thumbY = top + (trackH - thumbH) * scrollRow / maxRow;
+            int contentH = totalRows * rowH - GAP;
+            int thumbH = Math.max(18, trackH * viewportHeight / Math.max(viewportHeight, contentH));
+            int thumbY = top + (trackH - thumbH) * scrollOffset / maxScroll;
             graphics.fill(barX, thumbY, barX + 3, thumbY + thumbH, UiTheme.accent());
         }
     }
 
     private void drawViewer(GuiGraphicsExtractor graphics, boolean shadow) {
-        int areaW = pw - 32;
+        int areaW = pw - 48;
         int areaH = bottom - top;
         Tile tile = tiles.computeIfAbsent(viewing, key -> new Tile());
         request(viewing, tile);
@@ -424,7 +432,8 @@ public final class ScreenshotsScreen extends Screen {
             String label = tile.failed ? "?" : "...";
             graphics.text(font, label, left + areaW / 2, top + areaH / 2, UiTheme.muted(), shadow);
         }
-        graphics.text(font, "\u041A\u043B\u0438\u043A \u0438\u043B\u0438 Esc \u2014 \u0437\u0430\u043A\u0440\u044B\u0442\u044C", px + 120, py + ph - 26, UiTheme.muted(), shadow);
+        String hint = "Клик или Esc — закрыть";
+        graphics.text(font, hint, px + (pw - font.width(hint)) / 2, py + ph - 48, UiTheme.muted(), shadow);
     }
 
     /** Draws the whole original picture, scaled to fit the box without distortion. */
@@ -508,14 +517,18 @@ public final class ScreenshotsScreen extends Screen {
             }
             int mx = (int) event.x();
             int my = (int) event.y();
-            int first = scrollRow * cols;
-            int last = Math.min(files.size(), (scrollRow + visibleRows) * cols);
-            for (int index = first; index < last; index++) {
+            int totalRows = (files.size() + cols - 1) / cols;
+            int viewportHeight = bottom - top;
+            int maxScroll = Math.max(0, totalRows * rowH - GAP - viewportHeight);
+            scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
+            int first = Math.min(files.size(), (scrollOffset / rowH) * cols);
+            int last = Math.min(files.size(), ((scrollOffset + viewportHeight + rowH - 1) / rowH) * cols);
+            for (int index = first; index < last && mx >= left && mx < right && my >= top && my < bottom; index++) {
                 Path path = files.get(index);
                 int col = index % cols;
-                int row = index / cols - scrollRow;
+                int row = index / cols;
                 int x = left + col * (tileW + GAP);
-                int y = top + row * rowH;
+                int y = top + row * rowH - scrollOffset;
                 int footerY = y + tileImgH;
                 if (isOver(mx, my, x + tileW - 34, footerY + 2)) {
                     copyFile(path);
@@ -538,7 +551,10 @@ public final class ScreenshotsScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
         if (viewing == null && mouseX >= px && mouseX <= px + pw && mouseY >= top && mouseY <= bottom) {
-            scrollRow -= (int) Math.signum(verticalAmount);
+            int totalRows = (files.size() + cols - 1) / cols;
+            int viewportHeight = bottom - top;
+            int maxScroll = Math.max(0, totalRows * rowH - GAP - viewportHeight);
+            scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset - (int) Math.round(verticalAmount * 42.0)));
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
@@ -574,13 +590,12 @@ public final class ScreenshotsScreen extends Screen {
     private void copyFile(Path path) {
         Minecraft mc = Minecraft.getInstance();
         Thread worker = new Thread(() -> {
-            boolean ok = ClipboardUtil.copyTextAndFile(null, path);
+            boolean ok = ClipboardUtil.copyImageWithRetry(path, 10, 100L);
             mc.execute(() -> {
                 if (ok) {
                     showNotice("\u0421\u043A\u0440\u0438\u043D\u0448\u043E\u0442 \u0441\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u043D");
                 } else {
-                    mc.keyboardHandler.setClipboard(path.toAbsolutePath().toString());
-                    showNotice("\u0421\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u043D \u043F\u0443\u0442\u044C \u043A \u0444\u0430\u0439\u043B\u0443");
+                    showNotice("Не удалось скопировать изображение");
                 }
             });
         }, "nicktab-copy");

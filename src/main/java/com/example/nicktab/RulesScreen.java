@@ -4,6 +4,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -109,7 +110,6 @@ public final class RulesScreen extends Screen {
         )
     );
 
-    private static final int NAV_WIDTH = 136;
     private static final int PANEL_MAX_WIDTH = 700;
     private static final int PANEL_MAX_HEIGHT = 420;
     private static final int[] SECTION_COLORS = {
@@ -145,7 +145,11 @@ public final class RulesScreen extends Screen {
     private int contentWidth;
     private int contentBottom;
     private List<CopyTarget> copyTargets = new ArrayList<>();
+    private List<NoteTarget> noteTargets = new ArrayList<>();
+    private String openNoteKey;
+    private EditBox noteEditBox;
     private long copyNoticeUntil;
+    private long rulesUpdatedUntil;
     private long openStart;
     private int modCategory;
     private int scrollTarget;
@@ -155,6 +159,7 @@ public final class RulesScreen extends Screen {
 
     private record StyledLine(String text, int color, boolean gradient) { }
     private record CopyTarget(String text, int offsetY) { }
+    private record NoteTarget(String key, int buttonOffsetY, int fieldOffsetY) { }
 
     public RulesScreen(Screen parent) {
         this(parent, false);
@@ -165,7 +170,9 @@ public final class RulesScreen extends Screen {
         this.parent = parent;
         this.openStart = System.currentTimeMillis();
         this.selectedSection = Math.max(0, Math.min(ModSettings.getLastSection(), SECTION_NAMES.length - 1));
-        ServerRules.load(this::applyServerRules);
+        ServerRules.loadOnOpen(this::applyServerRules, changed -> {
+            if (changed) rulesUpdatedUntil = System.currentTimeMillis() + 4500L;
+        });
         if (!keepSection) {
             
             NexiumTabs.root = parent;
@@ -190,50 +197,53 @@ public final class RulesScreen extends Screen {
     }
     @Override
     protected void init() {
-        panelWidth = ModSettings.panelWidth(width);
+        panelWidth = Math.min(ModSettings.panelWidth(width), Math.max(420, width - 64));
         panelHeight = ModSettings.panelHeight(height);
         panelX = (width - panelWidth) / 2;
         panelY = (height - panelHeight) / 2;
-        contentX = panelX + NAV_WIDTH + 40;
-        contentY = panelY + 84;
-        contentWidth = panelX + panelWidth - 54 - contentX;
-        contentBottom = panelY + panelHeight - 42;
+        contentX = panelX + 24;
+        contentY = panelY + 100;
+        contentWidth = Math.max(180, panelWidth - 96);
+        contentBottom = panelY + panelHeight - 32;
         rebuildButtons();
     }
 
     private void rebuildButtons() {
         clearWidgets();
-        int navX = panelX + 12;
-        int navY = panelY + 56;
-        int secX = panelX + 92;
-        int secW = (panelWidth - 92 - 12 - 3 * (SECTION_NAMES.length - 1)) / SECTION_NAMES.length;
+        noteEditBox = null;
+
+        addRenderableWidget(Button.builder(Component.literal("← Назад"),
+                button -> minecraft.gui.setScreen(parent))
+                .bounds(panelX + panelWidth - 82, panelY + 12, 68, 20).build());
+
+        if (openNoteKey != null) {
+            noteEditBox = new EditBox(font, contentX, contentY, Math.max(120, panelWidth - 130), 18,
+                Component.literal("Заметка к правилу"));
+            noteEditBox.setMaxLength(512);
+            noteEditBox.setBordered(true);
+            noteEditBox.setValue(ModSettings.getRuleNote(openNoteKey));
+            String key = openNoteKey;
+            noteEditBox.setResponder(value -> ModSettings.setRuleNote(key, value));
+            addRenderableWidget(noteEditBox);
+            noteEditBox.setFocused(true);
+            setFocused(noteEditBox);
+        }
+
+        int secX = panelX + 14;
+        int secGap = 3;
+        int secW = (panelWidth - 28 - secGap * (SECTION_NAMES.length - 1)) / SECTION_NAMES.length;
         for (int i = 0; i < SECTION_NAMES.length; i++) {
             final int index = i;
             String label = NAV_NAMES[i];
             addRenderableWidget(Button.builder(Component.literal(label), button -> {
                 selectedSection = index;
+                openNoteKey = null;
                 ModSettings.setLastSection(index);
-                scrollOffset = 0; scrollTarget = 0;
+                scrollOffset = 0;
+                scrollTarget = 0;
                 rebuildButtons();
-            }).bounds(secX + i * (secW + 3), panelY + 10, secW, 20).build());
+            }).bounds(secX + i * (secW + secGap), panelY + 46, secW, 18).build());
         }
-
-        addRenderableWidget(Button.builder(Component.literal("Правила"), button -> { }).bounds(navX, navY, NAV_WIDTH, 18).build());
-
-        int toolY = navY + 24;
-        addRenderableWidget(Button.builder(Component.literal("\u0416\u0443\u0440\u043D\u0430\u043B"),
-            button -> NexiumTabs.open(this, NexiumTabs.JOURNAL))
-            .bounds(navX, toolY, NAV_WIDTH, 18).build());
-        addRenderableWidget(Button.builder(Component.literal("\u0421\u043A\u0440\u0438\u043D\u0448\u043E\u0442\u044B"),
-            button -> NexiumTabs.open(this, NexiumTabs.SCREENSHOTS))
-            .bounds(navX, toolY + 24, NAV_WIDTH, 18).build());
-        addRenderableWidget(Button.builder(Component.literal("\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u043C\u043E\u0434\u043E\u0432"),
-            button -> NexiumTabs.open(this, NexiumTabs.MODS))
-            .bounds(navX, toolY + 48, NAV_WIDTH, 18).build());
-        addRenderableWidget(Button.builder(Component.literal("\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438"),
-            button -> NexiumTabs.open(this, NexiumTabs.SETTINGS))
-            .bounds(navX, toolY + 72, NAV_WIDTH, 18).build());
-
     }
 
     @Override
@@ -272,20 +282,18 @@ public final class RulesScreen extends Screen {
         graphics.fill(px + 12, py + 40, pr - 12, py + 41, sep);
         
 
-        // sidebar background, divider and active-section marker
-        graphics.fill(px + 6, py + 46, px + NAV_WIDTH + 11, pb - 8, light ? 0x22000000 : 0x55000000);
-        graphics.fill(px + NAV_WIDTH + 12, py + 46, px + NAV_WIDTH + 13, pb - 12, sep);
         int accent = themed(SECTION_COLORS[Math.min(selectedSection, SECTION_COLORS.length - 1)]);
-        int secW = (panelWidth - 92 - 12 - 3 * (SECTION_NAMES.length - 1)) / SECTION_NAMES.length;
-        graphics.fill(px + 92 + selectedSection * (secW + 3), py + 31,
-            px + 92 + selectedSection * (secW + 3) + secW, py + 34, accent);
-        graphics.fill(px + 8, py + 56, px + 11, py + 74, accent);
+        graphics.fill(px + 12, py + 43, pr - 12, py + 66,
+                light ? 0x18000000 : 0x44000000);
+        int secW = (panelWidth - 28 - 3 * (SECTION_NAMES.length - 1)) / SECTION_NAMES.length;
+        graphics.fill(px + 14 + selectedSection * (secW + 3), py + 64,
+                px + 14 + selectedSection * (secW + 3) + secW, py + 66, accent);
 
         String sectionTitle = (selectedSection + 1) + ". " + SECTION_NAMES[selectedSection];
-        graphics.text(font, sectionTitle, contentX, py + 55, accent, !light);
-        graphics.fill(contentX - 22, py + 73, pr - 22, py + 74, sep);
-        graphics.fill(contentX - 22, py + 72,
-            contentX + font.width(sectionTitle) + 6, py + 74, accent);
+        graphics.text(font, sectionTitle, contentX, py + 75, accent, !light);
+        graphics.fill(contentX - 10, py + 91, pr - 22, py + 92, sep);
+        graphics.fill(contentX - 10, py + 90,
+            contentX + font.width(sectionTitle) + 6, py + 92, accent);
 
         List<StyledLine> lines = wrappedLines();
         int viewportHeight = Math.max(1, contentBottom - contentY);
@@ -297,7 +305,7 @@ public final class RulesScreen extends Screen {
         scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
 
         // rule cards (background + colored stripe)
-        int cardL = contentX - 22;
+        int cardL = contentX - 10;
         int cardR = panelX + panelWidth - 22;
         for (int c = 0; c < copyTargets.size(); c++) {
             CopyTarget target = copyTargets.get(c);
@@ -318,7 +326,8 @@ public final class RulesScreen extends Screen {
             if (!line.text().isEmpty() && y >= contentY && y + 9 <= contentBottom) {
                 if (line.gradient()) {
                     drawPenaltyPlaque(graphics, line.text(), contentX, y);
-                    drawGradientText(graphics, line.text(), contentX, y,
+                    int penaltyTextX = contentX + 14;
+                    drawGradientText(graphics, line.text(), penaltyTextX, y,
                         lightTheme ? 0xFFB71C1C : PENALTY_START, lightTheme ? 0xFF7F0015 : PENALTY_END);
                 } else {
                     graphics.text(font, line.text(), contentX, y, themed(line.color()), !lightTheme);
@@ -327,7 +336,8 @@ public final class RulesScreen extends Screen {
             y += lineHeight;
         }
 
-        int copyButtonX = panelX + panelWidth - 44;
+        int copyButtonX = panelX + panelWidth - 48;
+        int noteButtonX = copyButtonX - 22;
         for (CopyTarget target : copyTargets) {
             int buttonY = contentY - scrollOffset + target.offsetY() - 3;
             if (buttonY < contentY - 6 || buttonY + 16 > contentBottom + 2) continue;
@@ -344,11 +354,41 @@ public final class RulesScreen extends Screen {
             graphics.fill(copyButtonX + 4, buttonY + 7, copyButtonX + 9, buttonY + 13, buttonColor);
         }
 
+        for (NoteTarget target : noteTargets) {
+            int buttonY = contentY - scrollOffset + target.buttonOffsetY() - 3;
+            if (buttonY < contentY - 6 || buttonY + 16 > contentBottom + 2) continue;
+            boolean hovered = mouseX >= noteButtonX && mouseX < noteButtonX + 16
+                && mouseY >= buttonY && mouseY < buttonY + 16;
+            boolean hasNote = !ModSettings.getRuleNote(target.key()).isBlank();
+            boolean active = target.key().equals(openNoteKey);
+            int border = (hovered || active || hasNote) ? ModSettings.accentA() : 0xFF3B4657;
+            int fill = lightTheme ? (hovered || active ? 0xFFE7EAF2 : 0xFFD4DAE8)
+                : (hovered || active ? 0xFF46566B : 0xFF273345);
+            int icon = lightTheme ? 0xFF344054 : 0xFFC4CBD6;
+            graphics.fill(noteButtonX - 1, buttonY - 1, noteButtonX + 17, buttonY + 17, border);
+            graphics.fill(noteButtonX, buttonY, noteButtonX + 16, buttonY + 16, fill);
+            graphics.fill(noteButtonX + 4, buttonY + 3, noteButtonX + 12, buttonY + 13, icon);
+            graphics.fill(noteButtonX + 5, buttonY + 4, noteButtonX + 11, buttonY + 12, fill);
+            graphics.fill(noteButtonX + 6, buttonY + 6, noteButtonX + 11, buttonY + 7, icon);
+            graphics.fill(noteButtonX + 6, buttonY + 8, noteButtonX + 11, buttonY + 9, icon);
+            graphics.fill(noteButtonX + 6, buttonY + 10, noteButtonX + 10, buttonY + 11, icon);
+        }
+
+        positionNoteEditor();
+
         if (System.currentTimeMillis() < copyNoticeUntil) {
             String copiedText = "\u0421\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u043D\u043E!";
             graphics.text(font, copiedText, panelX + panelWidth - 40 - font.width(copiedText) - 8,
                 panelY + panelHeight - 23, lightTheme ? 0xFF2D3748 : 0xFFC4CBD6, true);
-        }if (maxScroll > 0) {
+        }
+        if (System.currentTimeMillis() < rulesUpdatedUntil) {
+            String updatedText = "Правила обновились";
+            graphics.text(font, updatedText,
+                panelX + (panelWidth - font.width(updatedText)) / 2,
+                panelY + panelHeight - 20,
+                lightTheme ? 0xFF23834A : 0xFF75D99A, true);
+        }
+        if (maxScroll > 0) {
             int barX = panelX + panelWidth - 16;
             graphics.fill(barX, contentY, barX + 3, contentBottom, 0xFF3B4657);
             int thumbHeight = Math.max(18, viewportHeight * viewportHeight / Math.max(viewportHeight, totalHeight));
@@ -368,8 +408,10 @@ public final class RulesScreen extends Screen {
 
     private List<StyledLine> wrappedLines() {
         List<StyledLine> result = new ArrayList<>();
-        copyTargets.clear(); cardColors.clear(); modCategory = 0;
-        for (String rawRule : SECTIONS.get(selectedSection)) {
+        copyTargets.clear(); noteTargets.clear(); cardColors.clear(); modCategory = 0;
+        List<String> sectionRules = SECTIONS.get(selectedSection);
+        for (int ruleIndex = 0; ruleIndex < sectionRules.size(); ruleIndex++) {
+            String rawRule = sectionRules.get(ruleIndex);
             if (rawRule == null || rawRule.isBlank()) {
                 result.add(new StyledLine("", TEXT_COLOR, false));
                 continue;
@@ -405,10 +447,46 @@ public final class RulesScreen extends Screen {
                 }
             }
             copyTargets.add(new CopyTarget(rawRule, copyOffsetY));
+            String noteKey = noteKey(selectedSection, ruleIndex, rawRule);
+            int fieldOffsetY = totalContentHeight(result) + 3;
+            noteTargets.add(new NoteTarget(noteKey, copyOffsetY, fieldOffsetY));
             cardColors.add(result.size() > cardStartIndex ? result.get(cardStartIndex).color() : TEXT_COLOR);
+            if (noteKey.equals(openNoteKey)) {
+                result.add(new StyledLine("", TEXT_COLOR, false));
+                result.add(new StyledLine("", TEXT_COLOR, false));
+                result.add(new StyledLine("", TEXT_COLOR, false));
+            }
             result.add(new StyledLine("", TEXT_COLOR, false));
         }
         return result;
+    }
+
+    private static String noteKey(int section, int index, String rawRule) {
+        String number = null;
+        int space = rawRule.indexOf(' ');
+        if (space > 0) {
+            String candidate = rawRule.substring(0, space);
+            if (candidate.matches("\\d+(?:\\.\\d+)*")) number = candidate;
+        }
+        String identity = number != null ? "r" + number
+            : "h" + Integer.toHexString(rawRule.hashCode()) + "_" + index;
+        return "s" + section + "_" + identity;
+    }
+
+    private void positionNoteEditor() {
+        if (noteEditBox == null) return;
+        NoteTarget target = null;
+        for (NoteTarget candidate : noteTargets) {
+            if (candidate.key().equals(openNoteKey)) { target = candidate; break; }
+        }
+        if (target == null) {
+            noteEditBox.setVisible(false);
+            return;
+        }
+        int editorY = contentY - scrollOffset + target.fieldOffsetY();
+        boolean visible = editorY >= contentY - 2 && editorY + 18 <= contentBottom;
+        noteEditBox.setPosition(contentX, editorY);
+        noteEditBox.setVisible(visible);
     }
 
     private record RuleParts(String number, String title, String description, String penalty) { }
@@ -509,15 +587,8 @@ public final class RulesScreen extends Screen {
     }
 
     private void drawGradientText(GuiGraphicsExtractor graphics, String text, int x, int y, int startColor, int endColor) {
-        int[] codePoints = text.codePoints().toArray();
-        int count = Math.max(1, codePoints.length);
-        for (int i = 0; i < codePoints.length; i++) {
-            String glyph = new String(Character.toChars(codePoints[i]));
-            float t = count <= 1 ? 0.0f : (float) i / (count - 1);
-            int color = blend(startColor, endColor, t);
-            graphics.text(font, glyph, x, y, color, !lightTheme);
-            x += font.width(glyph);
-        }
+        // Render the whole line in one pass: per-character rendering creates visible seams and soft shadows.
+        graphics.text(font, text, x, y, lightTheme ? 0xFF8F2028 : 0xFFFF8585, false);
     }
 
     private int blend(int from, int to, float amount) {
@@ -550,11 +621,11 @@ public final class RulesScreen extends Screen {
     }
 
     private void drawPenaltyPlaque(GuiGraphicsExtractor graphics, String text, int x, int y) {
-        int w = font.width(text);
-        int x0 = x - 17;
-        graphics.fill(x0, y - 3, panelX + panelWidth - 46, y + 11, lightTheme ? 0x40C62828 : 0x40B00020);
+        int x0 = x - 2;
+        int textRight = Math.min(panelX + panelWidth - 22, x + 14 + font.width(text) + 8);
+        graphics.fill(x0, y - 3, textRight, y + 11, lightTheme ? 0x40C62828 : 0x40B00020);
         graphics.fill(x0, y - 3, x0 + 1, y + 11, lightTheme ? 0xFFC62828 : 0xFFFF7777);
-        if (text.startsWith("[")) drawPenaltyIcon(graphics, text, x - 14, y);
+        if (text.startsWith("[")) drawPenaltyIcon(graphics, text, x + 3, y);
     }
 
     private void drawPenaltyIcon(GuiGraphicsExtractor graphics, String text, int ix, int iy) {
@@ -625,7 +696,18 @@ public final class RulesScreen extends Screen {
         double mouseX = event.x();
         double mouseY = event.y();
         if (event.button() == 0) {
-            int copyButtonX = panelX + panelWidth - 44;
+            int noteButtonX = panelX + panelWidth - 70;
+            for (NoteTarget target : noteTargets) {
+                int buttonY = contentY - scrollOffset + target.buttonOffsetY() - 3;
+                if (mouseX >= noteButtonX && mouseX < noteButtonX + 16
+                    && mouseY >= buttonY && mouseY < buttonY + 16
+                    && mouseY >= contentY - 6 && mouseY < contentBottom + 2) {
+                    openNoteKey = target.key().equals(openNoteKey) ? null : target.key();
+                    rebuildButtons();
+                    return true;
+                }
+            }
+            int copyButtonX = panelX + panelWidth - 48;
             for (CopyTarget target : copyTargets) {
                 int buttonY = contentY - scrollOffset + target.offsetY() - 3;
                 if (mouseX >= copyButtonX && mouseX < copyButtonX + 16
@@ -652,10 +734,14 @@ public final class RulesScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (noteEditBox != null && noteEditBox.isFocused()) {
+            return super.keyPressed(event);
+        }
         // Tab = next section, Shift+Tab = previous section
         if (event.key() == 258) {
             int count = SECTION_NAMES.length;
             selectedSection = (selectedSection + (event.hasShiftDown() ? count - 1 : 1)) % count;
+            openNoteKey = null;
             ModSettings.setLastSection(selectedSection);
             scrollOffset = 0; scrollTarget = 0;
             rebuildButtons();

@@ -1,0 +1,18 @@
+{
+    "required": true,
+    "minVersion": "0.8",
+    "package": "com.example.nicktab.mixin",
+    "compatibilityLevel": "JAVA_21",
+    "client": [
+        "CommandSuggestionsMixin",
+        "GuiManagerMixin",
+        "ChatScreenMixin",
+        "ChatComponentMixin",
+        "OfflineSuggestionColorMixin",
+        "ScreenshotRecorderMixin",
+        "PlayerPingNameTagMixin"
+    ],
+    "injectors": {
+        "defaultRequire": 1
+    }
+}
