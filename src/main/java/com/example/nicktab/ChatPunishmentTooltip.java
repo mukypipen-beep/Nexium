@@ -87,42 +87,7 @@ public final class ChatPunishmentTooltip {
     private static Component decorateNode(Component component, Map<String, String> names, boolean flappyAc) {
         MutableComponent result;
 
-        if (component.getContents() instanceof PlainTextContents plain) {
-            String text = plain.text();
-            List<String> orderedNames = new ArrayList<>(names.values());
-            orderedNames.sort(Comparator.comparingInt(String::length).reversed());
-
-            if (orderedNames.isEmpty()) {
-                result = stylePlainText(text, component.getStyle(), flappyAc);
-            } else {
-                String alternatives = orderedNames.stream()
-                        .map(Pattern::quote)
-                        .reduce((a, b) -> a + "|" + b)
-                        .orElse("");
-                Pattern pattern = Pattern.compile(
-                        "(?i)(?<![A-Za-z0-9_])(?:" + alternatives + ")(?![A-Za-z0-9_])"
-                );
-                Matcher matcher = pattern.matcher(text);
-                result = Component.empty().withStyle(component.getStyle());
-                int cursor = 0;
-                while (matcher.find()) {
-                    if (matcher.start() > cursor) {
-                        result.append(stylePlainText(text.substring(cursor, matcher.start()), component.getStyle(), flappyAc));
-                    }
-                    String shownNick = matcher.group();
-                    String canonicalNick = names.getOrDefault(
-                            shownNick.toLowerCase(Locale.ROOT), shownNick);
-                    result.append(Component.literal(shownNick).withStyle(
-                            (flappyAc ? component.getStyle().withColor(0xFFEEA45B) : component.getStyle())
-                                    .withHoverEvent(new HoverEvent.ShowText(buildTooltip(canonicalNick)))
-                    ));
-                    cursor = matcher.end();
-                }
-                if (cursor < text.length()) {
-                    result.append(stylePlainText(text.substring(cursor), component.getStyle(), flappyAc));
-                }
-            }
-        } else if (component.getContents() instanceof TranslatableContents translated) {
+        if (component.getContents() instanceof TranslatableContents translated) {
             Object[] args = translated.getArgs().clone();
             for (int i = 0; i < args.length; i++) {
                 if (args[i] instanceof Component argument) {
@@ -135,11 +100,52 @@ public final class ChatPunishmentTooltip {
                     translated.getKey(), translated.getFallback(), args
             ).withStyle(component.getStyle());
         } else {
-            return component.copy();
+            // Chat messages can contain non-literal component types (score, selector,
+            // keybind, etc.). Their resolved text still needs nickname hover handling.
+            String text = component.getString();
+            result = decorateText(text, component.getStyle(), names, flappyAc);
         }
 
         for (Component sibling : component.getSiblings()) {
             result.append(decorateNode(sibling, names, flappyAc));
+        }
+        return result;
+    }
+
+    private static MutableComponent decorateText(String text, net.minecraft.network.chat.Style baseStyle,
+                                                  Map<String, String> names, boolean flappyAc) {
+        List<String> orderedNames = new ArrayList<>(names.values());
+        orderedNames.sort(Comparator.comparingInt(String::length).reversed());
+
+        if (orderedNames.isEmpty()) {
+            return stylePlainText(text, baseStyle, flappyAc);
+        }
+
+        String alternatives = orderedNames.stream()
+                .map(Pattern::quote)
+                .reduce((a, b) -> a + "|" + b)
+                .orElse("");
+        Pattern pattern = Pattern.compile(
+                "(?i)(?<![A-Za-z0-9_])(?:" + alternatives + ")(?![A-Za-z0-9_])"
+        );
+        Matcher matcher = pattern.matcher(text);
+        MutableComponent result = Component.empty().withStyle(baseStyle);
+        int cursor = 0;
+        while (matcher.find()) {
+            if (matcher.start() > cursor) {
+                result.append(stylePlainText(text.substring(cursor, matcher.start()), baseStyle, flappyAc));
+            }
+            String shownNick = matcher.group();
+            String canonicalNick = names.getOrDefault(
+                    shownNick.toLowerCase(Locale.ROOT), shownNick);
+            result.append(Component.literal(shownNick).withStyle(
+                    (flappyAc ? baseStyle.withColor(0xFFEEA45B) : baseStyle)
+                            .withHoverEvent(new HoverEvent.ShowText(buildTooltip(canonicalNick)))
+            ));
+            cursor = matcher.end();
+        }
+        if (cursor < text.length()) {
+            result.append(stylePlainText(text.substring(cursor), baseStyle, flappyAc));
         }
         return result;
     }
