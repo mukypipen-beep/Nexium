@@ -256,12 +256,18 @@ public final class PlayerDetailsScreen extends Screen {
         int maxScroll = Math.max(0, contentHeight - viewportHeight);
         historyScroll = Math.max(0, Math.min(historyScroll, maxScroll));
 
+        // Clip the complete history feed to its viewport. Partially visible
+        // entries are still rendered, so scrolling never makes a record vanish.
+        graphics.enableScissor(px + 16, historyTop, px + pw - 20, historyBottom);
         for (int i = 0; i < events.size(); i++) {
             int eventY = historyTop + i * 52 - historyScroll;
-            if (eventY >= historyTop && eventY + 48 <= historyBottom) {
+            if (eventY + 48 > historyTop && eventY < historyBottom) {
                 drawEvent(graphics, events.get(i), x, eventY, shadow);
+                graphics.fill(x, eventY + 49, px + pw - 22,
+                        eventY + 50, UiTheme.sep());
             }
         }
+        graphics.disableScissor();
 
         if (maxScroll > 0 && viewportHeight > 0) {
             int trackX = px + pw - 17;
@@ -344,8 +350,10 @@ public final class PlayerDetailsScreen extends Screen {
             int contentHeight = PunishLog.punishmentsFor(nick).size() * 52;
             int maxScroll = Math.max(0, contentHeight - viewportHeight);
             if (maxScroll > 0) {
+                int scrollDelta = (int) Math.round(verticalAmount * 18.0);
+                if (scrollDelta == 0) scrollDelta = (int) Math.signum(verticalAmount);
                 historyScroll = Math.max(0, Math.min(maxScroll,
-                        historyScroll - (int) Math.signum(verticalAmount) * 52));
+                        historyScroll - scrollDelta));
                 return true;
             }
         }
