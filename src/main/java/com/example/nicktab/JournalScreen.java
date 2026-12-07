@@ -13,7 +13,7 @@ import java.util.Locale;
 
 public final class JournalScreen extends Screen {
     private static final int ROW_HEIGHT = 22;
-    private static final int PAGE_SIZE = 7;
+    private int pageSize = 7;
 
     private final Screen parent;
     private int px, py, pw, ph;
@@ -38,13 +38,14 @@ public final class JournalScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = Math.min(430, Math.max(300, width - 24));
-        ph = Math.min(310, Math.max(230, height - 16));
+        pw = Math.min(430, Math.max(280, width - 24));
+        ph = Math.min(310, Math.max(210, height - 16));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         listTop = py + 88;
         listBottom = py + ph - 43;
-        searchWidth = Math.min(180, pw - 28 - 190);
+        pageSize = Math.max(1, (listBottom - listTop - 4) / ROW_HEIGHT);
+        searchWidth = Math.min(180, Math.max(60, pw - 250));
 
         searchBox = new EditBox(font, px + 14, py + 48, searchWidth, 18,
                 Component.literal("Search journal"));
@@ -100,10 +101,10 @@ public final class JournalScreen extends Screen {
         rows.sort(comparator.thenComparing(row -> row.nick().toLowerCase(Locale.ROOT)));
 
         filteredCount = rows.size();
-        pageCount = Math.max(1, (rows.size() + PAGE_SIZE - 1) / PAGE_SIZE);
+        pageCount = Math.max(1, (rows.size() + pageSize - 1) / pageSize);
         page = Math.max(0, Math.min(page, pageCount - 1));
-        int from = Math.min(rows.size(), page * PAGE_SIZE);
-        int to = Math.min(rows.size(), from + PAGE_SIZE);
+        int from = Math.min(rows.size(), page * pageSize);
+        int to = Math.min(rows.size(), from + pageSize);
         visibleRows = List.copyOf(rows.subList(from, to));
     }
 
