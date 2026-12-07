@@ -1,4 +1,4 @@
-name: Build Nexium # v3.18 - restore original N proportions
+name: Build Nexium # v3.19 - update Discord avatar
 
 on:
   push:
@@ -33,7 +33,7 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: Nexium-3.18
-          path: build/libs/nexium-3.18.jar
+          name: Nexium-3.19
+          path: build/libs/nexium-3.19.jar
           if-no-files-found: error
           retention-days: 14
