@@ -82,16 +82,10 @@ public final class Evidence {
 
         Path screenshot = recentScreenshot();
         Thread worker = new Thread(() -> {
-            boolean textSent = false;
             boolean imageSent = false;
-            try {
-                DiscordWebhook.sendText(webhook, text);
-                textSent = true;
-            } catch (Exception error) {
-                System.err.println("[Nexium] Discord evidence text send failed: "
-                        + error.getClass().getSimpleName());
-            }
+            boolean textSent = false;
 
+            // Keep the two Discord messages separate, but send the screenshot first.
             if (screenshot != null) {
                 try {
                     DiscordWebhook.sendImage(webhook, screenshot);
@@ -102,11 +96,28 @@ public final class Evidence {
                 }
             }
 
-            final String result = textSent
-                    ? (screenshot == null ? "Discord: отправлен только текст."
-                        : imageSent ? "Discord: текст и скриншот отправлены."
-                            : "Discord: текст отправлен, скриншот — нет.")
-                    : "Discord: не удалось отправить текст.";
+            try {
+                DiscordWebhook.sendText(webhook, text);
+                textSent = true;
+            } catch (Exception error) {
+                System.err.println("[Nexium] Discord evidence text send failed: "
+                        + error.getClass().getSimpleName());
+            }
+
+            final String result;
+            if (screenshot == null) {
+                result = textSent
+                        ? "Discord: отправлен только текст (скриншот не найден)."
+                        : "Discord: не удалось отправить текст.";
+            } else if (imageSent && textSent) {
+                result = "Discord: скриншот и текст отправлены.";
+            } else if (imageSent) {
+                result = "Discord: скриншот отправлен, текст — нет.";
+            } else if (textSent) {
+                result = "Discord: текст отправлен, скриншот — нет.";
+            } else {
+                result = "Discord: не удалось отправить скриншот и текст.";
+            }
             mc.execute(() -> Notifier.show(result));
         }, "nexium-discord-evidence");
         worker.setDaemon(true);
