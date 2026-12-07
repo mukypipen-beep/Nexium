@@ -99,11 +99,15 @@ public final class ChatPunishmentTooltip {
             result = Component.translatableWithFallback(
                     translated.getKey(), translated.getFallback(), args
             ).withStyle(component.getStyle());
+        } else if (component.getContents() instanceof PlainTextContents plainText) {
+            // Read only this node's literal text. getString() also includes siblings,
+            // which are appended below and would otherwise be displayed more than once.
+            result = decorateText(plainText.text(), component.getStyle(), names, flappyAc);
         } else {
-            // Chat messages can contain non-literal component types (score, selector,
-            // keybind, etc.). Their resolved text still needs nickname hover handling.
-            String text = component.getString();
-            result = decorateText(text, component.getStyle(), names, flappyAc);
+            // Keep dynamic contents (score, selector, keybind, etc.) intact.
+            // Their siblings are still traversed and decorated below.
+            result = MutableComponent.create(component.getContents())
+                    .withStyle(component.getStyle());
         }
 
         for (Component sibling : component.getSiblings()) {
