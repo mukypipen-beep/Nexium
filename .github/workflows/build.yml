@@ -1,4 +1,4 @@
-name: Build Nexium # v3.32 - clip screenshot gallery viewport
+name: Build Nexium # v3.33 - responsive pixel-aligned interface
 
 on:
   push:
@@ -33,7 +33,7 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: Nexium-3.32
-          path: build/libs/nexium-3.32.jar
+          name: Nexium-3.33
+          path: build/libs/nexium-3.33.jar
           if-no-files-found: error
           retention-days: 14
