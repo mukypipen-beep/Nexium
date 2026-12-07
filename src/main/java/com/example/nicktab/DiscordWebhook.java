@@ -45,6 +45,36 @@ public final class DiscordWebhook {
                 body.toByteArray());
     }
 
+    public static void sendText(String webhook, String text)
+            throws IOException, InterruptedException {
+        String payload = "{\"content\":\"" + jsonEscape(text) + "\"}";
+        post(webhook, "application/json; charset=UTF-8",
+                payload.getBytes(StandardCharsets.UTF_8));
+    }
+
+    public static void sendImage(String webhook, Path screenshot)
+            throws IOException, InterruptedException {
+        if (screenshot == null || !Files.isRegularFile(screenshot)) {
+            throw new IOException("Screenshot unavailable");
+        }
+
+        String boundary = "----NexiumBoundary" + UUID.randomUUID().toString().replace("-", "");
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        write(body, "--" + boundary + "\r\n");
+        write(body, "Content-Disposition: form-data; name=\"payload_json\"\r\n");
+        write(body, "Content-Type: application/json; charset=UTF-8\r\n\r\n");
+        write(body, "{\"content\":\"\"}\r\n");
+
+        String fileName = screenshot.getFileName().toString().replace("\"", "_");
+        write(body, "--" + boundary + "\r\n");
+        write(body, "Content-Disposition: form-data; name=\"files[0]\"; filename=\"" + fileName + "\"\r\n");
+        write(body, "Content-Type: image/png\r\n\r\n");
+        Files.copy(screenshot, body);
+        write(body, "\r\n--" + boundary + "--\r\n");
+
+        post(webhook, "multipart/form-data; boundary=" + boundary, body.toByteArray());
+    }
+
     public static void sendTest(String webhook)
             throws IOException, InterruptedException {
         String payload = "{\"content\":\"Nexium: проверка Discord webhook — подключение работает.\"}";
