@@ -14,7 +14,7 @@ import java.util.UUID;
 
 public final class DiscordWebhook {
     private static final String WEBHOOK_USERNAME = "Dezera";
-    private static final String WEBHOOK_AVATAR_URL = "https://raw.githubusercontent.com/mukypipen-beep/Nexium/cleanup/project-structure/src/main/resources/assets/nicktab/icon.png?v=3.20";
+    private static final String WEBHOOK_AVATAR_URL = "https://raw.githubusercontent.com/mukypipen-beep/Nexium/cleanup/project-structure/src/main/resources/assets/nicktab/discord-avatar.webp?v=3.21";
     private static final HttpClient CLIENT = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .build();

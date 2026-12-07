@@ -1,4 +1,4 @@
-name: Build Nexium # v3.20 - refresh Discord avatar URL
+name: Build Nexium # v3.21 - separate Discord webhook avatar
 
 on:
   push:
@@ -33,7 +33,7 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: Nexium-3.20
-          path: build/libs/nexium-3.20.jar
+          name: Nexium-3.21
+          path: build/libs/nexium-3.21.jar
           if-no-files-found: error
           retention-days: 14
