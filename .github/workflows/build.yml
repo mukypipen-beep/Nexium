@@ -1,4 +1,4 @@
-name: Build Nexium # v3.10 - refresh server rules on every open
+name: Build Nexium # v3.11 - refresh server rules on every open
 
 on:
   push:
@@ -37,7 +37,7 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: Nexium-3.10
-          path: build/libs/nexium-3.10.jar
+          name: Nexium-3.11
+          path: build/libs/nexium-3.11.jar
           if-no-files-found: error
           retention-days: 14
