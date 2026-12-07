@@ -14,7 +14,7 @@ import java.util.UUID;
 
 public final class DiscordWebhook {
     private static final String WEBHOOK_USERNAME = "Dezera";
-    private static final String WEBHOOK_AVATAR_URL = "https://raw.githubusercontent.com/mukypipen-beep/Nexium/cleanup/project-structure/src/main/resources/assets/nicktab/icon.png";
+    private static final String WEBHOOK_AVATAR_URL = "https://raw.githubusercontent.com/mukypipen-beep/Nexium/cleanup/project-structure/src/main/resources/assets/nicktab/icon.png?v=3.20";
     private static final HttpClient CLIENT = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .build();
@@ -43,15 +43,13 @@ public final class DiscordWebhook {
         Files.copy(screenshot, body);
         write(body, "\r\n--" + boundary + "--\r\n");
 
-        post(webhook, "multipart/form-data; boundary=" + boundary,
-                body.toByteArray());
+        post(webhook, "multipart/form-data; boundary=" + boundary, body.toByteArray());
     }
 
     public static void sendText(String webhook, String text)
             throws IOException, InterruptedException {
         String payload = "{\"username\":\"" + jsonEscape(WEBHOOK_USERNAME) + "\",\"avatar_url\":\"" + jsonEscape(WEBHOOK_AVATAR_URL) + "\",\"content\":\"" + jsonEscape(text) + "\"}";
-        post(webhook, "application/json; charset=UTF-8",
-                payload.getBytes(StandardCharsets.UTF_8));
+        post(webhook, "application/json; charset=UTF-8", payload.getBytes(StandardCharsets.UTF_8));
     }
 
     public static void sendImage(String webhook, Path screenshot)
@@ -80,8 +78,7 @@ public final class DiscordWebhook {
     public static void sendTest(String webhook)
             throws IOException, InterruptedException {
         String payload = "{\"username\":\"" + jsonEscape(WEBHOOK_USERNAME) + "\",\"avatar_url\":\"" + jsonEscape(WEBHOOK_AVATAR_URL) + "\",\"content\":\"Nexium: проверка Discord webhook — подключение работает.\"}";
-        post(webhook, "application/json; charset=UTF-8",
-                payload.getBytes(StandardCharsets.UTF_8));
+        post(webhook, "application/json; charset=UTF-8", payload.getBytes(StandardCharsets.UTF_8));
     }
 
     private static void post(String webhook, String contentType, byte[] body)
