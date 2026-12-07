@@ -197,7 +197,7 @@ public final class ModSettings {
             lastSection = readInt(props, "last_section", 0, 0, 50);
             lastTab = readInt(props, "last_tab", 5, 0, 5);
             screenshotColumns = readInt(props, "screenshot_columns", 3, 3, 4);
-            evidenceMaxAgeMinutes = readInt(props, "evidence_max_age_minutes", 10, 1, 1440);
+            evidenceMaxAgeMinutes = 10;
             wipeStartTimestamp = readLong(props, "wipe_start_timestamp", 1796391000000L, 1L);
             moderNick = props.getProperty("moder_nick", "Nethrly_Hil").trim();
             String webhook = props.getProperty("discord_webhook_url", "").trim();
