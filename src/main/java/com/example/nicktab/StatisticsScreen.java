@@ -15,6 +15,10 @@ public final class StatisticsScreen extends Screen {
 
     private boolean confirmReset;
 
+    private int u(int value) {
+        return Math.max(1, (int) Math.round(value * (ph / 330.0)));
+    }
+
     public StatisticsScreen(Screen parent) {
         super(Component.literal("Nexium - Punishment Statistics"));
         this.parent = parent;
@@ -22,8 +26,8 @@ public final class StatisticsScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = Math.min(520, Math.max(420, width - 24));
-        ph = 330;
+        pw = Math.min(520, Math.max(280, width - 24));
+        ph = Math.min(330, Math.max(210, height - 24));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         rebuild();
@@ -89,42 +93,42 @@ public final class StatisticsScreen extends Screen {
         UiTheme.drawPanel(graphics, px, py, pw, ph);
         boolean shadow = !UiTheme.light();
 
-        graphics.text(font, "NEXIUM", px + 18, py + 17, UiTheme.accent(), shadow);
+        graphics.text(font, "NEXIUM", px + 18, py + u(17), UiTheme.accent(), shadow);
         graphics.text(
                 font, "/  Статистика наказаний",
                 px + 18 + font.width("NEXIUM") + 6,
-                py + 17, UiTheme.muted(), shadow
+                py + u(17), UiTheme.muted(), shadow
         );
 
-        graphics.fill(px + 12, py + 40, px + pw - 12, py + 41, UiTheme.sep());
+        graphics.fill(px + 12, py + u(40), px + pw - 12, py + 41, UiTheme.sep());
 
         PunishmentStats.Snapshot s = PunishmentStats.getSnapshot();
 
-        graphics.text(font, "СЕГОДНЯ", px + 20, py + 50, UiTheme.accent(), shadow);
-        graphics.text(font, "Муты: " + s.todayMutes, px + 24, py + 70, UiTheme.text(), shadow);
-        graphics.text(font, "Временные баны: " + s.todayTempBans, px + 24, py + 87, UiTheme.text(), shadow);
-        graphics.text(font, "Постоянные баны: " + s.todayPermanentBans, px + 24, py + 104, UiTheme.text(), shadow);
-        graphics.text(font, "Кики: " + s.todayKicks, px + 24, py + 121, UiTheme.text(), shadow);
-        graphics.text(font, "Предупреждения: " + s.todayWarnings, px + 24, py + 138, UiTheme.text(), shadow);
+        graphics.text(font, "СЕГОДНЯ", px + 20, py + u(50), UiTheme.accent(), shadow);
+        graphics.text(font, "Муты: " + s.todayMutes, px + 24, py + u(70), UiTheme.text(), shadow);
+        graphics.text(font, "Временные баны: " + s.todayTempBans, px + 24, py + u(87), UiTheme.text(), shadow);
+        graphics.text(font, "Постоянные баны: " + s.todayPermanentBans, px + 24, py + u(104), UiTheme.text(), shadow);
+        graphics.text(font, "Кики: " + s.todayKicks, px + 24, py + u(121), UiTheme.text(), shadow);
+        graphics.text(font, "Предупреждения: " + s.todayWarnings, px + 24, py + u(138), UiTheme.text(), shadow);
 
-        graphics.text(font, "ЗА ВСЁ ВРЕМЯ", px + 20, py + 160, UiTheme.accent(), shadow);
-        graphics.text(font, "Муты: " + s.totalMutes, px + 24, py + 181, UiTheme.text(), shadow);
-        graphics.text(font, "Временные баны: " + s.totalTempBans, px + 24, py + 198, UiTheme.text(), shadow);
-        graphics.text(font, "Постоянные баны: " + s.totalPermanentBans, px + 24, py + 215, UiTheme.text(), shadow);
-        graphics.text(font, "Кики: " + s.totalKicks, px + 24, py + 232, UiTheme.text(), shadow);
-        graphics.text(font, "Предупреждения: " + s.totalWarnings, px + 24, py + 249, UiTheme.text(), shadow);
+        graphics.text(font, "ЗА ВСЁ ВРЕМЯ", px + 20, py + u(160), UiTheme.accent(), shadow);
+        graphics.text(font, "Муты: " + s.totalMutes, px + 24, py + u(181), UiTheme.text(), shadow);
+        graphics.text(font, "Временные баны: " + s.totalTempBans, px + 24, py + u(198), UiTheme.text(), shadow);
+        graphics.text(font, "Постоянные баны: " + s.totalPermanentBans, px + 24, py + u(215), UiTheme.text(), shadow);
+        graphics.text(font, "Кики: " + s.totalKicks, px + 24, py + u(232), UiTheme.text(), shadow);
+        graphics.text(font, "Предупреждения: " + s.totalWarnings, px + 24, py + u(249), UiTheme.text(), shadow);
 
         if (confirmReset) {
             graphics.text(
                     font,
                     "Сбросится только статистика за всё время.",
-                    px + 20, py + 278, 0xFFFF7777, shadow
+                    px + 20, py + u(278), 0xFFFF7777, shadow
             );
         } else {
             graphics.text(
                     font,
                     "Дневные показатели сбрасываются в полночь.",
-                    px + 20, py + 307, UiTheme.muted(), shadow
+                    px + 20, py + u(307), UiTheme.muted(), shadow
             );
         }
 
