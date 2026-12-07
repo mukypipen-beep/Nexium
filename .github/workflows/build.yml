@@ -1,4 +1,4 @@
-name: Build Nexium # v3.14 - Discord evidence auto-send
+name: Build Nexium # v3.15 - Discord evidence auto-send
 
 on:
   push:
@@ -37,7 +37,7 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: Nexium-3.14
-          path: build/libs/nexium-3.14.jar
+          name: Nexium-3.15
+          path: build/libs/nexium-3.15.jar
           if-no-files-found: error
           retention-days: 14
