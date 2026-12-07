@@ -78,7 +78,10 @@ public final class DiscordWebhookScreen extends Screen {
             return;
         }
 
-        status = "Отправляю тест...";
+        // Testing the webhook also saves it. Automatic evidence sending reads
+        // the persisted setting, not the text currently sitting in this field.
+        ModSettings.setDiscordWebhookUrl(value);
+        status = "Webhook сохранён. Отправляю тест...";
         Thread worker = new Thread(() -> {
             String result;
             try {
