@@ -1,6 +1,7 @@
 package com.example.nicktab.mixin;
 
 import com.example.nicktab.ClipboardUtil;
+import com.example.nicktab.Evidence;
 import net.minecraft.client.Screenshot;
 import com.mojang.blaze3d.platform.NativeImage;
 import org.spongepowered.asm.mixin.Mixin;
@@ -20,6 +21,7 @@ public abstract class ScreenshotRecorderMixin {
         if (file == null) {
             return;
         }
+        Evidence.recordScreenshot(file.toPath());
 
         Thread worker = new Thread(() -> {
             if (!ClipboardUtil.copyImageWithRetry(file.toPath(), 30, 100L)) {
