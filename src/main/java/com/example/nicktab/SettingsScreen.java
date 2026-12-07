@@ -22,7 +22,7 @@ public final class SettingsScreen extends Screen {
     @Override
     protected void init() {
         pw = Math.min(460, Math.max(280, width - 24));
-        ph = Math.min(372, Math.max(250, height - 24));
+        ph = Math.min(372, Math.max(180, height - 24));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         rebuild();
@@ -93,7 +93,8 @@ public final class SettingsScreen extends Screen {
         drawGroup(graphics, "ФУНКЦИИ", py + u(68), py + u(76), py + u(134), shadow);
         drawGroup(graphics, "ВНЕШНИЙ ВИД", py + u(139), py + u(147), py + u(178), shadow);
         drawGroup(graphics, "ИНСТРУМЕНТЫ", py + u(200), py + u(208), py + u(271), shadow);
-        graphics.text(font, "Личные настройки сохраняются автоматически", px + 18, py + ph - u(10), UiTheme.muted(), shadow);
+        String footer = "Личные настройки сохраняются автоматически";
+        graphics.text(font, footer, px + (pw - font.width(footer)) / 2, py + ph - u(10), UiTheme.muted(), shadow);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
