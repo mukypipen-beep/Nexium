@@ -128,7 +128,7 @@ public final class StatisticsScreen extends Screen {
             graphics.text(
                     font,
                     "Дневные показатели сбрасываются в полночь.",
-                    px + 20, py + u(307), UiTheme.muted(), shadow
+                    px + 20, py + ph - u(52), UiTheme.muted(), shadow
             );
         }
 
