@@ -418,7 +418,7 @@ public final class ScreenshotsScreen extends Screen {
     }
 
     private void drawViewer(GuiGraphicsExtractor graphics, boolean shadow) {
-        int areaW = pw - 32;
+        int areaW = pw - 48;
         int areaH = bottom - top;
         Tile tile = tiles.computeIfAbsent(viewing, key -> new Tile());
         request(viewing, tile);
