@@ -14,6 +14,7 @@ import java.util.UUID;
 
 public final class DiscordWebhook {
     private static final String WEBHOOK_USERNAME = "Dezera";
+    private static final String WEBHOOK_AVATAR_URL = "https://raw.githubusercontent.com/mukypipen-beep/Nexium/cleanup/project-structure/src/main/resources/assets/nicktab/icon.png";
     private static final HttpClient CLIENT = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .build();
@@ -33,7 +34,7 @@ public final class DiscordWebhook {
         write(body, "--" + boundary + "\r\n");
         write(body, "Content-Disposition: form-data; name=\"payload_json\"\r\n");
         write(body, "Content-Type: application/json; charset=UTF-8\r\n\r\n");
-        write(body, "{\"username\":\"" + jsonEscape(WEBHOOK_USERNAME) + "\",\"content\":\"" + jsonEscape(text) + "\"}\r\n");
+        write(body, "{\"username\":\"" + jsonEscape(WEBHOOK_USERNAME) + "\",\"avatar_url\":\"" + jsonEscape(WEBHOOK_AVATAR_URL) + "\",\"content\":\"" + jsonEscape(text) + "\"}\r\n");
 
         String fileName = screenshot.getFileName().toString().replace("\"", "_");
         write(body, "--" + boundary + "\r\n");
@@ -48,7 +49,7 @@ public final class DiscordWebhook {
 
     public static void sendText(String webhook, String text)
             throws IOException, InterruptedException {
-        String payload = "{\"username\":\"" + jsonEscape(WEBHOOK_USERNAME) + "\",\"content\":\"" + jsonEscape(text) + "\"}";
+        String payload = "{\"username\":\"" + jsonEscape(WEBHOOK_USERNAME) + "\",\"avatar_url\":\"" + jsonEscape(WEBHOOK_AVATAR_URL) + "\",\"content\":\"" + jsonEscape(text) + "\"}";
         post(webhook, "application/json; charset=UTF-8",
                 payload.getBytes(StandardCharsets.UTF_8));
     }
@@ -64,7 +65,7 @@ public final class DiscordWebhook {
         write(body, "--" + boundary + "\r\n");
         write(body, "Content-Disposition: form-data; name=\"payload_json\"\r\n");
         write(body, "Content-Type: application/json; charset=UTF-8\r\n\r\n");
-        write(body, "{\"username\":\"" + jsonEscape(WEBHOOK_USERNAME) + "\",\"content\":\"\"}\r\n");
+        write(body, "{\"username\":\"" + jsonEscape(WEBHOOK_USERNAME) + "\",\"avatar_url\":\"" + jsonEscape(WEBHOOK_AVATAR_URL) + "\",\"content\":\"\"}\r\n");
 
         String fileName = screenshot.getFileName().toString().replace("\"", "_");
         write(body, "--" + boundary + "\r\n");
@@ -78,7 +79,7 @@ public final class DiscordWebhook {
 
     public static void sendTest(String webhook)
             throws IOException, InterruptedException {
-        String payload = "{\"username\":\"" + jsonEscape(WEBHOOK_USERNAME) + "\",\"content\":\"Nexium: проверка Discord webhook — подключение работает.\"}";
+        String payload = "{\"username\":\"" + jsonEscape(WEBHOOK_USERNAME) + "\",\"avatar_url\":\"" + jsonEscape(WEBHOOK_AVATAR_URL) + "\",\"content\":\"Nexium: проверка Discord webhook — подключение работает.\"}";
         post(webhook, "application/json; charset=UTF-8",
                 payload.getBytes(StandardCharsets.UTF_8));
     }
