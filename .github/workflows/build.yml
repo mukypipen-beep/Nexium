@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - cleanup/project-structure
+      - 'fix/**'
   pull_request:
     branches:
       - main
