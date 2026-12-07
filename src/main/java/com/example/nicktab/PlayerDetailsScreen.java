@@ -29,6 +29,8 @@ public final class PlayerDetailsScreen extends Screen {
     private int pw;
     private int ph;
     private long copiedUntil;
+    private int punishmentPage;
+    private static final int EVENTS_PER_PAGE = 2;
 
     public PlayerDetailsScreen(Screen parent, String nick, boolean example) {
         super(Component.literal("Nexium - Player"));
@@ -55,6 +57,17 @@ public final class PlayerDetailsScreen extends Screen {
                     minecraft.keyboardHandler.setClipboard(nick);
                     copiedUntil = System.currentTimeMillis() + 1500L;
                 }).bounds(px + pw - 146, py + ph - 30, 130, 18).build());
+
+        addRenderableWidget(Button.builder(Component.literal("‹"),
+                button -> punishmentPage = Math.max(0, punishmentPage - 1))
+                .bounds(px + pw / 2 - 48, py + ph - 62, 36, 18).build());
+
+        addRenderableWidget(Button.builder(Component.literal("›"),
+                button -> {
+                    int total = PunishLog.punishmentsFor(nick).size();
+                    int pages = Math.max(1, (total + EVENTS_PER_PAGE - 1) / EVENTS_PER_PAGE);
+                    punishmentPage = Math.min(pages - 1, punishmentPage + 1);
+                }).bounds(px + pw / 2 + 12, py + ph - 62, 36, 18).build());
     }
 
     private String formatDate(long timestamp) {
@@ -236,27 +249,29 @@ public final class PlayerDetailsScreen extends Screen {
                                  int x, int y, boolean shadow) {
         List<PunishLog.Punishment> events = PunishLog.punishmentsFor(nick);
         if (events.isEmpty()) {
+            punishmentPage = 0;
             graphics.text(font, "No history", x, y, UiTheme.muted(), shadow);
             return;
         }
 
+        int pages = Math.max(1, (events.size() + EVENTS_PER_PAGE - 1) / EVENTS_PER_PAGE);
+        punishmentPage = Math.max(0, Math.min(punishmentPage, pages - 1));
+
+        int from = punishmentPage * EVENTS_PER_PAGE;
+        int to = Math.min(events.size(), from + EVENTS_PER_PAGE);
         graphics.text(font, "ИСТОРИЯ НАКАЗАНИЙ: " + events.size(),
                 x, y, UiTheme.text(), shadow);
         y += 14;
 
-        int bottom = py + ph - 58;
-        int shown = 0;
-        for (PunishLog.Punishment event : events) {
-            if (y + 50 > bottom) break;
-            drawEvent(graphics, event, x, y, shadow);
+        for (int i = from; i < to; i++) {
+            drawEvent(graphics, events.get(i), x, y, shadow);
             y += 52;
-            shown++;
         }
 
-        if (shown < events.size() && y + 12 <= bottom) {
-            graphics.text(font, "…и ещё " + (events.size() - shown),
-                    x, y, UiTheme.muted(), shadow);
-        }
+        String pageText = "Страница " + (punishmentPage + 1) + " / " + pages;
+        graphics.text(font, pageText,
+                px + (pw - font.width(pageText)) / 2,
+                py + ph - 56, UiTheme.muted(), shadow);
     }
 
     @Override
