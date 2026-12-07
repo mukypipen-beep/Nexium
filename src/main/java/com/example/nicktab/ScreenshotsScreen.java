@@ -122,7 +122,7 @@ public final class ScreenshotsScreen extends Screen {
     private void layout() {
         releaseTiles();
         cols = ModSettings.getScreenshotColumns();
-        left = px + 16;
+        left = px + 24;
         right = px + pw - 24;
         top = py + 52;
         bottom = py + ph - 40;
@@ -372,7 +372,7 @@ public final class ScreenshotsScreen extends Screen {
 
         // Keep every tile, including its footer and action icons, inside the gallery viewport.
         // Keep a small inner margin around the first row/column so their violet borders are not clipped.
-        graphics.enableScissor(px + 12, py + 44, right, bottom);
+        graphics.enableScissor(px + 20, py + 44, Math.min(px + pw - 12, right + 2), Math.min(py + ph - 12, bottom + 1));
         boolean uploadedThisFrame = false;
         for (int index = first; index < last; index++) {
             Path path = files.get(index);
