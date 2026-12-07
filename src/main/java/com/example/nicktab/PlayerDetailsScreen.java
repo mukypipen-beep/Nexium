@@ -89,11 +89,45 @@ public final class PlayerDetailsScreen extends Screen {
         return 0xFFFFB347;
     }
 
+    private String formatAppliedDuration(String value) {
+        if (value == null || value.isBlank()) return "";
+        Matcher matcher = Pattern.compile("(?i)(\\d+)\\s*(mo|[smhdwy])").matcher(value.trim());
+        List<String> parts = new ArrayList<>();
+        while (matcher.find()) {
+            long amount;
+            try {
+                amount = Long.parseLong(matcher.group(1));
+            } catch (NumberFormatException ignored) {
+                continue;
+            }
+            String unit = matcher.group(2).toLowerCase(java.util.Locale.ROOT);
+            String label = switch (unit) {
+                case "s" -> "с";
+                case "m" -> "мин";
+                case "h" -> "ч";
+                case "d" -> "д";
+                case "w" -> "нед.";
+                case "mo" -> "мес.";
+                case "y" -> "г.";
+                default -> "";
+            };
+            if (!label.isEmpty()) parts.add(amount + " " + label);
+        }
+        return String.join(" ", parts);
+    }
+
     private String statusText(PunishLog.Punishment event) {
         String type = event.isMute() ? "МУТ" : event.isBan() ? "БАН" : "НАКАЗАНИЕ";
         if (event.isPermanent()) return type + " БЕССРОЧНЫЙ";
         if (event.hasExpiry()) {
-            if (event.isExpired()) return type + " ИСТЁК";
+            if (event.isExpired()) {
+                String status = type + " ИСТЁК";
+                if (event.isMute()) {
+                    String duration = formatAppliedDuration(event.duration);
+                    if (!duration.isBlank()) status += " (" + duration + ")";
+                }
+                return status;
+            }
             return type + " ДЕЙСТВУЕТ · осталось "
                     + formatRemaining(event.expiresAt - System.currentTimeMillis());
         }
