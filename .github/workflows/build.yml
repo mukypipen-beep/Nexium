@@ -1,4 +1,4 @@
-name: Build Nexium # v3.29 - restore original mod icon; keep separate Discord webhook avatar
+name: Build Nexium # v3.30 - restore original mod icon; keep separate Discord webhook avatar
 
 on:
   push:
@@ -33,7 +33,7 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: Nexium-3.29
-          path: build/libs/nexium-3.29.jar
+          name: Nexium-3.30
+          path: build/libs/nexium-3.30.jar
           if-no-files-found: error
           retention-days: 14

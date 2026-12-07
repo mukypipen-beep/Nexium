@@ -370,6 +370,8 @@ public final class ScreenshotsScreen extends Screen {
             }
         }
 
+        // Keep every tile, including its footer and action icons, inside the gallery viewport.
+        graphics.enableScissor(left, top, right, bottom);
         boolean uploadedThisFrame = false;
         for (int index = first; index < last; index++) {
             Path path = files.get(index);
@@ -401,6 +403,7 @@ public final class ScreenshotsScreen extends Screen {
             boolean confirm = path.equals(pendingDelete) && System.currentTimeMillis() < pendingDeleteUntil;
             drawTrashIcon(graphics, x + tileW - 17, footerY + 2, isOver(mouseX, mouseY, x + tileW - 17, footerY + 2), confirm);
         }
+        graphics.disableScissor();
 
         if (maxScroll > 0) {
             int barX = px + pw - 16;
@@ -518,7 +521,7 @@ public final class ScreenshotsScreen extends Screen {
             scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
             int first = Math.min(files.size(), (scrollOffset / rowH) * cols);
             int last = Math.min(files.size(), ((scrollOffset + viewportHeight + rowH - 1) / rowH) * cols);
-            for (int index = first; index < last; index++) {
+            for (int index = first; index < last && mx >= left && mx < right && my >= top && my < bottom; index++) {
                 Path path = files.get(index);
                 int col = index % cols;
                 int row = index / cols;
