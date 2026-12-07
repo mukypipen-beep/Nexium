@@ -29,8 +29,9 @@ public final class PlayerDetailsScreen extends Screen {
     private int pw;
     private int ph;
     private long copiedUntil;
-    private int punishmentPage;
-    private static final int EVENTS_PER_PAGE = 2;
+    private int historyScroll;
+    private int historyTop;
+    private int historyBottom;
 
     public PlayerDetailsScreen(Screen parent, String nick, boolean example) {
         super(Component.literal("Nexium - Player"));
@@ -58,16 +59,6 @@ public final class PlayerDetailsScreen extends Screen {
                     copiedUntil = System.currentTimeMillis() + 1500L;
                 }).bounds(px + pw - 146, py + ph - 30, 130, 18).build());
 
-        addRenderableWidget(Button.builder(Component.literal("‹"),
-                button -> punishmentPage = Math.max(0, punishmentPage - 1))
-                .bounds(px + pw / 2 - 48, py + ph - 62, 36, 18).build());
-
-        addRenderableWidget(Button.builder(Component.literal("›"),
-                button -> {
-                    int total = PunishLog.punishmentsFor(nick).size();
-                    int pages = Math.max(1, (total + EVENTS_PER_PAGE - 1) / EVENTS_PER_PAGE);
-                    punishmentPage = Math.min(pages - 1, punishmentPage + 1);
-                }).bounds(px + pw / 2 + 12, py + ph - 62, 36, 18).build());
     }
 
     private String formatDate(long timestamp) {
@@ -249,26 +240,39 @@ public final class PlayerDetailsScreen extends Screen {
                                  int x, int y, boolean shadow) {
         List<PunishLog.Punishment> events = PunishLog.punishmentsFor(nick);
         if (events.isEmpty()) {
-            punishmentPage = 0;
+            historyScroll = 0;
             graphics.text(font, "No history", x, y, UiTheme.muted(), shadow);
             return;
         }
 
-        int pages = Math.max(1, (events.size() + EVENTS_PER_PAGE - 1) / EVENTS_PER_PAGE);
-        punishmentPage = Math.max(0, Math.min(punishmentPage, pages - 1));
-
-        int from = punishmentPage * EVENTS_PER_PAGE;
-        int to = Math.min(events.size(), from + EVENTS_PER_PAGE);
         String historyTitle = "ИСТОРИЯ НАКАЗАНИЙ: " + events.size();
         graphics.text(font, historyTitle, x, y, UiTheme.text(), shadow);
-        String pageText = "Стр. " + (punishmentPage + 1) + "/" + pages;
-        graphics.text(font, pageText,
-                x + font.width(historyTitle) + 8, y, UiTheme.muted(), shadow);
         y += 14;
 
-        for (int i = from; i < to; i++) {
-            drawEvent(graphics, events.get(i), x, y, shadow);
-            y += 52;
+        historyTop = y;
+        historyBottom = py + ph - 54;
+        int viewportHeight = Math.max(0, historyBottom - historyTop);
+        int contentHeight = events.size() * 52;
+        int maxScroll = Math.max(0, contentHeight - viewportHeight);
+        historyScroll = Math.max(0, Math.min(historyScroll, maxScroll));
+
+        for (int i = 0; i < events.size(); i++) {
+            int eventY = historyTop + i * 52 - historyScroll;
+            if (eventY >= historyTop && eventY + 48 <= historyBottom) {
+                drawEvent(graphics, events.get(i), x, eventY, shadow);
+            }
+        }
+
+        if (maxScroll > 0 && viewportHeight > 0) {
+            int trackX = px + pw - 17;
+            int trackHeight = viewportHeight;
+            int thumbHeight = Math.max(18,
+                    trackHeight * viewportHeight / Math.max(viewportHeight, contentHeight));
+            int thumbTravel = trackHeight - thumbHeight;
+            int thumbY = historyTop + (maxScroll == 0 ? 0
+                    : thumbTravel * historyScroll / maxScroll);
+            graphics.fill(trackX, historyTop, trackX + 3, historyBottom, UiTheme.sep());
+            graphics.fill(trackX, thumbY, trackX + 3, thumbY + thumbHeight, UiTheme.accent());
         }
 
     }
@@ -329,6 +333,23 @@ public final class PlayerDetailsScreen extends Screen {
         }
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY,
+                                 double horizontalAmount, double verticalAmount) {
+        if (!example && mouseX >= px + 12 && mouseX <= px + pw - 12
+                && mouseY >= historyTop && mouseY <= historyBottom) {
+            int viewportHeight = Math.max(0, historyBottom - historyTop);
+            int contentHeight = PunishLog.punishmentsFor(nick).size() * 52;
+            int maxScroll = Math.max(0, contentHeight - viewportHeight);
+            if (maxScroll > 0) {
+                historyScroll = Math.max(0, Math.min(maxScroll,
+                        historyScroll - (int) Math.signum(verticalAmount) * 52));
+                return true;
+            }
+        }
+        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
     }
 
     @Override
