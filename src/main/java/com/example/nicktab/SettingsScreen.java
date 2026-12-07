@@ -93,7 +93,7 @@ public final class SettingsScreen extends Screen {
         drawGroup(graphics, "ФУНКЦИИ", py + u(68), py + u(76), py + u(134), shadow);
         drawGroup(graphics, "ВНЕШНИЙ ВИД", py + u(139), py + u(147), py + u(17)8, shadow);
         drawGroup(graphics, "ИНСТРУМЕНТЫ", py + u(200), py + u(208), py + u(271), shadow);
-        graphics.text(font, "Личные настройки сохраняются автоматически", px + 18, py + ph - u(17), UiTheme.muted(), shadow);
+        graphics.text(font, "Личные настройки сохраняются автоматически", px + 18, py + ph - u(10), UiTheme.muted(), shadow);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
