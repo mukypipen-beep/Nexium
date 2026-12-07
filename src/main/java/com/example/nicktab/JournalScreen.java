@@ -182,8 +182,8 @@ public final class JournalScreen extends Screen {
             }
         }
 
-        String pageText = "Страница " + (page + 1) + " / " + pageCount
-                + " · Игроков: " + filteredCount;
+        String pageText = "Стр. " + (page + 1) + "/" + pageCount
+                + " · " + filteredCount;
         graphics.text(font, pageText, px + 16, py + ph - 31, UiTheme.muted(), shadow);
 
         graphics.text(font, "Обновить", px + pw - 202, py + ph - 31,
