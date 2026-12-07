@@ -83,15 +83,15 @@ public final class SettingsScreen extends Screen {
         boolean shadow = !UiTheme.light();
         graphics.text(font, "NEXIUM", px + 18, py + u(17), UiTheme.accent(), shadow);
         graphics.text(font, "/ Настройки", px + 18 + font.width("NEXIUM") + 6, py + u(17), UiTheme.muted(), shadow);
-        graphics.fill(px + 12, py + u(40), px + pw - 12, py + 41, UiTheme.sep());
+        graphics.fill(px + 12, py + u(40), px + pw - 12, py + u(41), UiTheme.sep());
         boolean enabled = ModSettings.isEnabled();
-        UiTheme.drawCard(graphics, px + 14, py + u(46), pw - 28, 19, false);
+        UiTheme.drawCard(graphics, px + 14, py + u(46), pw - 28, u(19), false);
         graphics.text(font, "СОСТОЯНИЕ МОДА", px + 22, py + u(52), UiTheme.muted(), shadow);
         String state = enabled ? "ВКЛЮЧЁН" : "ВЫКЛЮЧЕН";
         graphics.text(font, state, px + pw - 22 - font.width(state), py + u(52),
                 enabled ? 0xFF55DD77 : 0xFFFF7777, shadow);
         drawGroup(graphics, "ФУНКЦИИ", py + u(68), py + u(76), py + u(134), shadow);
-        drawGroup(graphics, "ВНЕШНИЙ ВИД", py + u(139), py + u(147), py + u(17)8, shadow);
+        drawGroup(graphics, "ВНЕШНИЙ ВИД", py + u(139), py + u(147), py + u(178), shadow);
         drawGroup(graphics, "ИНСТРУМЕНТЫ", py + u(200), py + u(208), py + u(271), shadow);
         graphics.text(font, "Личные настройки сохраняются автоматически", px + 18, py + ph - u(10), UiTheme.muted(), shadow);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
