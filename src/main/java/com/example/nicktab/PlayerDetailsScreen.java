@@ -42,22 +42,26 @@ public final class PlayerDetailsScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = Math.min(320, Math.max(260, width - 24));
-        ph = Math.min(350, height - 16);
+        pw = Math.min(320, Math.max(1, width - 24));
+        ph = Math.min(350, Math.max(200, height - 24));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
 
         clearWidgets();
 
+        int buttonGap = 12;
+        int buttonWidth = (pw - 40 - buttonGap) / 2;
+        int buttonX = px + (pw - (buttonWidth * 2 + buttonGap)) / 2;
+        int buttonY = py + ph - 30;
         addRenderableWidget(Button.builder(Component.literal("Назад"),
                 button -> minecraft.gui.setScreen(parent))
-                .bounds(px + 16, py + ph - 30, 90, 18).build());
+                .bounds(buttonX, buttonY, buttonWidth, 18).build());
 
         addRenderableWidget(Button.builder(Component.literal("Копировать ник"),
                 button -> {
                     minecraft.keyboardHandler.setClipboard(nick);
                     copiedUntil = System.currentTimeMillis() + 1500L;
-                }).bounds(px + pw - 146, py + ph - 30, 130, 18).build());
+                }).bounds(buttonX + buttonWidth + buttonGap, buttonY, buttonWidth, 18).build());
 
     }
 

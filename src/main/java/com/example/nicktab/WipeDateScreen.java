@@ -22,6 +22,8 @@ public final class WipeDateScreen extends Screen {
     private int px, py, pw, ph;
     private String status = "";
 
+    private int u(int value) { return Math.max(1, (int) Math.round(value * (ph / 220.0))); }
+
     public WipeDateScreen(Screen parent) {
         super(Component.literal("Nexium - Wipe Date"));
         this.parent = parent;
@@ -29,13 +31,13 @@ public final class WipeDateScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = Math.max(420, Math.min(width - 24, 520));
-        ph = Math.min(220, height - 20);
+        pw = Math.min(520, Math.max(280, width - 24));
+        ph = Math.min(220, Math.max(170, height - 20));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         clearWidgets();
 
-        dateField = new EditBox(font, px + 18, py + 88, pw - 36, 20,
+        dateField = new EditBox(font, px + 18, py + u(88), pw - 36, 20,
                 Component.literal("Дата и время вайпа"));
         dateField.setMaxLength(16);
         dateField.setValue(formatTimestamp(ModSettings.getWipeStartTimestamp()));
@@ -43,14 +45,14 @@ public final class WipeDateScreen extends Screen {
 
         int gap = 8;
         int bw = (pw - 36 - gap * 2) / 3;
-        int y = py + ph - 32;
+        int y = py + ph - u(32);
         addRenderableWidget(Button.builder(Component.literal("Сохранить"),
-                button -> saveDate()).bounds(px + 18, y, bw, 20).build());
+                button -> saveDate()).bounds(px + 18, y, bw, u(20)).build());
         addRenderableWidget(Button.builder(Component.literal("Сбросить"),
-                button -> resetDate()).bounds(px + 18 + bw + gap, y, bw, 20).build());
+                button -> resetDate()).bounds(px + 18 + bw + gap, y, bw, u(20)).build());
         addRenderableWidget(Button.builder(Component.literal("Назад"),
                 button -> minecraft.gui.setScreen(parent))
-                .bounds(px + 18 + (bw + gap) * 2, y, bw, 20).build());
+                .bounds(px + 18 + (bw + gap) * 2, y, bw, u(20)).build());
     }
 
     private static String formatTimestamp(long timestamp) {
@@ -90,11 +92,11 @@ public final class WipeDateScreen extends Screen {
         graphics.text(font, "/  Дата вайпа", px + 18 + font.width("NEXIUM") + 6,
                 py + 17, UiTheme.muted(), shadow);
         graphics.fill(px + 12, py + 40, px + pw - 12, py + 41, UiTheme.sep());
-        graphics.text(font, "Начало вайпа (МСК):", px + 18, py + 58, UiTheme.text(), shadow);
-        graphics.text(font, "Формат: ДД.ММ.ГГГГ ЧЧ:ММ", px + 18, py + 73,
+        graphics.text(font, "Начало вайпа (МСК):", px + 18, py + u(58), UiTheme.text(), shadow);
+        graphics.text(font, "Формат: ДД.ММ.ГГГГ ЧЧ:ММ", px + 18, py + u(73),
                 UiTheme.muted(), shadow);
         if (!status.isBlank()) {
-            graphics.text(font, status, px + 18, py + 122,
+            graphics.text(font, status, px + 18, py + u(122),
                     status.startsWith("Невер") ? 0xFFFF7777 : UiTheme.accent(), shadow);
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);

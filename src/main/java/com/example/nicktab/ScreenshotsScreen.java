@@ -122,7 +122,7 @@ public final class ScreenshotsScreen extends Screen {
     private void layout() {
         releaseTiles();
         cols = ModSettings.getScreenshotColumns();
-        left = px + 16;
+        left = px + 24;
         right = px + pw - 24;
         top = py + 52;
         bottom = py + ph - 40;
@@ -372,7 +372,7 @@ public final class ScreenshotsScreen extends Screen {
 
         // Keep every tile, including its footer and action icons, inside the gallery viewport.
         // Keep a small inner margin around the first row/column so their violet borders are not clipped.
-        graphics.enableScissor(px + 12, py + 44, right, bottom);
+        graphics.enableScissor(px + 20, py + 44, Math.min(px + pw - 12, right + 2), Math.min(py + ph - 12, bottom + 1));
         boolean uploadedThisFrame = false;
         for (int index = first; index < last; index++) {
             Path path = files.get(index);
@@ -418,7 +418,7 @@ public final class ScreenshotsScreen extends Screen {
     }
 
     private void drawViewer(GuiGraphicsExtractor graphics, boolean shadow) {
-        int areaW = pw - 32;
+        int areaW = pw - 48;
         int areaH = bottom - top;
         Tile tile = tiles.computeIfAbsent(viewing, key -> new Tile());
         request(viewing, tile);
@@ -432,7 +432,8 @@ public final class ScreenshotsScreen extends Screen {
             String label = tile.failed ? "?" : "...";
             graphics.text(font, label, left + areaW / 2, top + areaH / 2, UiTheme.muted(), shadow);
         }
-        graphics.text(font, "\u041A\u043B\u0438\u043A \u0438\u043B\u0438 Esc \u2014 \u0437\u0430\u043A\u0440\u044B\u0442\u044C", px + 120, py + ph - 26, UiTheme.muted(), shadow);
+        String hint = "Клик или Esc — закрыть";
+        graphics.text(font, hint, px + (pw - font.width(hint)) / 2, py + ph - 48, UiTheme.muted(), shadow);
     }
 
     /** Draws the whole original picture, scaled to fit the box without distortion. */

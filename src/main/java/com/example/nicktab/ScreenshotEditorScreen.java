@@ -72,6 +72,7 @@ public final class ScreenshotEditorScreen extends Screen {
     private int imageY;
     private int imageDrawWidth;
     private int imageDrawHeight;
+    private int toolbarHeight = 24;
     private double scale = 1.0;
     private String status = "";
 
@@ -88,41 +89,67 @@ public final class ScreenshotEditorScreen extends Screen {
 
     @Override
     protected void init() {
-        int x = 8;
-        int y = 8;
+        clearWidgets();
+        int gap = 4;
         int h = 20;
+        if (width < 600) {
+            toolbarHeight = 56;
+            int firstWidth = Math.max(1, (width - 16 - gap * 3) / 4);
+            addRenderableWidget(Button.builder(Component.literal("Кисть"), b -> setTool(Tool.BRUSH))
+                .bounds(8, 8, firstWidth, h).build());
+            addRenderableWidget(Button.builder(Component.literal("Стрелка"), b -> setTool(Tool.ARROW))
+                .bounds(8 + firstWidth + gap, 8, firstWidth, h).build());
+            addRenderableWidget(Button.builder(Component.literal("Рамка"), b -> setTool(Tool.RECTANGLE))
+                .bounds(8 + (firstWidth + gap) * 2, 8, firstWidth, h).build());
+            addRenderableWidget(Button.builder(Component.literal("Подсветка"), b -> setTool(Tool.HIGHLIGHT))
+                .bounds(8 + (firstWidth + gap) * 3, 8, firstWidth, h).build());
 
-        addRenderableWidget(Button.builder(Component.literal("Кисть"), b -> setTool(Tool.BRUSH))
-            .bounds(x, y, 62, h).build());
-        x += 65;
-        addRenderableWidget(Button.builder(Component.literal("Стрелка"), b -> setTool(Tool.ARROW))
-            .bounds(x, y, 70, h).build());
-        x += 73;
-        addRenderableWidget(Button.builder(Component.literal("Рамка"), b -> setTool(Tool.RECTANGLE))
-            .bounds(x, y, 65, h).build());
-        x += 68;
-        addRenderableWidget(Button.builder(Component.literal("Подсветка"), b -> setTool(Tool.HIGHLIGHT))
-            .bounds(x, y, 88, h).build());
-        x += 91;
-        addRenderableWidget(Button.builder(Component.literal("Цвет"), b -> {
-            colorIndex = (colorIndex + 1) % COLORS.length;
-        }).bounds(x, y, 55, h).build());
-        x += 58;
-        addRenderableWidget(Button.builder(Component.literal("Толщина"), b -> {
-            sizeIndex = (sizeIndex + 1) % SIZES.length;
-        }).bounds(x, y, 72, h).build());
-        x += 75;
-        addRenderableWidget(Button.builder(Component.literal("Отмена"), b -> {
-            if (!marks.isEmpty()) {
-                marks.remove(marks.size() - 1);
-            }
-        }).bounds(x, y, 60, h).build());
+            int secondWidth = Math.max(1, (width - 16 - gap * 2) / 3);
+            addRenderableWidget(Button.builder(Component.literal("Цвет"), b -> {
+                colorIndex = (colorIndex + 1) % COLORS.length;
+            }).bounds(8, 32, secondWidth, h).build());
+            addRenderableWidget(Button.builder(Component.literal("Толщина"), b -> {
+                sizeIndex = (sizeIndex + 1) % SIZES.length;
+            }).bounds(8 + secondWidth + gap, 32, secondWidth, h).build());
+            addRenderableWidget(Button.builder(Component.literal("Отмена"), b -> {
+                if (!marks.isEmpty()) marks.remove(marks.size() - 1);
+            }).bounds(8 + (secondWidth + gap) * 2, 32, secondWidth, h).build());
+        } else {
+            toolbarHeight = 24;
+            int buttonWidth = Math.max(1, (width - 16 - gap * 6) / 7);
+            int x = 8;
+            addRenderableWidget(Button.builder(Component.literal("Кисть"), b -> setTool(Tool.BRUSH))
+                .bounds(x, 8, buttonWidth, h).build());
+            x += buttonWidth + gap;
+            addRenderableWidget(Button.builder(Component.literal("Стрелка"), b -> setTool(Tool.ARROW))
+                .bounds(x, 8, buttonWidth, h).build());
+            x += buttonWidth + gap;
+            addRenderableWidget(Button.builder(Component.literal("Рамка"), b -> setTool(Tool.RECTANGLE))
+                .bounds(x, 8, buttonWidth, h).build());
+            x += buttonWidth + gap;
+            addRenderableWidget(Button.builder(Component.literal("Подсветка"), b -> setTool(Tool.HIGHLIGHT))
+                .bounds(x, 8, buttonWidth, h).build());
+            x += buttonWidth + gap;
+            addRenderableWidget(Button.builder(Component.literal("Цвет"), b -> {
+                colorIndex = (colorIndex + 1) % COLORS.length;
+            }).bounds(x, 8, buttonWidth, h).build());
+            x += buttonWidth + gap;
+            addRenderableWidget(Button.builder(Component.literal("Толщина"), b -> {
+                sizeIndex = (sizeIndex + 1) % SIZES.length;
+            }).bounds(x, 8, buttonWidth, h).build());
+            x += buttonWidth + gap;
+            addRenderableWidget(Button.builder(Component.literal("Отмена"), b -> {
+                if (!marks.isEmpty()) marks.remove(marks.size() - 1);
+            }).bounds(x, 8, buttonWidth, h).build());
+        }
 
         int bottomY = height - 28;
+        int groupWidth = 184;
+        int groupX = (width - groupWidth) / 2;
         addRenderableWidget(Button.builder(Component.literal("Сохранить"), b -> saveImage())
-            .bounds(width - 190, bottomY, 90, 20).build());
+            .bounds(groupX, bottomY, 90, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Назад"), b -> returnToParent())
-            .bounds(width - 94, bottomY, 86, 20).build());
+            .bounds(groupX + 98, bottomY, 86, 20).build());
 
         updateImageBounds();
     }
@@ -133,12 +160,14 @@ public final class ScreenshotEditorScreen extends Screen {
 
     private void updateImageBounds() {
         int availableW = Math.max(1, width - 32);
-        int availableH = Math.max(1, height - 78);
+        int imageTop = toolbarHeight + 14;
+        int bottomReserved = 52;
+        int availableH = Math.max(1, height - imageTop - bottomReserved);
         scale = Math.min((double) availableW / imageWidth, (double) availableH / imageHeight);
         imageDrawWidth = Math.max(1, (int) Math.round(imageWidth * scale));
         imageDrawHeight = Math.max(1, (int) Math.round(imageHeight * scale));
         imageX = (width - imageDrawWidth) / 2;
-        imageY = 38 + (availableH - imageDrawHeight) / 2;
+        imageY = imageTop + (availableH - imageDrawHeight) / 2;
     }
 
     private Point toImagePoint(double mouseX, double mouseY) {
@@ -148,8 +177,8 @@ public final class ScreenshotEditorScreen extends Screen {
     }
 
     private boolean insideImage(double x, double y) {
-        return x >= imageX && x <= imageX + imageDrawWidth
-            && y >= imageY && y <= imageY + imageDrawHeight;
+        return x >= imageX && x < imageX + imageDrawWidth
+            && y >= imageY && y < imageY + imageDrawHeight;
     }
 
     @Override
@@ -165,6 +194,7 @@ public final class ScreenshotEditorScreen extends Screen {
         graphics.fill(imageX - 2, imageY - 2, imageX + imageDrawWidth + 2,
             imageY + imageDrawHeight + 2, 0xFF707784);
 
+        graphics.enableScissor(imageX, imageY, imageX + imageDrawWidth, imageY + imageDrawHeight);
         blitScaled(graphics, texture, imageX, imageY, imageDrawWidth, imageDrawHeight,
             imageWidth, imageHeight);
 
@@ -174,6 +204,7 @@ public final class ScreenshotEditorScreen extends Screen {
         if (current != null) {
             drawMark(graphics, current);
         }
+        graphics.disableScissor();
 
         String toolName = switch (tool) {
             case BRUSH -> "Кисть";
@@ -186,7 +217,7 @@ public final class ScreenshotEditorScreen extends Screen {
         graphics.text(font, info, 10, height - 43, 0xFFFFFFFF, true);
 
         if (!status.isEmpty()) {
-            graphics.text(font, status, 10, 34, 0xFFFFFF55, true);
+            graphics.text(font, status, 10, toolbarHeight + 4, 0xFFFFFF55, true);
         }
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
