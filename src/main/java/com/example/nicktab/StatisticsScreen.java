@@ -100,7 +100,7 @@ public final class StatisticsScreen extends Screen {
                 py + u(17), UiTheme.muted(), shadow
         );
 
-        graphics.fill(px + 12, py + u(40), px + pw - 12, py + 41, UiTheme.sep());
+        graphics.fill(px + 12, py + u(40), px + pw - 12, py + u(41), UiTheme.sep());
 
         PunishmentStats.Snapshot s = PunishmentStats.getSnapshot();
 
@@ -122,13 +122,13 @@ public final class StatisticsScreen extends Screen {
             graphics.text(
                     font,
                     "Сбросится только статистика за всё время.",
-                    px + 20, py + u(278), 0xFFFF7777, shadow
+                    px + 20, py + ph - u(62), 0xFFFF7777, shadow
             );
         } else {
             graphics.text(
                     font,
                     "Дневные показатели сбрасываются в полночь.",
-                    px + 20, py + ph - u(52), UiTheme.muted(), shadow
+                    px + 20, py + ph - u(62), UiTheme.muted(), shadow
             );
         }
 
