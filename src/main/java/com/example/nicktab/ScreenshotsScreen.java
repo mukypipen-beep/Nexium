@@ -371,7 +371,8 @@ public final class ScreenshotsScreen extends Screen {
         }
 
         // Keep every tile, including its footer and action icons, inside the gallery viewport.
-        graphics.enableScissor(left - 1, top - 1, right, bottom);
+        // Keep a small inner margin around the first row/column so their violet borders are not clipped.
+        graphics.enableScissor(px + 12, py + 44, right, bottom);
         boolean uploadedThisFrame = false;
         for (int index = first; index < last; index++) {
             Path path = files.get(index);
