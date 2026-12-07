@@ -6,10 +6,35 @@ import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 
 import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.UUID;
 
 public final class Evidence {
+    private static volatile Path latestScreenshot;
+    private static volatile long latestScreenshotAt;
+
     private Evidence() {
+    }
+
+    /** Remembers the newest screenshot for the configured evidence window. */
+    public static void recordScreenshot(Path file) {
+        if (file == null || !file.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".png")) {
+            return;
+        }
+        latestScreenshot = file.toAbsolutePath().normalize();
+        latestScreenshotAt = System.currentTimeMillis();
+    }
+
+    private static Path recentScreenshot() {
+        Path file = latestScreenshot;
+        long capturedAt = latestScreenshotAt;
+        long maxAge = ModSettings.getEvidenceMaxAgeMinutes() * 60_000L;
+        if (file == null || capturedAt <= 0L || System.currentTimeMillis() - capturedAt > maxAge
+                || !Files.isRegularFile(file)) {
+            return null;
+        }
+        return file;
     }
 
     /**
@@ -42,17 +67,50 @@ public final class Evidence {
             Notifier.show("Текст доказательства скопирован.");
         } else {
             try {
-                if (mc != null) {
-                    mc.execute(() -> mc.keyboardHandler.setClipboard(text));
-                    Notifier.show("Текст скопирован через Minecraft.");
-                } else {
-                    Notifier.show("Не удалось скопировать текст.");
-                }
+                mc.execute(() -> mc.keyboardHandler.setClipboard(text));
+                Notifier.show("Текст скопирован через Minecraft.");
             } catch (Throwable error) {
                 System.err.println("[Nexium] Minecraft clipboard fallback failed: " + error);
                 Notifier.show("Не удалось скопировать текст.");
             }
         }
+
+        String webhook = ModSettings.getDiscordWebhookUrl();
+        if (webhook.isBlank()) {
+            return;
+        }
+
+        Path screenshot = recentScreenshot();
+        Thread worker = new Thread(() -> {
+            boolean textSent = false;
+            boolean imageSent = false;
+            try {
+                DiscordWebhook.sendText(webhook, text);
+                textSent = true;
+            } catch (Exception error) {
+                System.err.println("[Nexium] Discord evidence text send failed: "
+                        + error.getClass().getSimpleName());
+            }
+
+            if (screenshot != null) {
+                try {
+                    DiscordWebhook.sendImage(webhook, screenshot);
+                    imageSent = true;
+                } catch (Exception error) {
+                    System.err.println("[Nexium] Discord evidence image send failed: "
+                            + error.getClass().getSimpleName());
+                }
+            }
+
+            final String result = textSent
+                    ? (screenshot == null ? "Discord: отправлен только текст."
+                        : imageSent ? "Discord: текст и скриншот отправлены."
+                            : "Discord: текст отправлен, скриншот — нет.")
+                    : "Discord: не удалось отправить текст.";
+            mc.execute(() -> Notifier.show(result));
+        }, "nexium-discord-evidence");
+        worker.setDaemon(true);
+        worker.start();
     }
 
     static String buildText(String own, String rank, String nick, String reason) {
