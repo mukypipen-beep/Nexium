@@ -8,8 +8,11 @@ import net.minecraft.network.chat.Component;
 public final class SettingsScreen extends Screen {
     private static final String[] ACCENT_NAMES = {"Фиолетовый", "Синий", "Зелёный", "Красный", "Розовый"};
     private final Screen parent;
-    private int px, py, pw;
-    private final int ph = 372;
+    private int px, py, pw, ph;
+
+    private int u(int value) {
+        return Math.max(1, (int) Math.round(value * (ph / 372.0)));
+    }
 
     public SettingsScreen(Screen parent) {
         super(Component.literal("Nexium - Settings"));
@@ -18,7 +21,8 @@ public final class SettingsScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = Math.max(400, Math.min(width - 24, 460));
+        pw = Math.min(460, Math.max(280, width - 24));
+        ph = Math.min(372, Math.max(250, height - 24));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         rebuild();
@@ -32,39 +36,39 @@ public final class SettingsScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal(label), button -> {
             action.run();
             rebuild();
-        }).bounds(px + 20 + (index % 2) * (bw + gap), y, bw, 20).build());
+        }).bounds(px + 20 + (index % 2) * (bw + gap), y, bw, u(20)).build());
     }
 
     private void tool(int index, String label, Runnable action) {
         int gap = 12;
         int bw = (pw - 40 - gap) / 2;
         addRenderableWidget(Button.builder(Component.literal(label), button -> action.run())
-                .bounds(px + 20 + (index % 2) * (bw + gap), py + 218 + (index / 2) * 27, bw, 20).build());
+                .bounds(px + 20 + (index % 2) * (bw + gap), py + u(218 + (index / 2) * 27), bw, u(20)).build());
     }
 
     private void rebuild() {
         clearWidgets();
-        toggle(0, py + 82, "ENG в чате: " + onOff(ModSettings.isEnglishOnChat()),
+        toggle(0, py + u(82), "ENG в чате: " + onOff(ModSettings.isEnglishOnChat()),
                 () -> ModSettings.setEnglishOnChat(!ModSettings.isEnglishOnChat()));
-        toggle(1, py + 82, "Доказательства (сервер): " + onOff(ModSettings.isEvidenceServerEnabled()),
+        toggle(1, py + u(82), "Доказательства (сервер): " + onOff(ModSettings.isEvidenceServerEnabled()),
                 () -> ModSettings.setEvidenceServerEnabled(!ModSettings.isEvidenceServerEnabled()));
-        toggle(0, py + 109, "Доказательства (одиночка): " + onOff(ModSettings.isEvidenceSingleplayerEnabled()),
+        toggle(0, py + u(109), "Доказательства (одиночка): " + onOff(ModSettings.isEvidenceSingleplayerEnabled()),
                 () -> ModSettings.setEvidenceSingleplayerEnabled(!ModSettings.isEvidenceSingleplayerEnabled()));
-        toggle(0, py + 153, "Тема: " + (RulesScreen.lightTheme ? "светлая" : "тёмная"), () -> {
+        toggle(0, py + u(153), "Тема: " + (RulesScreen.lightTheme ? "светлая" : "тёмная"), () -> {
             RulesScreen.lightTheme = !RulesScreen.lightTheme;
             ModSettings.setLightTheme(RulesScreen.lightTheme);
         });
-        toggle(1, py + 153, "Цвет: " + ACCENT_NAMES[ModSettings.getAccent()],
+        toggle(1, py + u(153), "Цвет: " + ACCENT_NAMES[ModSettings.getAccent()],
                 () -> ModSettings.setAccent(ModSettings.getAccent() + 1));
         tool(0, "Проверка модов", () -> minecraft.gui.setScreen(new ModCheckScreen(this)));
         tool(1, "Статистика наказаний", () -> minecraft.gui.setScreen(new StatisticsScreen(this)));
         tool(2, "Discord webhook", () -> minecraft.gui.setScreen(new DiscordWebhookScreen(this)));
         addRenderableWidget(Button.builder(Component.literal("Дата вайпа"),
                 button -> minecraft.gui.setScreen(new WipeDateScreen(this)))
-                .bounds(px + 20, py + 299, pw - 40, 20).build());
+                .bounds(px + 20, py + u(299), pw - 40, u(20)).build());
         addRenderableWidget(Button.builder(Component.literal("На главную"),
                 button -> NexiumTabs.open(this, NexiumTabs.HOME))
-                .bounds(px + 20, py + 335, pw - 40, 20).build());
+                .bounds(px + 20, py + u(335), pw - 40, u(20)).build());
     }
 
     @Override
@@ -77,19 +81,19 @@ public final class SettingsScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         UiTheme.drawPanel(graphics, px, py, pw, ph);
         boolean shadow = !UiTheme.light();
-        graphics.text(font, "NEXIUM", px + 18, py + 17, UiTheme.accent(), shadow);
-        graphics.text(font, "/ Настройки", px + 18 + font.width("NEXIUM") + 6, py + 17, UiTheme.muted(), shadow);
-        graphics.fill(px + 12, py + 40, px + pw - 12, py + 41, UiTheme.sep());
+        graphics.text(font, "NEXIUM", px + 18, py + u(17), UiTheme.accent(), shadow);
+        graphics.text(font, "/ Настройки", px + 18 + font.width("NEXIUM") + 6, py + u(17), UiTheme.muted(), shadow);
+        graphics.fill(px + 12, py + u(40), px + pw - 12, py + 41, UiTheme.sep());
         boolean enabled = ModSettings.isEnabled();
-        UiTheme.drawCard(graphics, px + 14, py + 46, pw - 28, 19, false);
-        graphics.text(font, "СОСТОЯНИЕ МОДА", px + 22, py + 52, UiTheme.muted(), shadow);
+        UiTheme.drawCard(graphics, px + 14, py + u(46), pw - 28, 19, false);
+        graphics.text(font, "СОСТОЯНИЕ МОДА", px + 22, py + u(52), UiTheme.muted(), shadow);
         String state = enabled ? "ВКЛЮЧЁН" : "ВЫКЛЮЧЕН";
-        graphics.text(font, state, px + pw - 22 - font.width(state), py + 52,
+        graphics.text(font, state, px + pw - 22 - font.width(state), py + u(52),
                 enabled ? 0xFF55DD77 : 0xFFFF7777, shadow);
-        drawGroup(graphics, "ФУНКЦИИ", py + 68, py + 76, py + 134, shadow);
-        drawGroup(graphics, "ВНЕШНИЙ ВИД", py + 139, py + 147, py + 178, shadow);
-        drawGroup(graphics, "ИНСТРУМЕНТЫ", py + 200, py + 208, py + 271, shadow);
-        graphics.text(font, "Личные настройки сохраняются автоматически", px + 18, py + ph - 17, UiTheme.muted(), shadow);
+        drawGroup(graphics, "ФУНКЦИИ", py + u(68), py + u(76), py + u(134), shadow);
+        drawGroup(graphics, "ВНЕШНИЙ ВИД", py + u(139), py + u(147), py + u(17)8, shadow);
+        drawGroup(graphics, "ИНСТРУМЕНТЫ", py + u(200), py + u(208), py + u(271), shadow);
+        graphics.text(font, "Личные настройки сохраняются автоматически", px + 18, py + ph - u(17), UiTheme.muted(), shadow);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
