@@ -1,4 +1,4 @@
-name: Build Nexium # v3.17 - refreshed Nexium icon
+name: Build Nexium # v3.18 - restore original N proportions
 
 on:
   push:
@@ -20,24 +20,20 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-
       - name: Set up Java 25
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '25'
           cache: gradle
-
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
-
       - name: Build mod
         run: ./gradlew --no-daemon build
-
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: Nexium-3.17
-          path: build/libs/nexium-3.17.jar
+          name: Nexium-3.18
+          path: build/libs/nexium-3.18.jar
           if-no-files-found: error
           retention-days: 14
