@@ -180,11 +180,6 @@ public final class PlayerDetailsScreen extends Screen {
         String title = commandName(event) + " · " + formatDate(event.timestamp);
         graphics.text(font, title, x, y, UiTheme.text(), shadow);
         y += 12;
-        String moderator = event.moderator == null || event.moderator.isBlank()
-                ? "Неизвестен" : event.moderator;
-        graphics.text(font, "Модератор: " + moderator, x, y, UiTheme.muted(), shadow);
-        y += 12;
-
         String status = statusText(event);
         if (event.isPermanent()) {
             drawPermanentGradient(graphics, status, x, y, shadow);
@@ -210,7 +205,7 @@ public final class PlayerDetailsScreen extends Screen {
         y += 14;
         graphics.text(font, "Мут · 02.12.2026 18:30", x, y, UiTheme.text(), shadow);
         y += 12;
-        graphics.text(font, "ИСТЁК", x, y, 0xFFFF5555, shadow);
+        graphics.text(font, "ИСТЁК · срок 2 ч.", x, y, 0xFFFF5555, shadow);
         y += 12;
         graphics.text(font, "Причина: 2.1 · оскорбления", x, y, UiTheme.muted(), shadow);
         y += 18;
@@ -252,7 +247,7 @@ public final class PlayerDetailsScreen extends Screen {
         historyTop = y;
         historyBottom = py + ph - 54;
         int viewportHeight = Math.max(0, historyBottom - historyTop);
-        int contentHeight = events.size() * 52;
+        int contentHeight = events.size() * 44;
         int maxScroll = Math.max(0, contentHeight - viewportHeight);
         historyScroll = Math.max(0, Math.min(historyScroll, maxScroll));
 
@@ -260,11 +255,9 @@ public final class PlayerDetailsScreen extends Screen {
         // entries are still rendered, so scrolling never makes a record vanish.
         graphics.enableScissor(px + 16, historyTop, px + pw - 20, historyBottom);
         for (int i = 0; i < events.size(); i++) {
-            int eventY = historyTop + i * 52 - historyScroll;
-            if (eventY + 48 > historyTop && eventY < historyBottom) {
+            int eventY = historyTop + i * 44 - historyScroll;
+            if (eventY + 40 > historyTop && eventY < historyBottom) {
                 drawEvent(graphics, events.get(i), x, eventY, shadow);
-                graphics.fill(x, eventY + 49, px + pw - 22,
-                        eventY + 50, UiTheme.sep());
             }
         }
         graphics.disableScissor();
@@ -347,7 +340,7 @@ public final class PlayerDetailsScreen extends Screen {
         if (!example && mouseX >= px + 12 && mouseX <= px + pw - 12
                 && mouseY >= historyTop && mouseY <= historyBottom) {
             int viewportHeight = Math.max(0, historyBottom - historyTop);
-            int contentHeight = PunishLog.punishmentsFor(nick).size() * 52;
+            int contentHeight = PunishLog.punishmentsFor(nick).size() * 44;
             int maxScroll = Math.max(0, contentHeight - viewportHeight);
             if (maxScroll > 0) {
                 int scrollDelta = (int) Math.round(verticalAmount * 18.0);
