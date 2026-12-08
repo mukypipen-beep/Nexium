@@ -150,7 +150,6 @@ public final class RulesScreen extends Screen {
     private EditBox noteEditBox;
     private long copyNoticeUntil;
     private long rulesUpdatedUntil;
-    private long openStart;
     private int modCategory;
     private int scrollTarget;
     static boolean lightTheme = ModSettings.isLightTheme();
@@ -168,7 +167,6 @@ public final class RulesScreen extends Screen {
     RulesScreen(Screen parent, boolean keepSection) {
         super(Component.literal("Nexium - Server Rules"));
         this.parent = parent;
-        this.openStart = System.currentTimeMillis();
         this.selectedSection = Math.max(0, Math.min(ModSettings.getLastSection(), SECTION_NAMES.length - 1));
         ServerRules.loadOnOpen(this::applyServerRules, changed -> {
             if (changed) rulesUpdatedUntil = System.currentTimeMillis() + 4500L;
@@ -262,7 +260,7 @@ public final class RulesScreen extends Screen {
             graphics.fill(px - i, py - i, pr + i, pb + i, (0x0C * (7 - i)) << 24);
         }
         // border + vertical gradient background
-        graphics.fill(px - 1, py - 1, pr + 1, pb + 1, light ? blend(ModSettings.accentB(), 0xFFFFFFFF, 0.4f) : blend(ModSettings.accentB(), 0xFF000000, 0.55f));
+        graphics.fill(px - 2, py - 2, pr + 2, pb + 2, ModSettings.getFrameColor());
         for (int row = 0; row < panelHeight; row += 2) {
             float t = (float) row / panelHeight;
             graphics.fill(px, py + row, pr, Math.min(pb, py + row + 2),
@@ -398,12 +396,6 @@ public final class RulesScreen extends Screen {
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
 
-        float fade = Math.min(1.0f, (System.currentTimeMillis() - openStart) / 220.0f);
-        if (fade < 1.0f) {
-            float eased = 1.0f - (1.0f - fade) * (1.0f - fade);
-            int fadeAlpha = (int) ((1.0f - eased) * 255);
-            graphics.fill(panelX - 1, panelY - 1, panelX + panelWidth + 1, panelY + panelHeight + 1, fadeAlpha << 24);
-        }
     }
 
     private List<StyledLine> wrappedLines() {
