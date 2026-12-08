@@ -44,7 +44,7 @@ public final class JournalScreen extends Screen {
         listTop = py + 88;
         listBottom = py + ph - 43;
         scrollbarX = px + pw - 22;
-        searchWidth = Math.min(180, Math.max(60, pw - 250));
+        searchWidth = Math.min(160, Math.max(48, pw - 280));
 
         searchBox = new EditBox(font, px + 14, py + 48, searchWidth, 18,
                 Component.literal("Search journal"));
@@ -56,6 +56,14 @@ public final class JournalScreen extends Screen {
         });
         addRenderableWidget(searchBox);
         refreshRows();
+    }
+
+    private int filterX() {
+        return px + 14 + searchWidth + 8;
+    }
+
+    private int sortX() {
+        return filterX() + font.width("Фильтр: ДРУГОЕ") + 8;
     }
 
     private String query() {
@@ -148,12 +156,10 @@ public final class JournalScreen extends Screen {
                 px + 16 + font.width("NEXIUM") + 6, py + 13, UiTheme.muted(), shadow);
         graphics.fill(px + 10, py + 34, px + pw - 10, py + 35, UiTheme.sep());
 
-        int filterX = px + 14 + searchWidth + 8;
-        int sortX = filterX + 86;
-        graphics.text(font, "Фильтр: " + filterName(), filterX,
+        graphics.text(font, "Фильтр: " + filterName(), filterX(),
                 py + 53, UiTheme.accent(), shadow);
         graphics.text(font, "Сорт.: " + (oldestFirst ? "старые" : "новые"),
-                sortX, py + 53, UiTheme.muted(), shadow);
+                sortX(), py + 53, UiTheme.muted(), shadow);
 
         UiTheme.drawCard(graphics, px + 12, listTop - 3, pw - 24,
                 listBottom - listTop + 4, false);
@@ -234,17 +240,15 @@ public final class JournalScreen extends Screen {
         double mouseY = event.y();
         int button = event.button();
         if (button == 0) {
-            int filterX = px + 14 + searchWidth + 8;
             if (mouseY >= py + 43 && mouseY <= py + 65
-                    && mouseX >= filterX && mouseX < filterX + 80) {
+                    && mouseX >= filterX() && mouseX < filterX() + font.width("Фильтр: ДРУГОЕ") + 4) {
                 filter = (filter + 1) % 4;
                 scrollOffset = 0;
                 refreshRows();
                 return true;
             }
-            int sortX = filterX + 86;
             if (mouseY >= py + 43 && mouseY <= py + 65
-                    && mouseX >= sortX && mouseX < sortX + 108) {
+                    && mouseX >= sortX() && mouseX < sortX() + font.width("Сорт.: старые") + 4) {
                 oldestFirst = !oldestFirst;
                 scrollOffset = 0;
                 refreshRows();
