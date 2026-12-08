@@ -21,6 +21,10 @@ public final class PlayerDetailsScreen extends Screen {
     private static final Pattern RULE_PATTERN =
             Pattern.compile("\\b\\d+(?:\\.\\d+)+\\b");
 
+    private static final int HISTORY_ROW_HEIGHT = 44;
+    private static final int DELETE_RIGHT_INSET = 4;
+    private static final int DELETE_HIT_PADDING_X = 3;
+
     private final Screen parent;
     private final String nick;
     private final boolean example;
@@ -272,6 +276,18 @@ public final class PlayerDetailsScreen extends Screen {
                 x, y, UiTheme.muted(), shadow);
     }
 
+    private int deleteGlyphX() {
+        return px + pw - 12 - DELETE_RIGHT_INSET - font.width("×");
+    }
+
+    private int deleteHitLeft() {
+        return deleteGlyphX() - DELETE_HIT_PADDING_X;
+    }
+
+    private int deleteHitRight() {
+        return deleteGlyphX() + font.width("×") + DELETE_HIT_PADDING_X;
+    }
+
     private void drawRealHistory(GuiGraphicsExtractor graphics,
                                  int x, int y, int mouseX, int mouseY, boolean shadow) {
         List<PunishLog.Punishment> events = PunishLog.punishmentsFor(nick);
@@ -288,23 +304,20 @@ public final class PlayerDetailsScreen extends Screen {
         historyTop = y;
         historyBottom = py + ph - 54;
         int viewportHeight = Math.max(0, historyBottom - historyTop);
-        int contentHeight = events.size() * 44;
+        int contentHeight = events.size() * HISTORY_ROW_HEIGHT;
         int maxScroll = Math.max(0, contentHeight - viewportHeight);
         historyScroll = Math.max(0, Math.min(historyScroll, maxScroll));
 
-        // Clip the complete history feed to its viewport. Partially visible
-        // entries are still rendered, so scrolling never makes a record vanish.
         graphics.enableScissor(px + 16, historyTop, px + pw - 20, historyBottom);
+        int glyphX = deleteGlyphX();
+        int glyphWidth = font.width("×");
         for (int i = 0; i < events.size(); i++) {
-            int eventY = historyTop + i * 44 - historyScroll;
+            int eventY = historyTop + i * HISTORY_ROW_HEIGHT - historyScroll;
             if (eventY + 40 > historyTop && eventY < historyBottom) {
                 drawEvent(graphics, events.get(i), x, eventY, shadow);
-                int deleteX = px + pw - 34;
-                boolean deleteHovered = mouseX >= deleteX && mouseX < deleteX + 14
-                        && mouseY >= eventY + 1 && mouseY < eventY + 15;
-                graphics.fill(deleteX, eventY + 1, deleteX + 14, eventY + 15,
-                        deleteHovered ? 0xFF8F3434 : UiTheme.surfaceRaised());
-                graphics.text(font, "×", deleteX + 3, eventY + 1,
+                boolean deleteHovered = mouseX >= deleteHitLeft() && mouseX < deleteHitRight()
+                        && mouseY >= eventY && mouseY < eventY + 16;
+                graphics.text(font, "×", glyphX, eventY + 1,
                         deleteHovered ? 0xFFFFFFFF : 0xFFFF7777, shadow);
             }
         }
@@ -385,16 +398,16 @@ public final class PlayerDetailsScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (!example && event.button() == 0
-                && event.x() >= px + pw - 34 && event.x() < px + pw - 20
+                && event.x() >= deleteHitLeft() && event.x() < deleteHitRight()
                 && event.y() >= historyTop && event.y() < historyBottom) {
             List<PunishLog.Punishment> events = PunishLog.punishmentsFor(nick);
-            int index = (int) ((event.y() - historyTop + historyScroll) / 44);
-            int eventY = historyTop + index * 44 - historyScroll;
+            int index = (int) ((event.y() - historyTop + historyScroll) / HISTORY_ROW_HEIGHT);
+            int eventY = historyTop + index * HISTORY_ROW_HEIGHT - historyScroll;
             if (index >= 0 && index < events.size()
-                    && event.y() >= eventY + 1 && event.y() < eventY + 15
+                    && event.y() >= eventY && event.y() < eventY + 16
                     && PunishLog.removePunishment(events.get(index))) {
                 int viewportHeight = Math.max(0, historyBottom - historyTop);
-                int contentHeight = Math.max(0, events.size() - 1) * 44;
+                int contentHeight = Math.max(0, events.size() - 1) * HISTORY_ROW_HEIGHT;
                 historyScroll = Math.min(historyScroll,
                         Math.max(0, contentHeight - viewportHeight));
                 return true;
@@ -409,7 +422,7 @@ public final class PlayerDetailsScreen extends Screen {
         if (!example && mouseX >= px + 12 && mouseX <= px + pw - 12
                 && mouseY >= historyTop && mouseY <= historyBottom) {
             int viewportHeight = Math.max(0, historyBottom - historyTop);
-            int contentHeight = PunishLog.punishmentsFor(nick).size() * 44;
+            int contentHeight = PunishLog.punishmentsFor(nick).size() * HISTORY_ROW_HEIGHT;
             int maxScroll = Math.max(0, contentHeight - viewportHeight);
             if (maxScroll > 0) {
                 int scrollDelta = (int) Math.round(verticalAmount * 18.0);
