@@ -69,8 +69,11 @@ public final class NameTagHoverOverlay {
 
         double guiScaleX = graphics.guiWidth() / (double) minecraft.getWindow().getWidth();
         double guiScaleY = graphics.guiHeight() / (double) minecraft.getWindow().getHeight();
-        double mouseX = minecraft.mouseHandler.xpos() * guiScaleX;
-        double mouseY = minecraft.mouseHandler.ypos() * guiScaleY;
+        // In-game the mouse cursor is normally hidden. The player aims with
+        // the crosshair, so hit-testing must use the center of the HUD rather
+        // than the OS mouse position.
+        double mouseX = graphics.guiWidth() / 2.0D;
+        double mouseY = graphics.guiHeight() / 2.0D;
 
         var camera = minecraft.gameRenderer.mainCamera();
         Vector3f right = new Vector3f(1.0F, 0.0F, 0.0F).rotate(camera.rotation());
