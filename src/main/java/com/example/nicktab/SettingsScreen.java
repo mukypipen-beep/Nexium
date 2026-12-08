@@ -39,11 +39,18 @@ public final class SettingsScreen extends Screen {
         }).bounds(px + 20 + (index % 2) * (bw + gap), y, bw, u(20)).build());
     }
 
+    private void toggleWide(int y, String label, Runnable action) {
+        addRenderableWidget(Button.builder(Component.literal(label), button -> {
+            action.run();
+            rebuild();
+        }).bounds(px + 20, y, pw - 40, u(20)).build());
+    }
+
     private void tool(int index, String label, Runnable action) {
         int gap = 12;
         int bw = (pw - 40 - gap) / 2;
         addRenderableWidget(Button.builder(Component.literal(label), button -> action.run())
-                .bounds(px + 20 + (index % 2) * (bw + gap), py + u(248 + (index / 2) * 28), bw, u(20)).build());
+                .bounds(px + 20 + (index % 2) * (bw + gap), py + u(276 + (index / 2) * 28), bw, u(20)).build());
     }
 
     private void rebuild() {
@@ -62,12 +69,12 @@ public final class SettingsScreen extends Screen {
                 () -> ModSettings.setAccent(ModSettings.getAccent() + 1));
         toggle(0, py + u(194), "Рамка: " + ModSettings.getFrameColorName(),
                 () -> ModSettings.setFrameColor(ModSettings.getFrameColorIndex() + 1));
+        toggleWide(py + u(248), "Информация над игроками: " + onOff(ModSettings.isPlayerInfoAboveNameEnabled()),
+                () -> ModSettings.setPlayerInfoAboveNameEnabled(!ModSettings.isPlayerInfoAboveNameEnabled()));
         tool(0, "Проверка модов", () -> minecraft.gui.setScreen(new ModCheckScreen(this)));
         tool(1, "Статистика наказаний", () -> minecraft.gui.setScreen(new StatisticsScreen(this)));
         tool(2, "Discord webhook", () -> minecraft.gui.setScreen(new DiscordWebhookScreen(this)));
-        addRenderableWidget(Button.builder(Component.literal("Дата вайпа"),
-                button -> minecraft.gui.setScreen(new WipeDateScreen(this)))
-                .bounds(px + 20, py + u(304), pw - 40, u(20)).build());
+        tool(3, "Дата вайпа", () -> minecraft.gui.setScreen(new WipeDateScreen(this)));
         addRenderableWidget(Button.builder(Component.literal("На главную"),
                 button -> NexiumTabs.open(this, NexiumTabs.HOME))
                 .bounds(px + 20, py + u(338), pw - 40, u(20)).build());
