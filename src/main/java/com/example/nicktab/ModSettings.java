@@ -21,6 +21,18 @@ public final class ModSettings {
         {0xFFFF7A7A, 0xFFFF9F43},
         {0xFFFF8AD8, 0xFF9B6BFF}
     };
+    private static final int[] FRAME_COLORS = {
+        0xFFB98AFF, // Purple
+        0xFF55D7FF, // Cyan
+        0xFF76D7A7, // Green
+        0xFFFF9F43, // Orange
+        0xFFFF8AD8, // Pink
+        0xFFE6EAF2, // White
+        0xFFFF7777  // Red
+    };
+    private static final String[] FRAME_COLOR_NAMES = {
+        "Фиолетовый", "Голубой", "Зелёный", "Оранжевый", "Розовый", "Белый", "Красный"
+    };
     private static final int[] WINDOW_WIDTHS = {620, 700, 800};
     private static final int[] WINDOW_HEIGHTS = {380, 420, 480};
 
@@ -31,6 +43,7 @@ public final class ModSettings {
     private static volatile boolean lightTheme = false;
     private static volatile int windowSize = 1;
     private static volatile int accent = 0;
+    private static volatile int frameColorIndex = 0;
     private static volatile int lastSection = 0;
     private static volatile int lastTab = 0;
     private static volatile int screenshotColumns = 3;
@@ -96,6 +109,14 @@ public final class ModSettings {
     public static int accentCount() { return ACCENTS.length; }
     public static int accentA() { return ACCENTS[accent][0]; }
     public static int accentB() { return ACCENTS[accent][1]; }
+
+    public static int getFrameColorIndex() { return frameColorIndex; }
+    public static int getFrameColor() { return FRAME_COLORS[frameColorIndex]; }
+    public static String getFrameColorName() { return FRAME_COLOR_NAMES[frameColorIndex]; }
+    public static void setFrameColor(int value) {
+        frameColorIndex = Math.floorMod(value, FRAME_COLORS.length);
+        save();
+    }
 
     public static int getLastTab() { return lastTab; }
     public static void setLastTab(int value) {
@@ -212,6 +233,7 @@ public final class ModSettings {
             lightTheme = "true".equalsIgnoreCase(props.getProperty("light_theme", "false").trim());
             windowSize = readInt(props, "window_size", 1, 0, WINDOW_WIDTHS.length - 1);
             accent = readInt(props, "accent", 0, 0, ACCENTS.length - 1);
+            frameColorIndex = readInt(props, "frame_color", 0, 0, FRAME_COLORS.length - 1);
             lastSection = readInt(props, "last_section", 0, 0, 50);
             lastTab = readInt(props, "last_tab", 5, 0, 5);
             screenshotColumns = readInt(props, "screenshot_columns", 3, 3, 4);
@@ -246,6 +268,7 @@ public final class ModSettings {
             props.setProperty("light_theme", Boolean.toString(lightTheme));
             props.setProperty("window_size", Integer.toString(windowSize));
             props.setProperty("accent", Integer.toString(accent));
+            props.setProperty("frame_color", Integer.toString(frameColorIndex));
             props.setProperty("last_section", Integer.toString(lastSection));
             props.setProperty("last_tab", Integer.toString(lastTab));
             props.setProperty("screenshot_columns", Integer.toString(screenshotColumns));
