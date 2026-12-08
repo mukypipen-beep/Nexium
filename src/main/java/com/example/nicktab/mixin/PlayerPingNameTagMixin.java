@@ -1,6 +1,7 @@
 package com.example.nicktab.mixin;
 
 import com.example.nicktab.PunishLog;
+import com.example.nicktab.ModSettings;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
@@ -27,6 +28,10 @@ public abstract class PlayerPingNameTagMixin {
         at = @At("TAIL")
     )
     private void nexium$addPingAbovePlayerName(Entity entity, EntityRenderState state, float partialTick, CallbackInfo ci) {
+        if (!ModSettings.isEnabled() || !ModSettings.isPlayerInfoAboveNameEnabled()) {
+            return;
+        }
+
         if (!(entity instanceof Player player) || state.nameTag == null) {
             return;
         }
