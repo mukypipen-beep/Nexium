@@ -43,24 +43,24 @@ public final class SettingsScreen extends Screen {
         int gap = 12;
         int bw = (pw - 40 - gap) / 2;
         addRenderableWidget(Button.builder(Component.literal(label), button -> action.run())
-                .bounds(px + 20 + (index % 2) * (bw + gap), py + u(239 + (index / 2) * 28), bw, u(20)).build());
+                .bounds(px + 20 + (index % 2) * (bw + gap), py + u(247 + (index / 2) * 28), bw, u(20)).build());
     }
 
     private void rebuild() {
         clearWidgets();
-        toggle(0, py + u(82), "ENG в чате: " + onOff(ModSettings.isEnglishOnChat()),
+        toggle(0, py + u(90), "ENG в чате: " + onOff(ModSettings.isEnglishOnChat()),
                 () -> ModSettings.setEnglishOnChat(!ModSettings.isEnglishOnChat()));
         toggle(1, py + u(82), "Доказательства (сервер): " + onOff(ModSettings.isEvidenceServerEnabled()),
                 () -> ModSettings.setEvidenceServerEnabled(!ModSettings.isEvidenceServerEnabled()));
-        toggle(0, py + u(112), "Доказательства (одиночка): " + onOff(ModSettings.isEvidenceSingleplayerEnabled()),
+        toggle(0, py + u(120), "Доказательства (одиночка): " + onOff(ModSettings.isEvidenceSingleplayerEnabled()),
                 () -> ModSettings.setEvidenceSingleplayerEnabled(!ModSettings.isEvidenceSingleplayerEnabled()));
-        toggle(0, py + u(159), "Тема: " + (RulesScreen.lightTheme ? "светлая" : "тёмная"), () -> {
+        toggle(0, py + u(167), "Тема: " + (RulesScreen.lightTheme ? "светлая" : "тёмная"), () -> {
             RulesScreen.lightTheme = !RulesScreen.lightTheme;
             ModSettings.setLightTheme(RulesScreen.lightTheme);
         });
         toggle(1, py + u(159), "Цвет: " + ACCENT_NAMES[ModSettings.getAccent()],
                 () -> ModSettings.setAccent(ModSettings.getAccent() + 1));
-        toggle(0, py + u(187), "Рамка: " + ModSettings.getFrameColorName(),
+        toggle(0, py + u(195), "Рамка: " + ModSettings.getFrameColorName(),
                 () -> ModSettings.setFrameColor(ModSettings.getFrameColorIndex() + 1));
         tool(0, "Проверка модов", () -> minecraft.gui.setScreen(new ModCheckScreen(this)));
         tool(1, "Статистика наказаний", () -> minecraft.gui.setScreen(new StatisticsScreen(this)));
@@ -92,9 +92,9 @@ public final class SettingsScreen extends Screen {
         String state = enabled ? "ВКЛЮЧЁН" : "ВЫКЛЮЧЕН";
         graphics.text(font, state, px + pw - 22 - font.width(state), py + u(52),
                 enabled ? 0xFF55DD77 : 0xFFFF7777, shadow);
-        drawGroup(graphics, "ФУНКЦИИ", py + u(68), py + u(76), py + u(140), shadow);
-        drawGroup(graphics, "ВНЕШНИЙ ВИД", py + u(143), py + u(151), py + u(215), shadow);
-        drawGroup(graphics, "ИНСТРУМЕНТЫ", py + u(223), py + u(231), py + u(324), shadow);
+        drawGroup(graphics, "ФУНКЦИИ", py + u(68), py + u(84), py + u(148), shadow);
+        drawGroup(graphics, "ВНЕШНИЙ ВИД", py + u(143), py + u(159), py + u(223), shadow);
+        drawGroup(graphics, "ИНСТРУМЕНТЫ", py + u(223), py + u(239), py + u(332), shadow);
         String footer = "Личные настройки сохраняются автоматически";
         graphics.text(font, footer, px + (pw - font.width(footer)) / 2, py + ph - u(10), UiTheme.muted(), shadow);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
