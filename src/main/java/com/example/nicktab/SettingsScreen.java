@@ -61,8 +61,6 @@ public final class SettingsScreen extends Screen {
                 () -> ModSettings.setEvidenceServerEnabled(!ModSettings.isEvidenceServerEnabled()));
         toggle(0, py + u(112), "Доказательства (одиночка): " + onOff(ModSettings.isEvidenceSingleplayerEnabled()),
                 () -> ModSettings.setEvidenceSingleplayerEnabled(!ModSettings.isEvidenceSingleplayerEnabled()));
-        toggle(1, py + u(112), "Подсказки наказаний: " + onOff(ModSettings.isPunishmentHoverEnabled()),
-                () -> ModSettings.setPunishmentHoverEnabled(!ModSettings.isPunishmentHoverEnabled()));
         toggle(0, py + u(166), "Тема: " + (RulesScreen.lightTheme ? "светлая" : "тёмная"), () -> {
             RulesScreen.lightTheme = !RulesScreen.lightTheme;
             ModSettings.setLightTheme(RulesScreen.lightTheme);
@@ -71,7 +69,9 @@ public final class SettingsScreen extends Screen {
                 () -> ModSettings.setAccent(ModSettings.getAccent() + 1));
         toggle(0, py + u(194), "Рамка: " + ModSettings.getFrameColorName(),
                 () -> ModSettings.setFrameColor(ModSettings.getFrameColorIndex() + 1));
-        toggleWide(py + u(248), "Информация над игроками: " + onOff(ModSettings.isPlayerInfoAboveNameEnabled()),
+        toggle(0, py + u(248), "Подсказки наказаний: " + onOff(ModSettings.isPunishmentHoverEnabled()),
+                () -> ModSettings.setPunishmentHoverEnabled(!ModSettings.isPunishmentHoverEnabled()));
+        toggle(1, py + u(248), "Инфо над игроками: " + onOff(ModSettings.isPlayerInfoAboveNameEnabled()),
                 () -> ModSettings.setPlayerInfoAboveNameEnabled(!ModSettings.isPlayerInfoAboveNameEnabled()));
         tool(0, "Проверка модов", () -> minecraft.gui.setScreen(new ModCheckScreen(this)));
         tool(1, "Статистика наказаний", () -> minecraft.gui.setScreen(new StatisticsScreen(this)));
