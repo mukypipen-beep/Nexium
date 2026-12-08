@@ -22,7 +22,6 @@ public final class PlayerDetailsScreen extends Screen {
             Pattern.compile("\\b\\d+(?:\\.\\d+)+\\b");
 
     private static final int HISTORY_ROW_HEIGHT = 44;
-    private static final int DELETE_RIGHT_INSET = 4;
     private static final int DELETE_HIT_PADDING_X = 3;
 
     private final Screen parent;
@@ -277,7 +276,7 @@ public final class PlayerDetailsScreen extends Screen {
     }
 
     private int deleteGlyphX() {
-        return px + pw - 12 - DELETE_RIGHT_INSET - font.width("×");
+        return px + pw - 12 - font.width("×");
     }
 
     private int deleteHitLeft() {
@@ -315,16 +314,12 @@ public final class PlayerDetailsScreen extends Screen {
             int eventY = historyTop + i * HISTORY_ROW_HEIGHT - historyScroll;
             if (eventY + 40 > historyTop && eventY < historyBottom) {
                 drawEvent(graphics, events.get(i), x, eventY, shadow);
-                boolean deleteHovered = mouseX >= deleteHitLeft() && mouseX < deleteHitRight()
-                        && mouseY >= eventY && mouseY < eventY + 16;
-                graphics.text(font, "×", glyphX, eventY + 1,
-                        deleteHovered ? 0xFFFFFFFF : 0xFFFF7777, shadow);
             }
         }
         graphics.disableScissor();
 
         if (maxScroll > 0 && viewportHeight > 0) {
-            int trackX = px + pw - 17;
+            int trackX = px + pw - 24;
             int trackHeight = viewportHeight;
             int thumbHeight = Math.max(18,
                     trackHeight * viewportHeight / Math.max(viewportHeight, contentHeight));
@@ -333,6 +328,18 @@ public final class PlayerDetailsScreen extends Screen {
                     : thumbTravel * historyScroll / maxScroll);
             graphics.fill(trackX, historyTop, trackX + 3, historyBottom, UiTheme.sep());
             graphics.fill(trackX, thumbY, trackX + 3, thumbY + thumbHeight, UiTheme.accent());
+        }
+
+        // Draw delete glyphs after the clipped history and scrollbar so the right edge stays visible.
+        int glyphX = deleteGlyphX();
+        for (int i = 0; i < events.size(); i++) {
+            int eventY = historyTop + i * HISTORY_ROW_HEIGHT - historyScroll;
+            if (eventY + 16 > historyTop && eventY < historyBottom) {
+                boolean deleteHovered = mouseX >= deleteHitLeft() && mouseX < deleteHitRight()
+                        && mouseY >= eventY && mouseY < eventY + 16;
+                graphics.text(font, "×", glyphX, eventY + 1,
+                        deleteHovered ? 0xFFFFFFFF : 0xFFFF7777, shadow);
+            }
         }
 
     }
