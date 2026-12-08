@@ -19,8 +19,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LivingEntityRenderer.class)
 public abstract class PlayerPingNameTagMixin {
-    private static final int GRADIENT_RED = 0x963F46;
-    private static final int GRADIENT_PURPLE = 0x7650A8;
+    private static final int GRADIENT_RED = 0xFF7777;
+    private static final int GRADIENT_PURPLE = 0xC58CFF;
 
     @Inject(
         method = "extractNameTags(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/entity/state/EntityRenderState;F)V",
@@ -57,7 +57,7 @@ public abstract class PlayerPingNameTagMixin {
         appendGradient(label, "m-" + mutes, GRADIENT_RED, GRADIENT_PURPLE);
         label.append(Component.literal("|").withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0xB8B8B8))));
         label.append(Component.literal(ping + " ")
-            .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0x8BCB72))));
+            .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0xC5FF9B))));
         label.append(Component.literal("ms").withStyle(ChatFormatting.BLUE));
 
         state.nameTag = label;
