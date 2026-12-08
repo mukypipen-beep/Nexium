@@ -55,7 +55,10 @@ public final class HomeScreen extends Screen {
                 px + pw - 20 - font.width("NEXIUM / PERSONAL CLIENT"), py + ph - 18, UiTheme.muted(), shadow);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
 
-        // Redraw the solid frame last so no menu element can leave gaps in its corners.
+        // Start a new topmost stratum: GUI elements are otherwise reordered by overlapping bounds.
+        graphics.nextStratum();
+
+        // Draw the complete frame above every other element to prevent gaps and overdraw.
         int frame = ModSettings.getFrameColor();
         int right = px + pw;
         int bottom = py + ph;
