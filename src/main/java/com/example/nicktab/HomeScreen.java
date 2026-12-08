@@ -54,6 +54,15 @@ public final class HomeScreen extends Screen {
         graphics.text(font, "NEXIUM / PERSONAL CLIENT",
                 px + pw - 20 - font.width("NEXIUM / PERSONAL CLIENT"), py + ph - 18, UiTheme.muted(), shadow);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+
+        // Redraw the solid frame last so no menu element can leave gaps in its corners.
+        int frame = ModSettings.getFrameColor();
+        int right = px + pw;
+        int bottom = py + ph;
+        graphics.fill(px - 2, py - 2, right + 2, py, frame);
+        graphics.fill(px - 2, bottom, right + 2, bottom + 2, frame);
+        graphics.fill(px - 2, py, px, bottom, frame);
+        graphics.fill(right, py, right + 2, bottom, frame);
     }
 
     @Override
