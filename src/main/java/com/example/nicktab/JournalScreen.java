@@ -171,28 +171,35 @@ public final class JournalScreen extends Screen {
             int rowRight = scrollbarX - 7;
             graphics.enableScissor(rowLeft, listTop, rowRight, listBottom);
             for (int i = first; i < last; i++) {
-                PlayerRow row = visibleRows.get(i);
                 int y = listTop + i * ROW_HEIGHT - scrollOffset;
                 boolean hovered = mouseX >= rowLeft && mouseX < rowRight
                         && mouseY >= y && mouseY < y + ROW_HEIGHT;
                 if (hovered) graphics.fill(rowLeft, y, rowRight,
                         y + ROW_HEIGHT - 1, UiTheme.surfaceRaised());
-
-                String info = row.punishments() + " · " + formatDate(row.latestTimestamp());
-                int infoWidth = font.width(info);
-                int infoX = rowRight - 5 - infoWidth;
-                int nickX = px + 22;
-                graphics.enableScissor(nickX, y, Math.max(nickX, infoX - 8), y + ROW_HEIGHT - 1);
-                graphics.text(font, row.nick(), nickX, y + 7, UiTheme.text(), shadow);
-                graphics.disableScissor();
-
-                graphics.enableScissor(Math.max(rowLeft, infoX), y, rowRight - 4, y + ROW_HEIGHT - 1);
-                graphics.text(font, info, infoX, y + 7, UiTheme.muted(), shadow);
-                graphics.disableScissor();
                 graphics.fill(rowLeft + 4, y + ROW_HEIGHT - 1,
                         rowRight - 2, y + ROW_HEIGHT, UiTheme.sep());
             }
             graphics.disableScissor();
+
+            // Draw text in separate clipped passes. This avoids nested scissor regions
+            // and keeps long nicknames from colliding with the date/count column.
+            for (int i = first; i < last; i++) {
+                PlayerRow row = visibleRows.get(i);
+                int y = listTop + i * ROW_HEIGHT - scrollOffset;
+                String info = row.punishments() + " · " + formatDate(row.latestTimestamp());
+                int infoWidth = font.width(info);
+                int infoX = rowRight - 5 - infoWidth;
+                int nickX = px + 22;
+
+                graphics.enableScissor(nickX, listTop, Math.max(nickX, infoX - 8), listBottom);
+                graphics.text(font, row.nick(), nickX, y + 7, UiTheme.text(), shadow);
+                graphics.disableScissor();
+
+                graphics.enableScissor(Math.max(rowLeft + 72, infoX), listTop,
+                        rowRight - 4, listBottom);
+                graphics.text(font, info, infoX, y + 7, UiTheme.muted(), shadow);
+                graphics.disableScissor();
+            }
 
             if (contentHeight > viewportHeight && viewportHeight > 0) {
                 int thumbHeight = Math.max(18, viewportHeight * viewportHeight / contentHeight);
@@ -239,7 +246,7 @@ public final class JournalScreen extends Screen {
             if (mouseY >= py + 43 && mouseY <= py + 65
                     && mouseX >= sortX && mouseX < sortX + 108) {
                 oldestFirst = !oldestFirst;
-                page = 0;
+                scrollOffset = 0;
                 refreshRows();
                 return true;
             }
