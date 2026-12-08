@@ -180,7 +180,16 @@ public final class NameTagHoverOverlay {
 
     private static Vec3 toGui(Vec3 point, double scaleX, double scaleY) {
         if (point == null) return null;
-        return new Vec3(point.x * scaleX, point.y * scaleY, point.z);
+
+        // projectPointToScreen returns normalized device coordinates:
+        // X/Y are in [-1, 1], with positive Y pointing upward. Convert them
+        // to GUI pixel coordinates before comparing them with the HUD center.
+        Minecraft minecraft = Minecraft.getInstance();
+        double screenWidth = minecraft.getWindow().getWidth() * scaleX;
+        double screenHeight = minecraft.getWindow().getHeight() * scaleY;
+        double guiX = (point.x + 1.0D) * 0.5D * screenWidth;
+        double guiY = (1.0D - point.y) * 0.5D * screenHeight;
+        return new Vec3(guiX, guiY, point.z);
     }
 
     private static boolean validProjection(Vec3 point) {
