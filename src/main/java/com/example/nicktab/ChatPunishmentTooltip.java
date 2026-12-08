@@ -18,6 +18,9 @@ import java.util.regex.Pattern;
 
 public final class ChatPunishmentTooltip {
     private static final Pattern NICK_PATTERN = Pattern.compile("[A-Za-z0-9_]{3,16}");
+    // Hover events keep this same mutable component reference, so old chat messages
+    // can display updated counts without being removed and reinserted.
+    private static final Map<String, MutableComponent> LIVE_TOOLTIPS = new LinkedHashMap<>();
 
     private ChatPunishmentTooltip() {
     }
@@ -154,12 +157,26 @@ public final class ChatPunishmentTooltip {
         return result;
     }
 
-    private static Component buildTooltip(String nick) {
-        MutableComponent tooltip = Component.empty();
+    private static synchronized Component buildTooltip(String nick) {
+        String key = nick.toLowerCase(Locale.ROOT);
+        MutableComponent tooltip = LIVE_TOOLTIPS.computeIfAbsent(key, ignored -> Component.empty());
+        refreshTooltip(tooltip, nick);
+        return tooltip;
+    }
+
+    /** Updates the existing tooltip components referenced by already-visible chat messages. */
+    public static synchronized void refreshTooltips() {
+        for (Map.Entry<String, MutableComponent> entry : LIVE_TOOLTIPS.entrySet()) {
+            refreshTooltip(entry.getValue(), entry.getKey());
+        }
+    }
+
+    private static void refreshTooltip(MutableComponent tooltip, String nick) {
+        tooltip.getSiblings().clear();
         Map<String, Integer> counts = PunishLog.ruleCountsFor(nick);
         if (counts.isEmpty()) {
             tooltip.append(Component.literal("No history"));
-            return tooltip;
+            return;
         }
 
         boolean first = true;
@@ -168,6 +185,5 @@ public final class ChatPunishmentTooltip {
             tooltip.append(Component.literal(entry.getKey() + " — x" + entry.getValue()));
             first = false;
         }
-        return tooltip;
     }
 }
