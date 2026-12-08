@@ -577,6 +577,7 @@ public final class PunishLog {
         pendingHistoryAgeMillis = -1L;
         pendingHistoryRemainingMillis = -1L;
         load();
+        ChatPunishmentTooltip.refreshTooltips();
     }
 
     public static synchronized void clear() {
@@ -686,5 +687,7 @@ public final class PunishLog {
         } catch (IOException error) {
             System.err.println("[NickTab] Could not save journal: " + error.getMessage());
         }
+        // Existing chat messages retain references to these mutable tooltip components.
+        ChatPunishmentTooltip.refreshTooltips();
     }
 }
