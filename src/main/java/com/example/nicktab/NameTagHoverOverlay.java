@@ -3,7 +3,7 @@ package com.example.nicktab;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
@@ -29,6 +29,7 @@ public final class NameTagHoverOverlay {
         Vec3 anchor,
         int bans,
         int mutes,
+        int ping,
         long updatedAt
     ) {
     }
@@ -39,15 +40,15 @@ public final class NameTagHoverOverlay {
     private NameTagHoverOverlay() {
     }
 
-    public static void track(AbstractClientPlayer player, double x, double y, double z,
-                             Vec3 attachment, float height, int bans, int mutes) {
+    public static void track(Player player, double x, double y, double z,
+                             Vec3 attachment, float height, int bans, int mutes, int ping) {
         Vec3 offset = attachment == null
             ? new Vec3(0.0D, height + 0.5D, 0.0D)
             : attachment;
         Vec3 anchor = new Vec3(x, y, z).add(offset);
         TARGETS.put(player.getUUID(), new Target(
             player.getUUID(), player.getGameProfile().name(), anchor,
-            bans, mutes, System.nanoTime()
+            bans, mutes, ping, System.nanoTime()
         ));
     }
 
@@ -112,7 +113,7 @@ public final class NameTagHoverOverlay {
         int separatorWidth = minecraft.font.width("|");
         int muteWidth = minecraft.font.width(muteText);
         int fullWidth = banWidth + separatorWidth + muteWidth
-            + separatorWidth + minecraft.font.width("0 ms");
+            + separatorWidth + minecraft.font.width(target.ping() + " ms");
 
         double leftOffset = -fullWidth / 2.0D;
         double banStart = leftOffset;
