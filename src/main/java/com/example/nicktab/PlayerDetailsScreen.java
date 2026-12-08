@@ -276,7 +276,7 @@ public final class PlayerDetailsScreen extends Screen {
     }
 
     private int deleteGlyphX() {
-        return px + pw - 12 - font.width("×");
+        return px + pw - 14 - font.width("×");
     }
 
     private int deleteHitLeft() {
