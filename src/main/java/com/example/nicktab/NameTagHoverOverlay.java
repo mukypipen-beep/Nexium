@@ -30,6 +30,7 @@ public final class NameTagHoverOverlay {
         int bans,
         int mutes,
         int ping,
+        Vec3 playerPosition,
         long updatedAt
     ) {
     }
@@ -48,7 +49,7 @@ public final class NameTagHoverOverlay {
         Vec3 anchor = new Vec3(x, y, z).add(offset);
         TARGETS.put(player.getUUID(), new Target(
             player.getUUID(), player.getGameProfile().name(), anchor,
-            bans, mutes, ping, System.nanoTime()
+            bans, mutes, ping, new Vec3(x, y, z), System.nanoTime()
         ));
     }
 
@@ -95,7 +96,8 @@ public final class NameTagHoverOverlay {
             }
         }
 
-        if (hovered != null) {
+        if (hovered != null && ModSettings.isPunishmentHoverEnabled()
+                && minecraft.player.position().distanceToSqr(hovered.target().playerPosition()) <= 9.0D) {
             drawTooltip(graphics, minecraft, hovered);
         }
     }
@@ -136,13 +138,12 @@ public final class NameTagHoverOverlay {
         // The label is rendered with Minecraft's 9-pixel font at the standard
         // 0.025 name-tag scale. Use its actual row height plus one pixel of
         // tolerance on each edge instead of arbitrary world-space offsets.
-        double topHalfHeight = (9.0D / 2.0D + 2.0D) * NAME_TAG_SCALE;
-        double bottomHalfHeight = (9.0D / 2.0D - 1.0D) * NAME_TAG_SCALE;
+        double rowHalfHeight = (9.0D / 2.0D) * NAME_TAG_SCALE;
         Vec3 top = projectVertical(
-            minecraft, target.anchor(), up, 0.5D + topHalfHeight, scaleX, scaleY
+            minecraft, target.anchor(), up, 0.5D + rowHalfHeight, scaleX, scaleY
         );
         Vec3 bottom = projectVertical(
-            minecraft, target.anchor(), up, 0.5D - bottomHalfHeight, scaleX, scaleY
+            minecraft, target.anchor(), up, 0.5D - rowHalfHeight, scaleX, scaleY
         );
 
         if (!validProjection(banLeft) || !validProjection(banRight)
@@ -151,9 +152,9 @@ public final class NameTagHoverOverlay {
             return null;
         }
 
-        // Add a little more tolerance above the stats row and less below it.
+        // Extend the hit area 3 GUI pixels upward and trim 2 pixels below.
         double minY = Math.min(top.y, bottom.y) - 3.0D;
-        double maxY = Math.max(top.y, bottom.y) + 1.0D;
+        double maxY = Math.max(top.y, bottom.y) - 2.0D;
         if (mouseY < minY || mouseY > maxY) return null;
 
         double banMin = Math.min(banLeft.x, banRight.x) - 1.0D;
