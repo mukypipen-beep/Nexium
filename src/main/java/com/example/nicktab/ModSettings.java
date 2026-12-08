@@ -40,6 +40,7 @@ public final class ModSettings {
     private static volatile boolean englishOnChat = true;
     private static volatile boolean evidenceServerEnabled = true;
     private static volatile boolean evidenceSingleplayerEnabled = true;
+    private static volatile boolean playerInfoAboveNameEnabled = true;
     private static volatile boolean lightTheme = false;
     private static volatile int windowSize = 1;
     private static volatile int accent = 0;
@@ -74,6 +75,9 @@ public final class ModSettings {
 
     public static boolean isEvidenceSingleplayerEnabled() { return evidenceSingleplayerEnabled; }
     public static void setEvidenceSingleplayerEnabled(boolean value) { evidenceSingleplayerEnabled = value; save(); }
+
+    public static boolean isPlayerInfoAboveNameEnabled() { return playerInfoAboveNameEnabled; }
+    public static void setPlayerInfoAboveNameEnabled(boolean value) { playerInfoAboveNameEnabled = value; save(); }
 
     public static boolean isEvidenceEnabled() { return evidenceServerEnabled || evidenceSingleplayerEnabled; }
     public static void setEvidenceEnabled(boolean value) {
@@ -230,6 +234,7 @@ public final class ModSettings {
             boolean legacyEvidenceEnabled = readBool(props, "evidence_enabled", true);
             evidenceServerEnabled = readBool(props, "evidence_server_enabled", legacyEvidenceEnabled);
             evidenceSingleplayerEnabled = readBool(props, "evidence_singleplayer_enabled", legacyEvidenceEnabled);
+            playerInfoAboveNameEnabled = readBool(props, "player_info_above_name_enabled", true);
             lightTheme = "true".equalsIgnoreCase(props.getProperty("light_theme", "false").trim());
             windowSize = readInt(props, "window_size", 1, 0, WINDOW_WIDTHS.length - 1);
             accent = readInt(props, "accent", 0, 0, ACCENTS.length - 1);
@@ -265,6 +270,7 @@ public final class ModSettings {
             props.setProperty("english_on_chat", Boolean.toString(englishOnChat));
             props.setProperty("evidence_server_enabled", Boolean.toString(evidenceServerEnabled));
             props.setProperty("evidence_singleplayer_enabled", Boolean.toString(evidenceSingleplayerEnabled));
+            props.setProperty("player_info_above_name_enabled", Boolean.toString(playerInfoAboveNameEnabled));
             props.setProperty("light_theme", Boolean.toString(lightTheme));
             props.setProperty("window_size", Integer.toString(windowSize));
             props.setProperty("accent", Integer.toString(accent));
