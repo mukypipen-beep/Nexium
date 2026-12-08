@@ -50,7 +50,6 @@ public final class HomeScreen extends Screen {
         graphics.text(font, "/ Главная", px + 18 + font.width("NEXIUM") + 7, py + (int) Math.round(18 * (ph / 210.0)), UiTheme.muted(), shadow);
         graphics.fill(px + 12, py + (int) Math.round(40 * (ph / 210.0)), px + pw - 12, py + (int) Math.round(43 * (ph / 210.0)), UiTheme.sep());
         graphics.text(font, "ПАНЕЛЬ УПРАВЛЕНИЯ", px + 18, py + (int) Math.round(53 * (ph / 210.0)), UiTheme.accent(), shadow);
-        graphics.text(font, "Инструменты и данные Nexium в одном месте", px + 18, py + (int) Math.round(70 * (ph / 210.0)), UiTheme.muted(), shadow);
         graphics.text(font, "NEXIUM / PERSONAL CLIENT",
                 px + pw - 20 - font.width("NEXIUM / PERSONAL CLIENT"), py + ph - 18, UiTheme.muted(), shadow);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
