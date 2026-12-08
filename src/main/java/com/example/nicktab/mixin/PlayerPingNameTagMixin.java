@@ -2,6 +2,7 @@ package com.example.nicktab.mixin;
 
 import com.example.nicktab.PunishLog;
 import com.example.nicktab.ModSettings;
+import com.example.nicktab.NameTagHoverOverlay;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
@@ -55,6 +56,9 @@ public abstract class PlayerPingNameTagMixin {
         int bans = PunishLog.countBans(player.getGameProfile().name());
         int mutes = PunishLog.countMutes(player.getGameProfile().name());
         int ping = Math.max(0, playerInfo.getLatency());
+
+        NameTagHoverOverlay.track(player, state.x, state.y, state.z,
+            state.nameTagAttachment, state.boundingBoxHeight, bans, mutes, ping);
 
         MutableComponent label = Component.empty();
         appendGradient(label, "b-" + bans, GRADIENT_RED, GRADIENT_PURPLE);
