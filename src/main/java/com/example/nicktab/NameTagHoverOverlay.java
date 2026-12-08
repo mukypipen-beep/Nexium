@@ -152,9 +152,10 @@ public final class NameTagHoverOverlay {
             return null;
         }
 
-        // Extend the hit area 5 GUI pixels upward and trim 6 pixels below.
-        double minY = Math.min(top.y, bottom.y) - 5.0D;
-        double maxY = Math.max(top.y, bottom.y) - 6.0D;
+        // Match the hit area to the exact vertical bounds of the stats row.
+        // Do not extend it into the nickname row below.
+        double minY = Math.min(top.y, bottom.y);
+        double maxY = Math.max(top.y, bottom.y);
         if (mouseY < minY || mouseY > maxY) return null;
 
         double banMin = Math.min(banLeft.x, banRight.x) - 1.0D;
