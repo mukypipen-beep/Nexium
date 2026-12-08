@@ -63,8 +63,24 @@ final class UiTheme {
         // Restrained shadow and a crisp one-pixel frame.
         g.fill(px - 3, py - 3, right + 3, bottom + 3,
                 light ? 0x18000000 : 0x30000000);
-        // A fully opaque, pixel-aligned two-pixel frame with an independently selected color.
-        g.fill(px - 2, py - 2, right + 2, bottom + 2, ModSettings.getFrameColor());
+        // Two-pixel frame follows the same accent gradient as the header rail.
+        // Horizontal edges run left-to-right; side edges connect the same colors vertically.
+        for (int x = 0; x < w + 4; x += 2) {
+            float t = (float) x / Math.max(1, w + 3);
+            int color = blend(accentA, accentB, t);
+            int x1 = px - 2 + x;
+            int x2 = Math.min(right + 2, x1 + 2);
+            g.fill(x1, py - 2, x2, py, color);
+            g.fill(x1, bottom, x2, bottom + 2, color);
+        }
+        for (int y = 0; y < h; y += 2) {
+            float t = (float) y / Math.max(1, h - 1);
+            int color = blend(accentA, accentB, t);
+            int y1 = py + y;
+            int y2 = Math.min(bottom, y1 + 2);
+            g.fill(px - 2, y1, px, y2, color);
+            g.fill(right, y1, right + 2, y2, color);
+        }
 
         // Clean surface gradient; avoid the heavy neon halo of the previous panel.
         int top = light ? 0xFFF9FAFD : 0xF51A1426;
