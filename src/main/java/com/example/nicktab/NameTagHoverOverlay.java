@@ -128,8 +128,11 @@ public final class NameTagHoverOverlay {
         Vec3 banRight = project(minecraft, target.anchor(), right, banEnd, scaleX, scaleY);
         Vec3 muteLeft = project(minecraft, target.anchor(), right, muteStart, scaleX, scaleY);
         Vec3 muteRight = project(minecraft, target.anchor(), right, muteEnd, scaleX, scaleY);
-        Vec3 top = projectVertical(minecraft, target.anchor(), up, 0.12D, scaleX, scaleY);
-        Vec3 bottom = projectVertical(minecraft, target.anchor(), up, -0.12D, scaleX, scaleY);
+        // The first custom name-tag row (b-... | m-... | ping) is rendered
+        // above the player's nickname. Keep the hit area on that row rather
+        // than around the entity's head.
+        Vec3 top = projectVertical(minecraft, target.anchor(), up, 0.37D, scaleX, scaleY);
+        Vec3 bottom = projectVertical(minecraft, target.anchor(), up, 0.13D, scaleX, scaleY);
 
         if (!validProjection(banLeft) || !validProjection(banRight)
                 || !validProjection(muteLeft) || !validProjection(muteRight)
@@ -207,8 +210,8 @@ public final class NameTagHoverOverlay {
             if (!reason.isBlank() && !reasons.contains(reason)) reasons.add(reason);
         }
 
-        String title = hovered.mute() ? "Причины мутов" : "Причины банов";
-        if (reasons.isEmpty()) reasons.add(hovered.mute() ? "Мутов нет" : "Банов нет");
+        String title = hovered.mute() ? "Пункты мутов" : "Пункты банов";
+        if (reasons.isEmpty()) reasons.add("Пункты не найдены");
 
         int visibleCount = Math.min(reasons.size(), 6);
         List<String> lines = new ArrayList<>();
@@ -243,17 +246,9 @@ public final class NameTagHoverOverlay {
     }
 
     private static String formatReason(String rawReason) {
-        if (rawReason == null || rawReason.isBlank()) return "Причина не указана";
-        String reason = rawReason.trim();
-        Matcher matcher = RULE_NUMBER.matcher(reason);
-        if (!matcher.matches()) return reason;
-
-        String number = matcher.group(1);
-        String inlineDescription = matcher.group(2);
-        String description = inlineDescription == null || inlineDescription.isBlank()
-            ? ServerRules.ruleDescription(number)
-            : inlineDescription.trim();
-        return description.isBlank() ? number : number + " — " + description;
+        if (rawReason == null || rawReason.isBlank()) return "";
+        Matcher matcher = RULE_NUMBER.matcher(rawReason.trim());
+        return matcher.matches() ? matcher.group(1) : "";
     }
 
     private static String trimLine(String value, int maxLength) {
