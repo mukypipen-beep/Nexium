@@ -133,8 +133,8 @@ public final class NameTagHoverOverlay {
         // than around the entity's head.
         // Shift the hit area upward so the crosshair aligns with the stats row,
         // not the nickname underneath it.
-        Vec3 top = projectVertical(minecraft, target.anchor(), up, 0.52D, scaleX, scaleY);
-        Vec3 bottom = projectVertical(minecraft, target.anchor(), up, 0.28D, scaleX, scaleY);
+        Vec3 top = projectVertical(minecraft, target.anchor(), up, 0.62D, scaleX, scaleY);
+        Vec3 bottom = projectVertical(minecraft, target.anchor(), up, 0.38D, scaleX, scaleY);
 
         if (!validProjection(banLeft) || !validProjection(banRight)
                 || !validProjection(muteLeft) || !validProjection(muteRight)
@@ -212,23 +212,20 @@ public final class NameTagHoverOverlay {
             if (!reason.isBlank() && !reasons.contains(reason)) reasons.add(reason);
         }
 
-        String title = hovered.mute() ? "Пункты мутов" : "Пункты банов";
-        if (reasons.isEmpty()) reasons.add("Пункты не найдены");
+        if (reasons.isEmpty()) return;
 
         int visibleCount = Math.min(reasons.size(), 6);
-        List<String> lines = new ArrayList<>();
-        lines.add(title + ":");
-        for (int i = 0; i < visibleCount; i++) {
-            lines.add("• " + trimLine(reasons.get(i), 42));
-        }
-        if (reasons.size() > visibleCount) {
-            lines.add("и ещё " + (reasons.size() - visibleCount));
-        }
+        List<String> lines = new ArrayList<>(reasons.subList(0, visibleCount));
 
+        // Slightly enlarge the rule numbers while keeping the tooltip compact.
+        final float textScale = 1.2F;
         int width = 0;
-        for (String line : lines) width = Math.max(width, minecraft.font.width(line));
-        width = Math.min(280, width) + 12;
-        int height = lines.size() * 10 + 8;
+        for (String line : lines) {
+            width = Math.max(width, (int) Math.ceil(minecraft.font.width(line) * textScale));
+        }
+        width += 12;
+        int lineHeight = 13;
+        int height = lines.size() * lineHeight + 8;
         int x = (int) Math.round(hovered.centerX() - width / 2.0D);
         // Keep the tooltip clearly above the hovered stats text.
         int y = (int) Math.round(hovered.topY() - height - 12.0D);
@@ -239,11 +236,14 @@ public final class NameTagHoverOverlay {
         graphics.fill(x, y, x + width, y + height, 0xE9161924);
         graphics.fill(x, y, x + width, y + 1, 0xFFB98AFF);
         for (int i = 0; i < lines.size(); i++) {
-            int color = i == 0 ? 0xFFFFB98A : 0xFFE7EAF0;
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(x + 6.0F, y + 5.0F + i * lineHeight);
+            graphics.pose().scale(textScale, textScale);
             graphics.text(
                 minecraft.font, Component.literal(lines.get(i)),
-                x + 6, y + 5 + i * 10, color
+                0, 0, 0xFFE7EAF0
             );
+            graphics.pose().popMatrix();
         }
     }
 
