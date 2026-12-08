@@ -136,12 +136,13 @@ public final class NameTagHoverOverlay {
         // The label is rendered with Minecraft's 9-pixel font at the standard
         // 0.025 name-tag scale. Use its actual row height plus one pixel of
         // tolerance on each edge instead of arbitrary world-space offsets.
-        double halfRowHeight = (9.0D / 2.0D + 1.0D) * NAME_TAG_SCALE;
+        double topHalfHeight = (9.0D / 2.0D + 2.0D) * NAME_TAG_SCALE;
+        double bottomHalfHeight = (9.0D / 2.0D - 1.0D) * NAME_TAG_SCALE;
         Vec3 top = projectVertical(
-            minecraft, target.anchor(), up, 0.5D + halfRowHeight, scaleX, scaleY
+            minecraft, target.anchor(), up, 0.5D + topHalfHeight, scaleX, scaleY
         );
         Vec3 bottom = projectVertical(
-            minecraft, target.anchor(), up, 0.5D - halfRowHeight, scaleX, scaleY
+            minecraft, target.anchor(), up, 0.5D - bottomHalfHeight, scaleX, scaleY
         );
 
         if (!validProjection(banLeft) || !validProjection(banRight)
@@ -150,8 +151,9 @@ public final class NameTagHoverOverlay {
             return null;
         }
 
-        double minY = Math.min(top.y, bottom.y) - 2.0D;
-        double maxY = Math.max(top.y, bottom.y) + 2.0D;
+        // Add a little more tolerance above the stats row and less below it.
+        double minY = Math.min(top.y, bottom.y) - 3.0D;
+        double maxY = Math.max(top.y, bottom.y) + 1.0D;
         if (mouseY < minY || mouseY > maxY) return null;
 
         double banMin = Math.min(banLeft.x, banRight.x) - 1.0D;
