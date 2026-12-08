@@ -28,11 +28,18 @@ public final class NickTabClient implements ClientModInitializer {
     public void onInitializeClient() {
         PunishLog.removeOwnNickFromJournal();
         ChatNickTracker.register();
+        ServerRules.ensureLoaded();
 
         HudElementRegistry.attachElementAfter(
                 VanillaHudElements.BOSS_BAR,
                 Identifier.fromNamespaceAndPath("nicktab", "evidence_notification"),
                 Notifier::render
+        );
+
+        HudElementRegistry.attachElementAfter(
+                VanillaHudElements.BOSS_BAR,
+                Identifier.fromNamespaceAndPath("nicktab", "player_punishment_hover"),
+                NameTagHoverOverlay::render
         );
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
