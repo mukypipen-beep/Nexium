@@ -160,6 +160,28 @@ public final class ServerRules {
         load(data -> { });
     }
 
+    /** Returns the descriptive text for a numbered server rule, without its penalty suffix. */
+    public static String ruleDescription(String number) {
+        if (number == null || number.isBlank()) return "";
+        RulesData data = currentRules;
+        if (data == null) return "";
+
+        for (List<String> section : data.sections()) {
+            for (String raw : section) {
+                Matcher matcher = RULE_LINE.matcher(raw.trim());
+                if (!matcher.matches() || !matcher.group(1).equals(number)) continue;
+
+                String description = matcher.group(2).trim();
+                int penaltyMarker = indexOfIgnoreCase(description, "[Наказание:");
+                if (penaltyMarker >= 0) {
+                    description = description.substring(0, penaltyMarker).trim();
+                }
+                return description;
+            }
+        }
+        return "";
+    }
+
     public static List<String> ruleNumbers(String query) {
         String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
         RulesData data = currentRules;
