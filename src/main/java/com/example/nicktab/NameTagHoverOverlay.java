@@ -131,8 +131,10 @@ public final class NameTagHoverOverlay {
         // The first custom name-tag row (b-... | m-... | ping) is rendered
         // above the player's nickname. Keep the hit area on that row rather
         // than around the entity's head.
-        Vec3 top = projectVertical(minecraft, target.anchor(), up, 0.37D, scaleX, scaleY);
-        Vec3 bottom = projectVertical(minecraft, target.anchor(), up, 0.13D, scaleX, scaleY);
+        // Shift the hit area upward so the crosshair aligns with the stats row,
+        // not the nickname underneath it.
+        Vec3 top = projectVertical(minecraft, target.anchor(), up, 0.52D, scaleX, scaleY);
+        Vec3 bottom = projectVertical(minecraft, target.anchor(), up, 0.28D, scaleX, scaleY);
 
         if (!validProjection(banLeft) || !validProjection(banRight)
                 || !validProjection(muteLeft) || !validProjection(muteRight)
@@ -228,11 +230,11 @@ public final class NameTagHoverOverlay {
         width = Math.min(280, width) + 12;
         int height = lines.size() * 10 + 8;
         int x = (int) Math.round(hovered.centerX() - width / 2.0D);
-        int y = (int) Math.round(hovered.topY() - height - 5.0D);
+        // Keep the tooltip clearly above the hovered stats text.
+        int y = (int) Math.round(hovered.topY() - height - 12.0D);
 
         x = Math.max(3, Math.min(graphics.guiWidth() - width - 3, x));
-        if (y < 3) y = Math.min(graphics.guiHeight() - height - 3,
-            (int) Math.round(hovered.topY() + 12.0D));
+        y = Math.max(3, Math.min(graphics.guiHeight() - height - 3, y));
 
         graphics.fill(x, y, x + width, y + height, 0xE9161924);
         graphics.fill(x, y, x + width, y + 1, 0xFFB98AFF);
