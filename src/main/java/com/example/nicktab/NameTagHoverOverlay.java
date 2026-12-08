@@ -133,8 +133,16 @@ public final class NameTagHoverOverlay {
         // than around the entity's head.
         // Shift the hit area upward so the crosshair aligns with the stats row,
         // not the nickname underneath it.
-        Vec3 top = projectVertical(minecraft, target.anchor(), up, 0.62D, scaleX, scaleY);
-        Vec3 bottom = projectVertical(minecraft, target.anchor(), up, 0.38D, scaleX, scaleY);
+        // The label is rendered with Minecraft's 9-pixel font at the standard
+        // 0.025 name-tag scale. Use its actual row height plus one pixel of
+        // tolerance on each edge instead of arbitrary world-space offsets.
+        double halfRowHeight = (9.0D / 2.0D + 1.0D) * NAME_TAG_SCALE;
+        Vec3 top = projectVertical(
+            minecraft, target.anchor(), up, 0.5D + halfRowHeight, scaleX, scaleY
+        );
+        Vec3 bottom = projectVertical(
+            minecraft, target.anchor(), up, 0.5D - halfRowHeight, scaleX, scaleY
+        );
 
         if (!validProjection(banLeft) || !validProjection(banRight)
                 || !validProjection(muteLeft) || !validProjection(muteRight)
@@ -205,30 +213,34 @@ public final class NameTagHoverOverlay {
     private static void drawTooltip(
         GuiGraphicsExtractor graphics, Minecraft minecraft, Hovered hovered
     ) {
-        List<String> reasons = new ArrayList<>();
+        Map<String, Integer> ruleCounts = new java.util.LinkedHashMap<>();
         for (PunishLog.Punishment punishment : PunishLog.punishmentsFor(hovered.target().nick())) {
             if (hovered.mute() ? !punishment.isMute() : !punishment.isBan()) continue;
-            String reason = formatReason(punishment.reason);
-            if (!reason.isBlank() && !reasons.contains(reason)) reasons.add(reason);
+            String rule = formatReason(punishment.reason);
+            if (!rule.isBlank()) ruleCounts.merge(rule, 1, Integer::sum);
         }
 
-        if (reasons.isEmpty()) return;
+        if (ruleCounts.isEmpty()) return;
 
-        int visibleCount = Math.min(reasons.size(), 6);
-        List<String> lines = new ArrayList<>(reasons.subList(0, visibleCount));
+        List<Component> lines = new ArrayList<>();
+        for (Map.Entry<String, Integer> entry : ruleCounts.entrySet()) {
+            String label = entry.getKey();
+            if (entry.getValue() > 1) label += " ×" + entry.getValue();
+            lines.add(Component.literal(label).withStyle(net.minecraft.ChatFormatting.BOLD));
+            if (lines.size() >= 6) break;
+        }
 
-        // Slightly enlarge the rule numbers while keeping the tooltip compact.
-        final float textScale = 1.2F;
+        // Draw at integer scale: fractional scaling made glyphs look uneven
+        // and caused one-pixel alignment differences between lines.
         int width = 0;
-        for (String line : lines) {
-            width = Math.max(width, (int) Math.ceil(minecraft.font.width(line) * textScale));
+        for (Component line : lines) {
+            width = Math.max(width, minecraft.font.width(line));
         }
         width += 12;
-        int lineHeight = 13;
+        int lineHeight = 12;
         int height = lines.size() * lineHeight + 8;
         int x = (int) Math.round(hovered.centerX() - width / 2.0D);
-        // Keep the tooltip clearly above the hovered stats text.
-        int y = (int) Math.round(hovered.topY() - height - 12.0D);
+        int y = (int) Math.round(hovered.topY() - height - 10.0D);
 
         x = Math.max(3, Math.min(graphics.guiWidth() - width - 3, x));
         y = Math.max(3, Math.min(graphics.guiHeight() - height - 3, y));
@@ -236,14 +248,10 @@ public final class NameTagHoverOverlay {
         graphics.fill(x, y, x + width, y + height, 0xE9161924);
         graphics.fill(x, y, x + width, y + 1, 0xFFB98AFF);
         for (int i = 0; i < lines.size(); i++) {
-            graphics.pose().pushMatrix();
-            graphics.pose().translate(x + 6.0F, y + 5.0F + i * lineHeight);
-            graphics.pose().scale(textScale, textScale);
             graphics.text(
-                minecraft.font, Component.literal(lines.get(i)),
-                0, 0, 0xFFE7EAF0
+                minecraft.font, lines.get(i),
+                x + 6, y + 4 + i * lineHeight, 0xFFE7EAF0
             );
-            graphics.pose().popMatrix();
         }
     }
 
