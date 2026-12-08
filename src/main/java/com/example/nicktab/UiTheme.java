@@ -81,8 +81,6 @@ final class UiTheme {
             g.fill(px + x, py, Math.min(right, px + x + 2), py + 3,
                     blend(accentA, accentB, t));
         }
-        g.fill(px, py + 4, px + 2, bottom - 1,
-                light ? blend(accentA, 0xFFFFFFFF, 0.18f) : blend(accentA, 0xFF000000, 0.12f));
         g.fill(px + 8, py + 4, right - 8, py + 5,
                 light ? 0x66FFFFFF : 0x22FFFFFF);
     }
