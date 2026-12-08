@@ -60,6 +60,8 @@ public final class SettingsScreen extends Screen {
         });
         toggle(1, py + u(153), "Цвет: " + ACCENT_NAMES[ModSettings.getAccent()],
                 () -> ModSettings.setAccent(ModSettings.getAccent() + 1));
+        toggle(0, py + u(179), "Рамка: " + ModSettings.getFrameColorName(),
+                () -> ModSettings.setFrameColor(ModSettings.getFrameColorIndex() + 1));
         tool(0, "Проверка модов", () -> minecraft.gui.setScreen(new ModCheckScreen(this)));
         tool(1, "Статистика наказаний", () -> minecraft.gui.setScreen(new StatisticsScreen(this)));
         tool(2, "Discord webhook", () -> minecraft.gui.setScreen(new DiscordWebhookScreen(this)));
@@ -91,8 +93,8 @@ public final class SettingsScreen extends Screen {
         graphics.text(font, state, px + pw - 22 - font.width(state), py + u(52),
                 enabled ? 0xFF55DD77 : 0xFFFF7777, shadow);
         drawGroup(graphics, "ФУНКЦИИ", py + u(68), py + u(76), py + u(134), shadow);
-        drawGroup(graphics, "ВНЕШНИЙ ВИД", py + u(139), py + u(147), py + u(178), shadow);
-        drawGroup(graphics, "ИНСТРУМЕНТЫ", py + u(200), py + u(208), py + u(271), shadow);
+        drawGroup(graphics, "ВНЕШНИЙ ВИД", py + u(139), py + u(147), py + u(204), shadow);
+        drawGroup(graphics, "ИНСТРУМЕНТЫ", py + u(206), py + u(214), py + u(271), shadow);
         String footer = "Личные настройки сохраняются автоматически";
         graphics.text(font, footer, px + (pw - font.width(footer)) / 2, py + ph - u(10), UiTheme.muted(), shadow);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
