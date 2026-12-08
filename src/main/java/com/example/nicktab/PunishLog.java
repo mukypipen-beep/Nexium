@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
 
 public final class PunishLog {
     private static final Set<String> PUNISH_COMMANDS = Set.of(
-            "ban", "tempban", "ipban", "banip",
+            "ban", "tempban", "ipban", "banip", "unban",
             "mute", "tempmute", "kick", "warn", "tempwarn",
             "jail", "freeze"
     );
@@ -433,7 +433,10 @@ public final class PunishLog {
         java.util.Map<String, List<Punishment>> serverByRule = new LinkedHashMap<>();
 
         for (Punishment event : EVENTS) {
-            if (!event.nick.equalsIgnoreCase(nick) || event.reason == null
+            // Unban is a journal event, not a rule violation; never include it
+            // in the compact punishment summary shown when hovering a nickname.
+            if (!event.nick.equalsIgnoreCase(nick) || event.command.equals("unban")
+                    || event.reason == null
                     || event.timestamp < ModSettings.getWipeStartTimestamp()) continue;
 
             Matcher rule = Pattern.compile("^\\s*(\\d+(?:\\.\\d+)+)\\s*$")

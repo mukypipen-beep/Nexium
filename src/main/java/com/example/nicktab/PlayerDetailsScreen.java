@@ -122,6 +122,7 @@ public final class PlayerDetailsScreen extends Screen {
     }
 
     private String statusText(PunishLog.Punishment event) {
+        if ("unban".equals(event.command)) return "БАН СНЯТ";
         String type = event.isMute() ? "МУТ" : event.isBan() ? "БАН" : "НАКАЗАНИЕ";
         if (event.isPermanent()) return type + " БЕССРОЧНЫЙ";
         if (event.hasExpiry()) {
@@ -144,6 +145,7 @@ public final class PlayerDetailsScreen extends Screen {
 
     private String commandName(PunishLog.Punishment event) {
         return switch (event.command) {
+            case "unban" -> "Разбан";
             case "ban", "ipban", "banip", "server_ban" -> "Бан";
             case "tempban" -> "Временный бан";
             case "mute", "server_mute" -> "Мут";
