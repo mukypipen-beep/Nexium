@@ -63,9 +63,8 @@ final class UiTheme {
         // Restrained shadow and a crisp one-pixel frame.
         g.fill(px - 3, py - 3, right + 3, bottom + 3,
                 light ? 0x18000000 : 0x30000000);
-        int frame = light ? blend(accentA, 0xFFFFFFFF, 0.48f)
-                : blend(accentA, 0xFF000000, 0.24f);
-        g.fill(px - 1, py - 1, right + 1, bottom + 1, frame);
+        // A fully opaque, pixel-aligned two-pixel frame with an independently selected color.
+        g.fill(px - 2, py - 2, right + 2, bottom + 2, ModSettings.getFrameColor());
 
         // Clean surface gradient; avoid the heavy neon halo of the previous panel.
         int top = light ? 0xFFF9FAFD : 0xF51A1426;
