@@ -152,9 +152,9 @@ public final class NameTagHoverOverlay {
             return null;
         }
 
-        // Extend the hit area 3 GUI pixels upward and trim 2 pixels below.
+        // Extend the hit area 3 GUI pixels upward and trim 4 pixels below.
         double minY = Math.min(top.y, bottom.y) - 3.0D;
-        double maxY = Math.max(top.y, bottom.y) - 2.0D;
+        double maxY = Math.max(top.y, bottom.y) - 4.0D;
         if (mouseY < minY || mouseY > maxY) return null;
 
         double banMin = Math.min(banLeft.x, banRight.x) - 1.0D;
