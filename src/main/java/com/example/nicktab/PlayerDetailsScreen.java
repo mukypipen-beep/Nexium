@@ -308,8 +308,6 @@ public final class PlayerDetailsScreen extends Screen {
         historyScroll = Math.max(0, Math.min(historyScroll, maxScroll));
 
         graphics.enableScissor(px + 16, historyTop, px + pw - 20, historyBottom);
-        int glyphX = deleteGlyphX();
-        int glyphWidth = font.width("×");
         for (int i = 0; i < events.size(); i++) {
             int eventY = historyTop + i * HISTORY_ROW_HEIGHT - historyScroll;
             if (eventY + 40 > historyTop && eventY < historyBottom) {
