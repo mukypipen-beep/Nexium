@@ -273,7 +273,7 @@ public final class PlayerDetailsScreen extends Screen {
     }
 
     private void drawRealHistory(GuiGraphicsExtractor graphics,
-                                 int x, int y, boolean shadow) {
+                                 int x, int y, int mouseX, int mouseY, boolean shadow) {
         List<PunishLog.Punishment> events = PunishLog.punishmentsFor(nick);
         if (events.isEmpty()) {
             historyScroll = 0;
@@ -370,7 +370,7 @@ public final class PlayerDetailsScreen extends Screen {
                             + "     Банов: " + PunishLog.countBans(nick),
                     x, y, UiTheme.accent(), shadow);
             y += 20;
-            drawRealHistory(graphics, x, y, shadow);
+            drawRealHistory(graphics, x, y, mouseX, mouseY, shadow);
         }
 
         if (System.currentTimeMillis() < copiedUntil) {
