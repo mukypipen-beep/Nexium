@@ -139,11 +139,15 @@ public final class NameTagHoverOverlay {
         // 0.025 name-tag scale. Use its actual row height plus one pixel of
         // tolerance on each edge instead of arbitrary world-space offsets.
         double rowHalfHeight = (9.0D / 2.0D) * NAME_TAG_SCALE;
+        // Extend the upper edge by 2 rendered pixels and raise the lower
+        // edge by 3 rendered pixels to keep the nickname row outside the hitbox.
         Vec3 top = projectVertical(
-            minecraft, target.anchor(), up, 0.5D + rowHalfHeight, scaleX, scaleY
+            minecraft, target.anchor(), up,
+            0.5D + rowHalfHeight + 2.0D * NAME_TAG_SCALE, scaleX, scaleY
         );
         Vec3 bottom = projectVertical(
-            minecraft, target.anchor(), up, 0.5D - rowHalfHeight, scaleX, scaleY
+            minecraft, target.anchor(), up,
+            0.5D - rowHalfHeight + 3.0D * NAME_TAG_SCALE, scaleX, scaleY
         );
 
         if (!validProjection(banLeft) || !validProjection(banRight)
