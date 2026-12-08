@@ -529,6 +529,24 @@ public final class PunishLog {
         return result;
     }
 
+    /** Removes one exact punishment from the journal and every view backed by it. */
+    public static synchronized boolean removePunishment(Punishment punishment) {
+        if (punishment == null || !EVENTS.remove(punishment)) return false;
+
+        String nick = punishment.nick;
+        long latest = 0L;
+        for (Punishment event : EVENTS) {
+            if (event.nick.equalsIgnoreCase(nick) && isAfterWipe(event)) {
+                latest = Math.max(latest, event.timestamp);
+            }
+        }
+
+        PLAYERS.removeIf(player -> player.nick.equalsIgnoreCase(nick));
+        if (latest > 0L) PLAYERS.addFirst(new PlayerStamp(nick, latest));
+        save();
+        return true;
+    }
+
     public static synchronized int countBans(String nick) {
         removeOwnNickFromJournal();
         if (isOwnNick(nick)) return 0;

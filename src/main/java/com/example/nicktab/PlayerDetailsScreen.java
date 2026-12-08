@@ -2,6 +2,7 @@ package com.example.nicktab;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -296,6 +297,13 @@ public final class PlayerDetailsScreen extends Screen {
             int eventY = historyTop + i * 44 - historyScroll;
             if (eventY + 40 > historyTop && eventY < historyBottom) {
                 drawEvent(graphics, events.get(i), x, eventY, shadow);
+                int deleteX = px + pw - 34;
+                boolean deleteHovered = mouseX >= deleteX && mouseX < deleteX + 14
+                        && mouseY >= eventY + 1 && mouseY < eventY + 15;
+                graphics.fill(deleteX, eventY + 1, deleteX + 14, eventY + 15,
+                        deleteHovered ? 0xFF8F3434 : UiTheme.surfaceRaised());
+                graphics.text(font, "×", deleteX + 3, eventY + 1,
+                        deleteHovered ? 0xFFFFFFFF : 0xFFFF7777, shadow);
             }
         }
         graphics.disableScissor();
@@ -370,6 +378,27 @@ public final class PlayerDetailsScreen extends Screen {
         }
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (!example && event.button() == 0
+                && event.x() >= px + pw - 34 && event.x() < px + pw - 20
+                && event.y() >= historyTop && event.y() < historyBottom) {
+            List<PunishLog.Punishment> events = PunishLog.punishmentsFor(nick);
+            int index = (int) ((event.y() - historyTop + historyScroll) / 44);
+            int eventY = historyTop + index * 44 - historyScroll;
+            if (index >= 0 && index < events.size()
+                    && event.y() >= eventY + 1 && event.y() < eventY + 15
+                    && PunishLog.removePunishment(events.get(index))) {
+                int viewportHeight = Math.max(0, historyBottom - historyTop);
+                int contentHeight = Math.max(0, events.size() - 1) * 44;
+                historyScroll = Math.min(historyScroll,
+                        Math.max(0, contentHeight - viewportHeight));
+                return true;
+            }
+        }
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
