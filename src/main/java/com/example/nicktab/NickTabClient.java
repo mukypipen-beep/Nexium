@@ -37,7 +37,7 @@ public final class NickTabClient implements ClientModInitializer {
     public void onInitializeClient() {
         PunishLog.removeOwnNickFromJournal();
         ChatNickTracker.register();
-        ServerRules.ensureLoaded();
+        ServerRules.ensureLoaded(RecorderHud::showStartupComplete);
 
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             RecorderService.warmupOnWorldJoin();
