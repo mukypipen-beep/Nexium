@@ -22,9 +22,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
-/** Lightweight, silent in-mod playback using FFmpeg-decoded JPEG frames. */
+/** Lightweight, silent in-mod playback using FFmpeg-decoded PNG frames. */
 public final class RecorderPlayerScreen extends Screen {
     private static Method blit12;
+    private static final long PNG_SIGNATURE = 0x89504E470D0A1A0AL;
 
     private final Screen parent;
     private final Path video;
@@ -110,7 +111,7 @@ public final class RecorderPlayerScreen extends Screen {
                     "-threads", "1", "-re", "-ss", String.format(java.util.Locale.ROOT, "%.3f", seekSeconds),
                     "-i", video.toAbsolutePath().toString(), "-map", "0:v:0", "-an",
                     "-vf", "fps=15,scale=1280:720:force_original_aspect_ratio=decrease",
-                    "-f", "image2pipe", "-vcodec", "mjpeg", "-q:v", "5", "pipe:1");
+                    "-f", "image2pipe", "-vcodec", "png", "pipe:1");
             Process active = new ProcessBuilder(command)
                     .redirectError(ProcessBuilder.Redirect.DISCARD).start();
             process = active;
@@ -127,28 +128,52 @@ public final class RecorderPlayerScreen extends Screen {
     private void readFrames(Process active, int run) {
         try (InputStream input = active.getInputStream()) {
             ByteArrayOutputStream frame = null;
-            int previous = -1;
+            long signatureWindow = 0L;
+            int headerBytes = 0;
+            long chunkLength = 0L;
+            int chunkType = 0;
+            long chunkRemaining = 0L;
+            boolean sawFrame = false;
             int value;
             while ((value = input.read()) != -1 && run == generation) {
                 if (frame == null) {
-                    if (previous == 0xFF && value == 0xD8) {
+                    signatureWindow = (signatureWindow << 8) | (value & 0xFFL);
+                    if (signatureWindow == PNG_SIGNATURE) {
                         frame = new ByteArrayOutputStream(64 * 1024);
-                        frame.write(0xFF);
-                        frame.write(0xD8);
+                        frame.write(new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A});
+                        headerBytes = 0;
+                        chunkLength = 0L;
+                        chunkType = 0;
+                        chunkRemaining = 0L;
                     }
                 } else {
                     frame.write(value);
-                    if (previous == 0xFF && value == 0xD9) {
-                        byte[] image = frame.toByteArray();
-                        frames.clear();
-                        frames.offer(image);
-                        frame = null;
+                    if (headerBytes < 8) {
+                        if (headerBytes < 4) chunkLength = (chunkLength << 8) | (value & 0xFFL);
+                        else chunkType = (chunkType << 8) | (value & 0xFF);
+                        headerBytes++;
+                        if (headerBytes == 8) chunkRemaining = chunkLength + 4L;
+                    } else if (--chunkRemaining == 0L) {
+                        if (chunkType == 0x49454E44) {
+                            frames.clear();
+                            frames.offer(frame.toByteArray());
+                            sawFrame = true;
+                            frame = null;
+                        } else {
+                            headerBytes = 0;
+                            chunkLength = 0L;
+                            chunkType = 0;
+                        }
                     }
                 }
-                previous = value;
+                if (frame != null && frame.size() > 16 * 1024 * 1024) {
+                    frame = null;
+                    error = "Кадр видео слишком большой";
+                }
             }
             int exit = active.waitFor();
             if (run == generation && exit != 0) error = "FFmpeg остановил просмотр";
+            else if (run == generation && !sawFrame) error = "FFmpeg не вернул видеокадры";
         } catch (Exception failure) {
             if (run == generation && !paused) error = "Ошибка чтения видеокадров";
         } finally {
@@ -196,7 +221,7 @@ public final class RecorderPlayerScreen extends Screen {
                 Object previous = decodedFrame.getAndSet(image);
                 closeQuietly(previous);
             } catch (Throwable failure) {
-                error = "Не удалось декодировать видеокадр";
+                error = "Не удалось декодировать PNG-кадр";
             } finally {
                 decoding.set(false);
             }

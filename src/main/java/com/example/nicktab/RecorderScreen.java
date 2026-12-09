@@ -371,8 +371,9 @@ public final class RecorderScreen extends Screen {
                 int rowY = listTop + index * ROW_H - scroll;
                 int actionX = rowActionsX(x);
                 Preview preview = previews.computeIfAbsent(video, p -> new Preview());
-                if (preview.failed && event.x() >= x + 5 && event.x() < x + 97
-                        && event.y() >= rowY + 5 && event.y() < rowY + 57) {
+                boolean onPreview = event.x() >= x + 5 && event.x() < x + 97
+                        && event.y() >= rowY + 5 && event.y() < rowY + 57;
+                if (preview.failed && onPreview) {
                     RecorderService.regenerateThumbnail(video);
                     preview.failed = false;
                     preview.loading = false;
@@ -382,6 +383,10 @@ public final class RecorderScreen extends Screen {
                 if (event.x() >= actionX && event.x() < actionX + 94
                         && event.y() >= rowY + 5 && event.y() < rowY + 23) {
                     copyRecording(video);
+                    return true;
+                }
+                if (onPreview) {
+                    minecraft.gui.setScreen(new RecorderPlayerScreen(this, video));
                     return true;
                 }
                 if (event.y() >= rowY + 28 && event.y() < rowY + 54
@@ -403,7 +408,8 @@ public final class RecorderScreen extends Screen {
                     return true;
                 }
                 if (event.x() >= x && event.x() < x + pw - 130) {
-                    RecorderService.open(video); return true;
+                    minecraft.gui.setScreen(new RecorderPlayerScreen(this, video));
+                    return true;
                 }
             }
         }
