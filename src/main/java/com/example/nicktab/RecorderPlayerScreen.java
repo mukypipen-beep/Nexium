@@ -408,7 +408,7 @@ public final class RecorderPlayerScreen extends Screen {
                 double fit = Math.min(1.0, Math.min((double) maxWidth / info.width, (double) maxHeight / info.height));
                 width = Math.max(2, ((int) Math.floor(info.width * fit)) & ~1);
                 height = Math.max(2, ((int) Math.floor(info.height * fit)) & ~1);
-                fps = info.fps > 0.0 && Double.isFinite(info.fps) ? Math.min(30.0, info.fps) : 30.0;
+                fps = info.fps > 0.0 && Double.isFinite(info.fps) ? Math.min(60.0, info.fps) : 30.0;
                 durationMillis = RecorderService.durationMillis(video) > 0L
                         ? RecorderService.durationMillis(video) : info.durationMillis;
                 int frameBytes = Math.multiplyExact(Math.multiplyExact(width, height), 4);
