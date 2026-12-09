@@ -40,8 +40,10 @@ public final class RecorderPlayerScreen extends Screen {
     private final Path video;
     private final VideoPlayback playback;
     private int px, py, pw, ph, videoX, videoY, videoW, videoH, seekX, seekY, seekW;
-    private DynamicTexture texture;
-    private Identifier textureId;
+    private static final int PLAYBACK_TEXTURE_COUNT = 3;
+    private final DynamicTexture[] textures = new DynamicTexture[PLAYBACK_TEXTURE_COUNT];
+    private final Identifier[] textureIds = new Identifier[PLAYBACK_TEXTURE_COUNT];
+    private int activeTextureIndex = -1;
     private boolean textureReady;
     private String textureError = "";
 
@@ -124,7 +126,7 @@ public final class RecorderPlayerScreen extends Screen {
         graphics.text(font, name, px + pw - font.width(name) - 18, py + 17, UiTheme.muted(), shadow);
         graphics.fill(videoX, videoY, videoX + videoW, videoY + videoH, 0xFF05070B);
 
-        if (textureReady && textureId != null && textureError.isBlank()
+        if (textureReady && activeTextureIndex >= 0 && textureIds[activeTextureIndex] != null && textureError.isBlank()
                 && playback.width() > 0 && playback.height() > 0) {
             drawVideo(graphics);
         } else {
@@ -155,18 +157,23 @@ public final class RecorderPlayerScreen extends Screen {
         VideoPlayback.Frame frame = playback.takeNewestFrame();
         if (frame == null) return;
         try {
-            if (texture == null) {
+            int nextIndex = (activeTextureIndex + 1) % PLAYBACK_TEXTURE_COUNT;
+            DynamicTexture nextTexture = textures[nextIndex];
+            if (nextTexture == null) {
                 NativeImage image = new NativeImage(NativeImage.Format.RGBA, playback.width(), playback.height(), false);
-                texture = new DynamicTexture((Supplier<String>) () -> "nexium-video-player", image);
-                makeSmooth(texture);
-                textureId = Identifier.fromNamespaceAndPath("nicktab", "video/player_" + System.identityHashCode(this));
-                Minecraft.getInstance().getTextureManager().register(textureId, texture);
+                nextTexture = new DynamicTexture((Supplier<String>) () -> "nexium-video-player-" + nextIndex, image);
+                makeSmooth(nextTexture);
+                Identifier nextId = Identifier.fromNamespaceAndPath("nicktab", "video/player_" + System.identityHashCode(this) + "_" + nextIndex);
+                Minecraft.getInstance().getTextureManager().register(nextId, nextTexture);
+                textures[nextIndex] = nextTexture;
+                textureIds[nextIndex] = nextId;
             }
-            ByteBuffer pixels = texture.getPixels().getPixelBytes();
+            ByteBuffer pixels = nextTexture.getPixels().getPixelBytes();
             pixels.clear();
             pixels.put(frame.pixels);
             pixels.clear();
-            texture.upload();
+            nextTexture.upload();
+            activeTextureIndex = nextIndex;
             textureReady = true;
         } catch (Throwable error) {
             textureError = "Ошибка текстуры: " + shortError(error);
@@ -217,7 +224,7 @@ public final class RecorderPlayerScreen extends Screen {
             int[] values = {drawX, drawY, 0, 0, drawW, drawH, playback.width(), playback.height(), playback.width(), playback.height()};
             Object[] args = new Object[12];
             args[0] = RenderPipelines.GUI_TEXTURED;
-            args[1] = textureId;
+            args[1] = textureIds[activeTextureIndex];
             for (int i = 0; i < values.length; i++) {
                 if (parameterTypes[i + 2] == float.class) {
                     args[i + 2] = Float.valueOf(values[i]);
@@ -260,14 +267,18 @@ public final class RecorderPlayerScreen extends Screen {
     @Override
     public void onClose() {
         playback.close();
-        if (textureId != null) {
-            try { Minecraft.getInstance().getTextureManager().release(textureId); } catch (Throwable ignored) {}
-            textureId = null;
-            texture = null;
-        } else if (texture != null) {
-            try { texture.close(); } catch (Throwable ignored) {}
-            texture = null;
+        for (int i = 0; i < PLAYBACK_TEXTURE_COUNT; i++) {
+            Identifier id = textureIds[i];
+            if (id != null) {
+                try { Minecraft.getInstance().getTextureManager().release(id); } catch (Throwable ignored) {}
+                textureIds[i] = null;
+                textures[i] = null;
+            } else if (textures[i] != null) {
+                try { textures[i].close(); } catch (Throwable ignored) {}
+                textures[i] = null;
+            }
         }
+        activeTextureIndex = -1;
         Minecraft.getInstance().gui.setScreen(parent);
     }
 
@@ -436,7 +447,7 @@ public final class RecorderPlayerScreen extends Screen {
                     requestedSeekMillis = -1L;
                 }
                 ListBuilder args = new ListBuilder(RecorderService.ffmpegExecutable().toString())
-                        .add("-hide_banner", "-loglevel", "error", "-nostdin", "-threads", "2");
+                        .add("-hide_banner", "-loglevel", "error", "-nostdin");
                 if (seek > 0L) args.add("-ss", String.format(java.util.Locale.ROOT, "%.3f", seek / 1000.0));
                 String outputRate = String.format(java.util.Locale.ROOT, "%.3f", fps);
                 args.add("-i", video.toAbsolutePath().toString(), "-map", "0:v:0", "-an", "-sn", "-dn",
