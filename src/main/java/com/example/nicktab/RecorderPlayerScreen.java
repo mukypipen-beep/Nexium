@@ -41,6 +41,7 @@ public final class RecorderPlayerScreen extends Screen {
     private int px, py, pw, ph, videoX, videoY, videoW, videoH, seekX, seekY, seekW;
     private DynamicTexture texture;
     private Identifier textureId;
+    private boolean textureReady;
     private String textureError = "";
 
     public RecorderPlayerScreen(Screen parent, Path video) {
@@ -92,7 +93,8 @@ public final class RecorderPlayerScreen extends Screen {
         graphics.text(font, name, px + pw - font.width(name) - 18, py + 17, UiTheme.muted(), shadow);
         graphics.fill(videoX, videoY, videoX + videoW, videoY + videoH, 0xFF05070B);
 
-        if (textureId != null && playback.width() > 0 && playback.height() > 0) {
+        if (textureReady && textureId != null && textureError.isBlank()
+                && playback.width() > 0 && playback.height() > 0) {
             drawVideo(graphics);
         } else {
             String status = !textureError.isBlank() ? textureError
@@ -133,8 +135,9 @@ public final class RecorderPlayerScreen extends Screen {
             pixels.put(frame.pixels);
             pixels.clear();
             texture.upload();
+            textureReady = true;
         } catch (Throwable error) {
-            textureError = "Не удалось обновить текстуру видео";
+            textureError = "Ошибка текстуры: " + shortError(error);
         } finally {
             playback.recycle(frame);
         }
@@ -166,7 +169,15 @@ public final class RecorderPlayerScreen extends Screen {
                         ? Float.valueOf(values[i]) : Integer.valueOf(values[i]);
             }
             blit12.invoke(graphics, args);
-        } catch (Throwable ignored) {}
+        } catch (Throwable error) {
+            textureError = "Ошибка отображения: " + shortError(error);
+        }
+    }
+
+    private static String shortError(Throwable error) {
+        String text = error.getMessage();
+        if (text == null || text.isBlank()) text = error.getClass().getSimpleName();
+        return text.length() > 90 ? text.substring(0, 87) + "..." : text;
     }
 
     @Override
@@ -221,6 +232,8 @@ public final class RecorderPlayerScreen extends Screen {
         private volatile double fps = 30.0;
         private volatile long durationMillis;
         private volatile long positionMillis;
+        private volatile long decodedFrames;
+        private final long startedAt = System.currentTimeMillis();
         private long requestedSeekMillis = 0L;
 
         private static final class Frame {
@@ -252,7 +265,11 @@ public final class RecorderPlayerScreen extends Screen {
             if (!error.isBlank()) return error;
             if (finished) return "Воспроизведение завершено";
             if (paused) return "Пауза";
-            return "Воспроизведение · " + width + "×" + height + " · " + Math.round(fps) + " FPS";
+            if (!loading && decodedFrames == 0L && System.currentTimeMillis() - startedAt > 5000L) {
+                return "FFmpeg запущен, но кадры ещё не поступили";
+            }
+            return "Воспроизведение · " + width + "×" + height + " · " + Math.round(fps)
+                    + " FPS · кадров: " + decodedFrames;
         }
 
         private void togglePaused() {
@@ -323,7 +340,7 @@ public final class RecorderPlayerScreen extends Screen {
                 if (seek > 0L) args.add("-ss", String.format(java.util.Locale.ROOT, "%.3f", seek / 1000.0));
                 args.add("-re", "-i", video.toAbsolutePath().toString(), "-map", "0:v:0", "-an", "-sn", "-dn",
                         "-vf", "scale=" + width + ":" + height + ":flags=bilinear", "-fps_mode", "passthrough",
-                        "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1");
+                        "-c:v", "rawvideo", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1");
                 Process active = new ProcessBuilder(args.values()).start();
                 process = active;
                 ByteArrayOutputStream diagnostics = new ByteArrayOutputStream();
@@ -343,7 +360,12 @@ public final class RecorderPlayerScreen extends Screen {
                             ended = true;
                             break;
                         }
+                        // Screen recordings are opaque; normalize alpha in case a decoder leaves it unset.
+                        for (int alpha = 3; alpha < frame.pixels.length; alpha += 4) {
+                            frame.pixels[alpha] = (byte) 0xFF;
+                        }
                         frame.number = frameNumber++;
+                        decodedFrames++;
                         positionMillis = (long) (frame.number * 1000.0 / fps);
                         Frame replaced = newestFrame.getAndSet(frame);
                         if (replaced != null) availableFrames.offer(replaced);
