@@ -198,25 +198,9 @@ public final class RecorderService {
             List<String> command = new ArrayList<>();
             command.add(ffmpegExe().toString());
             command.addAll(List.of("-hide_banner", "-loglevel", "error", "-y", "-f", "gdigrab", "-framerate", "60", "-draw_mouse", "1", "-i", "desktop"));
-            int audioInputs = 0;
-            if (ModSettings.isRecorderSystemAudio()) {
-                command.addAll(List.of("-f", "wasapi", "-i", "default"));
-                audioInputs++;
-            }
-            if (ModSettings.isRecorderMicrophone()) {
-                command.addAll(List.of("-f", "wasapi", "-i", "default_input"));
-                audioInputs++;
-            }
             command.addAll(List.of("-vf", "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2",
-                    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24", "-pix_fmt", "yuv420p", "-r", "60"));
-            if (audioInputs == 1) {
-                command.addAll(List.of("-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac", "-b:a", "192k"));
-            } else if (audioInputs == 2) {
-                command.addAll(List.of("-filter_complex", "[1:a][2:a]amix=inputs=2:duration=longest:dropout_transition=2[aout]",
-                        "-map", "0:v:0", "-map", "[aout]", "-c:a", "aac", "-b:a", "192k"));
-            } else {
-                command.addAll(List.of("-map", "0:v:0", "-an"));
-            }
+                    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24", "-pix_fmt", "yuv420p", "-r", "60",
+                    "-map", "0:v:0", "-an"));
             command.addAll(List.of("-movflags", "+faststart", output.toString()));
             ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true);
             process = builder.start();
