@@ -31,7 +31,7 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
       - name: Read mod version
-        run: echo "MOD_VERSION=$(grep '^mod_version=' gradle.properties | cut -d'=' -f2)" >> "$GITHUB_ENV"
+        run: echo "MOD_VERSION=$(grep '^mod_version=' gradle.properties | cut -d'=' -f2 | tr -d '\r')" >> "$GITHUB_ENV"
       - name: Build mod
         run: ./gradlew --no-daemon build
       - name: Upload mod JAR
