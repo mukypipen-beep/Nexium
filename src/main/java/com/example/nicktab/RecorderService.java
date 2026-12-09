@@ -734,8 +734,9 @@ public final class RecorderService {
         } catch (IOException ignored) {}
     }
     public static void open(Path video) {
-        try { new ProcessBuilder("cmd", "/c", "start", "", video.toAbsolutePath().toString()).start(); }
-        catch (IOException error) { message = "Не удалось открыть видео"; }
+        if (video == null) return;
+        Minecraft mc = Minecraft.getInstance();
+        mc.gui.setScreen(new RecorderPlayerScreen(mc.gui.screen(), video));
     }
     public static String formatDuration(long millis) {
         long seconds = Math.max(0L, millis / 1000L);
