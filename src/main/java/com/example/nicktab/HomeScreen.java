@@ -17,23 +17,27 @@ public final class HomeScreen extends Screen {
     @Override
     protected void init() {
         pw = Math.min(350, Math.max(280, width - 24));
-        ph = Math.min(210, Math.max(180, height - 24));
+        ph = Math.min(246, Math.max(210, height - 24));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         int gap = 8;
         int bw = (pw - 36 - gap) / 2;
         int left = px + 18;
         int right = left + bw + gap;
-        int row1 = py + (int) Math.round(94 * (ph / 210.0));
-        int row2 = row1 + (int) Math.round(36 * (ph / 210.0));
+        int row1 = py + (int) Math.round(88 * (ph / 246.0));
+        int row2 = row1 + (int) Math.round(36 * (ph / 246.0));
+        int row3 = row2 + (int) Math.round(36 * (ph / 246.0));
         addRenderableWidget(Button.builder(Component.literal("Правила сервера"),
-                b -> NexiumTabs.open(this, NexiumTabs.RULES)).bounds(left, row1, bw, Math.max(20, (int) Math.round(28 * (ph / 210.0)))).build());
+                b -> NexiumTabs.open(this, NexiumTabs.RULES)).bounds(left, row1, bw, Math.max(20, (int) Math.round(28 * (ph / 246.0)))).build());
         addRenderableWidget(Button.builder(Component.literal("Журнал наказаний"),
                 b -> NexiumTabs.open(this, NexiumTabs.JOURNAL)).bounds(right, row1, bw, Math.max(20, (int) Math.round(28 * (ph / 210.0)))).build());
         addRenderableWidget(Button.builder(Component.literal("Скриншоты"),
                 b -> NexiumTabs.open(this, NexiumTabs.SCREENSHOTS)).bounds(left, row2, bw, Math.max(20, (int) Math.round(28 * (ph / 210.0)))).build());
         addRenderableWidget(Button.builder(Component.literal("Настройки"),
-                b -> NexiumTabs.open(this, NexiumTabs.SETTINGS)).bounds(right, row2, bw, Math.max(20, (int) Math.round(28 * (ph / 210.0)))).build());
+                b -> NexiumTabs.open(this, NexiumTabs.SETTINGS)).bounds(right, row2, bw, Math.max(20, (int) Math.round(28 * (ph / 246.0)))).build());
+        addRenderableWidget(Button.builder(Component.literal("Записи экрана"),
+                b -> NexiumTabs.open(this, NexiumTabs.RECORDINGS))
+                .bounds(left, row3, pw - 36, Math.max(20, (int) Math.round(28 * (ph / 246.0)))).build());
     }
 
     @Override
