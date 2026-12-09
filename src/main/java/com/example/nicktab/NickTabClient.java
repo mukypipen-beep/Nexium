@@ -3,6 +3,7 @@ package com.example.nicktab;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
@@ -37,6 +38,13 @@ public final class NickTabClient implements ClientModInitializer {
         PunishLog.removeOwnNickFromJournal();
         ChatNickTracker.register();
         ServerRules.ensureLoaded();
+
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            RecorderService.warmupOnWorldJoin();
+        });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            RecorderService.cancelQueuedStart();
+        });
 
         HudElementRegistry.attachElementAfter(
                 VanillaHudElements.BOSS_BAR,
