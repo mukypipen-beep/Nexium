@@ -7,8 +7,12 @@ import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
+import java.awt.GraphicsDevice;
+import java.awt.GraphicsEnvironment;
+import java.awt.Rectangle;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -19,12 +23,18 @@ import java.util.concurrent.CompletableFuture;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.TimeUnit;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /** Local Windows screen recorder backed by a privately installed FFmpeg build. */
 public final class RecorderService {
     public enum State { IDLE, INSTALLING, RECORDING, PAUSED, STOPPING, ERROR }
+    public record CaptureDisplay(String name, int x, int y, int width, int height) {
+        public String label(int index, int total) {
+            return "Экран " + (index + 1) + "/" + total + " · " + width + "×" + height;
+        }
+    }
 
     private static final long LIMIT_BYTES = 10L * 1024L * 1024L * 1024L;
     private static final long WARNING_BYTES = 512L * 1024L * 1024L;
@@ -40,6 +50,8 @@ public final class RecorderService {
     private static volatile boolean startAfterInstall;
     private static final AtomicBoolean installing = new AtomicBoolean();
     private static final Set<Path> thumbnailsInProgress = ConcurrentHashMap.newKeySet();
+    private static final Set<Path> thumbnailsFailed = ConcurrentHashMap.newKeySet();
+    private static volatile int selectedDisplayIndex;
 
     private RecorderService() {}
 
@@ -60,6 +72,45 @@ public final class RecorderService {
     }
     private static Path ffmpegExe() { return ffmpegDir().resolve("ffmpeg.exe"); }
     public static Path ffmpegExecutable() { return ffmpegExe(); }
+
+    public static List<CaptureDisplay> captureDisplays() {
+        try {
+            GraphicsEnvironment environment = GraphicsEnvironment.getLocalGraphicsEnvironment();
+            GraphicsDevice primary = environment.getDefaultScreenDevice();
+            GraphicsDevice[] devices = environment.getScreenDevices();
+            List<CaptureDisplay> result = new ArrayList<>();
+            if (primary != null) {
+                Rectangle bounds = primary.getDefaultConfiguration().getBounds();
+                result.add(new CaptureDisplay(primary.getIDstring(), bounds.x, bounds.y, bounds.width, bounds.height));
+            }
+            for (GraphicsDevice device : devices) {
+                if (primary != null && device.getIDstring().equals(primary.getIDstring())) continue;
+                Rectangle bounds = device.getDefaultConfiguration().getBounds();
+                result.add(new CaptureDisplay(device.getIDstring(), bounds.x, bounds.y, bounds.width, bounds.height));
+            }
+            if (result.isEmpty()) {
+                Rectangle bounds = java.awt.Toolkit.getDefaultToolkit().getScreenSize().getBounds();
+                result.add(new CaptureDisplay("Основной", 0, 0, bounds.width, bounds.height));
+            }
+            return result;
+        } catch (Throwable ignored) {
+            return List.of(new CaptureDisplay("Основной", 0, 0,
+                    Math.max(1, java.awt.Toolkit.getDefaultToolkit().getScreenSize().width),
+                    Math.max(1, java.awt.Toolkit.getDefaultToolkit().getScreenSize().height)));
+        }
+    }
+
+    public static int selectedDisplayIndex() {
+        int count = captureDisplays().size();
+        if (count == 0) return 0;
+        selectedDisplayIndex = Math.floorMod(selectedDisplayIndex, count);
+        return selectedDisplayIndex;
+    }
+
+    public static void nextCaptureDisplay() {
+        int count = captureDisplays().size();
+        if (count > 1) selectedDisplayIndex = (selectedDisplayIndex() + 1) % count;
+    }
 
     public static synchronized void start() {
         if (recording()) { message = "Запись уже активна"; return; }
@@ -199,9 +250,14 @@ public final class RecorderService {
             }
             String stamp = FILE_DATE.format(LocalDateTime.now());
             Path output = recordingsDir().resolve(stamp + ".mp4");
+            List<CaptureDisplay> displays = captureDisplays();
+            CaptureDisplay display = displays.get(Math.min(selectedDisplayIndex(), displays.size() - 1));
             List<String> command = new ArrayList<>();
             command.add(ffmpegExe().toString());
-            command.addAll(List.of("-hide_banner", "-loglevel", "error", "-y", "-f", "gdigrab", "-framerate", "30", "-draw_mouse", "1", "-i", "desktop"));
+            command.addAll(List.of("-hide_banner", "-loglevel", "error", "-y", "-f", "gdigrab",
+                    "-framerate", "30", "-draw_mouse", "1", "-offset_x", Integer.toString(display.x()),
+                    "-offset_y", Integer.toString(display.y()), "-video_size", display.width() + "x" + display.height(),
+                    "-i", "desktop"));
             command.addAll(List.of("-vf", "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2",
                     "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28", "-threads", "2", "-pix_fmt", "yuv420p", "-r", "30",
                     "-map", "0:v:0", "-an"));
@@ -354,6 +410,7 @@ public final class RecorderService {
         Path key = video.toAbsolutePath().normalize();
         Path thumb = thumbnail(video);
         if (Files.isRegularFile(thumb) && fileSize(thumb) > 0L) return;
+        if (thumbnailsFailed.contains(key)) return;
         if (!thumbnailsInProgress.add(key)) return;
         Thread worker = new Thread(() -> createThumbnail(video, key), "nexium-recording-thumbnail");
         worker.setDaemon(true);
@@ -362,23 +419,47 @@ public final class RecorderService {
 
     public static void regenerateThumbnail(Path video) {
         if (video == null) return;
+        Path key = video.toAbsolutePath().normalize();
+        thumbnailsFailed.remove(key);
         try { Files.deleteIfExists(thumbnail(video)); } catch (IOException ignored) {}
         ensureThumbnail(video);
     }
 
+    public static boolean thumbnailInProgress(Path video) {
+        return video != null && thumbnailsInProgress.contains(video.toAbsolutePath().normalize());
+    }
+
+    public static boolean thumbnailFailed(Path video) {
+        return video != null && thumbnailsFailed.contains(video.toAbsolutePath().normalize());
+    }
+
     private static void createThumbnail(Path video, Path key) {
         Path thumb = thumbnail(video);
-        Path temporary = thumb.resolveSibling(thumb.getFileName().toString().replace(".jpg", ".partial.jpg"));
+        Path temporary = thumb.resolveSibling(thumb.getFileName().toString().replace(".png", ".partial.png"));
         try {
             Files.deleteIfExists(temporary);
-            Process ffmpeg = new ProcessBuilder(ffmpegExe().toString(), "-hide_banner", "-loglevel", "error", "-y",
-                    "-i", video.toString(), "-map", "0:v:0", "-frames:v", "1", "-update", "1", "-q:v", "3", temporary.toString())
-                    .redirectErrorStream(true).start();
-            int result = ffmpeg.waitFor();
+            Process ffmpeg = new ProcessBuilder(ffmpegExe().toString(), "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                    "-i", video.toString(), "-map", "0:v:0", "-frames:v", "1", "-update", "1", "-f", "image2",
+                    "-vcodec", "png", temporary.toString()).redirectErrorStream(true).start();
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            Thread outputReader = new Thread(() -> {
+                try (InputStream stream = ffmpeg.getInputStream()) { stream.transferTo(output); }
+                catch (IOException ignored) {}
+            }, "nexium-thumbnail-diagnostics");
+            outputReader.setDaemon(true);
+            outputReader.start();
+            boolean ended = ffmpeg.waitFor(30, TimeUnit.SECONDS);
+            if (!ended) ffmpeg.destroyForcibly();
+            outputReader.join(1000L);
+            int result = ended ? ffmpeg.exitValue() : -1;
             if (result == 0 && fileSize(temporary) > 0L) {
                 Files.move(temporary, thumb, StandardCopyOption.REPLACE_EXISTING);
+                thumbnailsFailed.remove(key);
+            } else {
+                thumbnailsFailed.add(key);
             }
         } catch (Exception ignored) {
+            thumbnailsFailed.add(key);
         } finally {
             try { Files.deleteIfExists(temporary); } catch (IOException ignored) {}
             thumbnailsInProgress.remove(key);
@@ -415,14 +496,16 @@ public final class RecorderService {
         } catch (Exception error) { return 0L; }
     }
     public static Path thumbnail(Path video) {
-        return video.resolveSibling(video.getFileName().toString().replaceFirst("(?i)\\.mp4$", ".preview.jpg"));
+        return video.resolveSibling(video.getFileName().toString().replaceFirst("(?i)\\.mp4$", ".preview.png"));
     }
     public static void delete(Path video) {
         try {
             Files.deleteIfExists(video);
             Files.deleteIfExists(thumbnail(video));
+            Files.deleteIfExists(video.resolveSibling(video.getFileName().toString().replaceFirst("(?i)\\.mp4$", ".preview.jpg")));
             Files.deleteIfExists(video.resolveSibling(video.getFileName().toString().replaceFirst("(?i)\\.mp4$", ".jpg")));
             Files.deleteIfExists(video.resolveSibling(video.getFileName() + ".properties"));
+            thumbnailsFailed.remove(video.toAbsolutePath().normalize());
         } catch (IOException ignored) {}
     }
     public static void open(Path video) {

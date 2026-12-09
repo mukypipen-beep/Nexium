@@ -81,6 +81,14 @@ public final class RecorderScreen extends Screen {
 
     private void rebuildButtons() {
         clearWidgets();
+        List<RecorderService.CaptureDisplay> displays = RecorderService.captureDisplays();
+        String displayLabel = displays.isEmpty() ? "Экран недоступен"
+                : displays.get(RecorderService.selectedDisplayIndex()).label(RecorderService.selectedDisplayIndex(), displays.size());
+        int displayButtonWidth = Math.min(184, pw - 112);
+        addRenderableWidget(Button.builder(Component.literal(displayLabel), b -> {
+            RecorderService.nextCaptureDisplay();
+            rebuildButtons();
+        }).bounds(px + pw - displayButtonWidth - 14, py + 12, displayButtonWidth, 20).build());
         int gap = 8;
         int bw = Math.max(100, (pw - 32 - gap) / 2);
         int y = py + 48;
@@ -135,7 +143,7 @@ public final class RecorderScreen extends Screen {
         UiTheme.drawPanel(graphics, px, py, pw, ph);
         boolean shadow = !UiTheme.light();
         graphics.text(font, "NEXIUM", px + 18, py + 17, UiTheme.accent(), shadow);
-        graphics.text(font, "/ Записи экрана", px + 18 + font.width("NEXIUM") + 6, py + 17, UiTheme.muted(), shadow);
+        if (pw >= 510) graphics.text(font, "/ Записи экрана", px + 18 + font.width("NEXIUM") + 6, py + 17, UiTheme.muted(), shadow);
         graphics.fill(px + 12, py + 40, px + pw - 12, py + 41, UiTheme.sep());
 
         String state = switch (RecorderService.state()) {
@@ -179,7 +187,12 @@ public final class RecorderScreen extends Screen {
                 if (preview.pending != null && preview.id == null) upload(preview);
                 graphics.fill(x + 5, y + 5, x + 5 + thumbW, y + 5 + thumbH, 0xFF0B1018);
                 if (preview.id != null) drawPreview(graphics, preview, x + 5, y + 5, thumbW, thumbH);
-                else graphics.text(font, preview.failed ? "Нет превью" : "...", x + 20, y + 27, UiTheme.muted(), shadow);
+                else {
+                    String previewLabel = preview.failed ? "Повторить"
+                            : RecorderService.thumbnailInProgress(video) ? "Кадр…" : "…";
+                    graphics.text(font, previewLabel, x + 5 + (thumbW - font.width(previewLabel)) / 2,
+                            y + 27, preview.failed ? UiTheme.accent() : UiTheme.muted(), shadow);
+                }
 
                 int actionX = rowActionsX(x);
                 int actionWidth = 94;
@@ -242,7 +255,10 @@ public final class RecorderScreen extends Screen {
         if (preview.loading || preview.failed || preview.id != null) return;
         RecorderService.ensureThumbnail(video);
         Path image = RecorderService.thumbnail(video);
-        if (!Files.isRegularFile(image)) return;
+        if (!Files.isRegularFile(image)) {
+            preview.failed = RecorderService.thumbnailFailed(video);
+            return;
+        }
         preview.loading = true;
         loader.submit(() -> {
             try (InputStream in = Files.newInputStream(image)) {
@@ -354,6 +370,15 @@ public final class RecorderScreen extends Screen {
                 int x = px + 18;
                 int rowY = listTop + index * ROW_H - scroll;
                 int actionX = rowActionsX(x);
+                Preview preview = previews.computeIfAbsent(video, p -> new Preview());
+                if (preview.failed && event.x() >= x + 5 && event.x() < x + 97
+                        && event.y() >= rowY + 5 && event.y() < rowY + 57) {
+                    RecorderService.regenerateThumbnail(video);
+                    preview.failed = false;
+                    preview.loading = false;
+                    preview.failures = 0;
+                    return true;
+                }
                 if (event.x() >= actionX && event.x() < actionX + 94
                         && event.y() >= rowY + 5 && event.y() < rowY + 23) {
                     copyRecording(video);
