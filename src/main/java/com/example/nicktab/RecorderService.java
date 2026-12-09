@@ -33,8 +33,9 @@ import java.util.zip.ZipInputStream;
 /** Local Windows screen recorder backed by a privately installed FFmpeg build. */
 public final class RecorderService {
     public enum State { IDLE, INSTALLING, RECORDING, PAUSED, STOPPING, ERROR }
+    private enum CaptureMode { DESKTOP_DUPLICATION, GDI }
     private record VideoEncoder(String name, List<String> options, boolean hardware) {}
-    public record CaptureDisplay(String name, int x, int y, int width, int height) {
+    public record CaptureDisplay(String name, int x, int y, int width, int height, int outputIndex) {
         public String label(int index, int total) {
             return "Экран " + (index + 1) + "/" + total + " · " + width + "×" + height;
         }
@@ -55,6 +56,7 @@ public final class RecorderService {
     private static final AtomicBoolean installing = new AtomicBoolean();
     private static final AtomicBoolean encoderPreparing = new AtomicBoolean();
     private static volatile VideoEncoder selectedEncoder;
+    private static volatile CaptureMode selectedCaptureMode;
     private static final Set<Path> thumbnailsInProgress = ConcurrentHashMap.newKeySet();
     private static final Set<Path> thumbnailsFailed = ConcurrentHashMap.newKeySet();
     private static volatile int selectedDisplayIndex;
@@ -85,10 +87,10 @@ public final class RecorderService {
             if (monitors == null || monitors.limit() == 0) return fallbackDisplay();
             List<CaptureDisplay> result = new ArrayList<>();
             long primary = GLFW.glfwGetPrimaryMonitor();
-            if (primary != 0L) addDisplay(result, primary);
+            if (primary != 0L) addDisplay(result, primary, monitorIndex(monitors, primary));
             for (int i = 0; i < monitors.limit(); i++) {
                 long monitor = monitors.get(i);
-                if (monitor != primary) addDisplay(result, monitor);
+                if (monitor != primary) addDisplay(result, monitor, i);
             }
             return result.isEmpty() ? fallbackDisplay() : result;
         } catch (Throwable ignored) {
@@ -96,7 +98,12 @@ public final class RecorderService {
         }
     }
 
-    private static void addDisplay(List<CaptureDisplay> result, long monitor) {
+    private static int monitorIndex(PointerBuffer monitors, long monitor) {
+        for (int i = 0; i < monitors.limit(); i++) if (monitors.get(i) == monitor) return i;
+        return 0;
+    }
+
+    private static void addDisplay(List<CaptureDisplay> result, long monitor, int outputIndex) {
         GLFWVidMode mode = GLFW.glfwGetVideoMode(monitor);
         if (mode == null) return;
         try (MemoryStack stack = MemoryStack.stackPush()) {
@@ -105,7 +112,7 @@ public final class RecorderService {
             GLFW.glfwGetMonitorPos(monitor, x, y);
             String name = GLFW.glfwGetMonitorName(monitor);
             result.add(new CaptureDisplay(name == null ? "Экран" : name,
-                    x.get(0), y.get(0), Math.max(1, mode.width()), Math.max(1, mode.height())));
+                    x.get(0), y.get(0), Math.max(1, mode.width()), Math.max(1, mode.height()), outputIndex));
         }
     }
 
@@ -113,9 +120,9 @@ public final class RecorderService {
         try {
             var window = Minecraft.getInstance().getWindow();
             return List.of(new CaptureDisplay("Окно игры", 0, 0,
-                    Math.max(1, window.getWidth()), Math.max(1, window.getHeight())));
+                    Math.max(1, window.getWidth()), Math.max(1, window.getHeight()), 0));
         } catch (Throwable ignored) {
-            return List.of(new CaptureDisplay("Основной экран", 0, 0, 1280, 720));
+            return List.of(new CaptureDisplay("Основной экран", 0, 0, 1280, 720, 0));
         }
     }
 
@@ -271,25 +278,62 @@ public final class RecorderService {
         }
         CaptureDisplay display = displays.get(Math.min(selectedDisplayIndex(), displays.size() - 1));
         VideoEncoder cached = selectedEncoder;
-        if (cached != null) {
-            startProcess(display, cached);
+        CaptureMode cachedCapture = selectedCaptureMode;
+        if (cached != null && cachedCapture != null) {
+            startProcess(display, cached, cachedCapture);
             return;
         }
         if (!encoderPreparing.compareAndSet(false, true)) return;
         state = State.INSTALLING;
-        message = "Проверяю аппаратное кодирование...";
+        message = "Подбираю режим захвата и кодирования...";
         Thread probe = new Thread(() -> {
+            CaptureMode captureMode = testDesktopDuplication(display)
+                    ? CaptureMode.DESKTOP_DUPLICATION : CaptureMode.GDI;
             VideoEncoder encoder = chooseEncoder();
             MinecraftExecutor.execute(() -> {
                 encoderPreparing.set(false);
                 selectedEncoder = encoder;
+                selectedCaptureMode = captureMode;
                 message = encoder.hardware() ? "Аппаратное кодирование: " + encoder.name()
                         : "Программное кодирование";
-                startProcess(display, encoder);
+                startProcess(display, encoder, captureMode);
             });
         }, "nexium-recorder-encoder-check");
         probe.setDaemon(true);
         probe.start();
+    }
+
+    private static boolean testDesktopDuplication(CaptureDisplay display) {
+        List<String> command = List.of(ffmpegExe().toString(), "-hide_banner", "-loglevel", "verbose",
+                "-f", "lavfi", "-i", "ddagrab=output_idx=" + display.outputIndex() + ":framerate=60:draw_mouse=1",
+                "-frames:v", "1", "-vf", "hwdownload,format=bgra", "-f", "null", "-");
+        Process test = null;
+        try {
+            test = new ProcessBuilder(command).redirectErrorStream(true).start();
+            Process active = test;
+            ByteArrayOutputStream logBytes = new ByteArrayOutputStream();
+            Thread reader = new Thread(() -> {
+                try (InputStream stream = active.getInputStream()) { stream.transferTo(logBytes); }
+                catch (IOException ignored) {}
+            }, "nexium-recorder-capture-check-log");
+            reader.setDaemon(true);
+            reader.start();
+            if (!test.waitFor(4L, TimeUnit.SECONDS)) {
+                test.destroyForcibly();
+                return false;
+            }
+            reader.join(500L);
+            if (test.exitValue() != 0) return false;
+            String log = logBytes.toString(StandardCharsets.UTF_8);
+            java.util.regex.Matcher dimensions = java.util.regex.Pattern
+                    .compile("(?i)opened dxgi output \\d+ with dimensions (\\d+)x(\\d+)").matcher(log);
+            return dimensions.find()
+                    && Integer.parseInt(dimensions.group(1)) == display.width()
+                    && Integer.parseInt(dimensions.group(2)) == display.height();
+        } catch (Exception ignored) {
+            if (test != null) test.destroyForcibly();
+            return false;
+        }
     }
 
     private static VideoEncoder chooseEncoder() {
@@ -309,7 +353,7 @@ public final class RecorderService {
 
     private static boolean testEncoder(VideoEncoder encoder) {
         List<String> command = new ArrayList<>(List.of(ffmpegExe().toString(), "-hide_banner", "-loglevel", "error",
-                "-f", "lavfi", "-i", "color=c=black:s=320x240:r=30", "-frames:v", "2", "-an"));
+                        "-f", "lavfi", "-i", "color=c=black:s=320x240:r=60", "-frames:v", "2", "-an"));
         command.addAll(encoder.options());
         command.addAll(List.of("-pix_fmt", "yuv420p", "-f", "null", "-"));
         Process test = null;
@@ -327,7 +371,7 @@ public final class RecorderService {
         }
     }
 
-    private static void startProcess(CaptureDisplay display, VideoEncoder encoder) {
+    private static void startProcess(CaptureDisplay display, VideoEncoder encoder, CaptureMode captureMode) {
         try {
             long used = usedBytes();
             if (used >= LIMIT_BYTES) {
@@ -340,14 +384,25 @@ public final class RecorderService {
             int outputHeight = Math.max(2, ((int) Math.floor(display.height() * scale)) & ~1);
             List<String> command = new ArrayList<>();
             command.add(ffmpegExe().toString());
-            command.addAll(List.of("-hide_banner", "-loglevel", "error", "-y", "-f", "gdigrab",
-                    "-framerate", "30", "-draw_mouse", "1", "-offset_x", Integer.toString(display.x()),
-                    "-offset_y", Integer.toString(display.y()), "-video_size", display.width() + "x" + display.height(),
-                    "-i", "desktop"));
-            command.addAll(List.of("-vf", "scale=" + outputWidth + ":" + outputHeight + ":flags=bicubic"));
+            command.addAll(List.of("-hide_banner", "-loglevel", "error", "-y"));
+            if (captureMode == CaptureMode.DESKTOP_DUPLICATION) {
+                command.addAll(List.of("-f", "lavfi", "-i", "ddagrab=output_idx=" + display.outputIndex()
+                        + ":framerate=60:draw_mouse=1"));
+            } else {
+                command.addAll(List.of("-f", "gdigrab", "-framerate", "60", "-draw_mouse", "1",
+                        "-offset_x", Integer.toString(display.x()), "-offset_y", Integer.toString(display.y()),
+                        "-video_size", display.width() + "x" + display.height(), "-i", "desktop"));
+            }
+            String scaleFilter = "scale=" + outputWidth + ":" + outputHeight + ":flags=bicubic";
+            boolean nativeHardwareFrames = captureMode == CaptureMode.DESKTOP_DUPLICATION && encoder.hardware()
+                    && outputWidth == display.width() && outputHeight == display.height();
+            if (!nativeHardwareFrames) {
+                command.addAll(List.of("-vf", captureMode == CaptureMode.DESKTOP_DUPLICATION
+                        ? "hwdownload,format=bgra," + scaleFilter : scaleFilter));
+            }
             command.addAll(encoder.options());
-            command.addAll(List.of("-pix_fmt", "yuv420p", "-r", "30",
-                    "-map", "0:v:0", "-an"));
+            if (!nativeHardwareFrames) command.addAll(List.of("-pix_fmt", "yuv420p"));
+            command.addAll(List.of("-r", "60", "-map", "0:v:0", "-an"));
             command.addAll(List.of("-movflags", "+faststart", output.toString()));
             ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true);
             process = builder.start();

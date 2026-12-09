@@ -147,7 +147,7 @@ public final class RecorderScreen extends Screen {
         graphics.fill(px + 12, py + 40, px + pw - 12, py + 41, UiTheme.sep());
 
         String state = switch (RecorderService.state()) {
-            case INSTALLING -> RecorderService.message();
+            case INSTALLING -> "";
             case RECORDING -> "Идёт запись · " + RecorderService.formatDuration(RecorderService.elapsedMillis());
             case PAUSED -> "Пауза · " + RecorderService.formatDuration(RecorderService.elapsedMillis());
             case STOPPING -> "Сохранение видео...";
