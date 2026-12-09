@@ -94,7 +94,10 @@ public final class RecorderService {
             } catch (Exception error) {
                 installing.set(false);
                 state = State.ERROR;
-                message = "Не удалось загрузить FFmpeg: " + error.getClass().getSimpleName();
+                String detail = error.getMessage();
+                if (detail == null || detail.isBlank()) detail = error.getClass().getSimpleName();
+                if (detail.length() > 150) detail = detail.substring(0, 147) + "...";
+                message = "Ошибка FFmpeg: " + detail;
             }
         }, "nexium-ffmpeg-installer");
         worker.setDaemon(true);
@@ -102,64 +105,85 @@ public final class RecorderService {
     }
 
     private static void installFfmpeg() throws Exception {
+        String stage = "подготовка папки";
         Path root = ffmpegDir().getParent();
-        Files.createDirectories(ffmpegDir());
         Path archive = root.resolve("ffmpeg-download.zip");
-        var client = java.net.http.HttpClient.newBuilder()
-                .followRedirects(java.net.http.HttpClient.Redirect.NORMAL)
-                .connectTimeout(Duration.ofSeconds(25)).build();
-        var request = java.net.http.HttpRequest.newBuilder(java.net.URI.create(FFMPEG_URL))
-                .timeout(Duration.ofMinutes(5)).header("User-Agent", "Nexium-Recorder").GET().build();
-        var response = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofFile(archive));
-        if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IOException("FFmpeg download HTTP " + response.statusCode());
-        }
-
-        var checksumRequest = java.net.http.HttpRequest.newBuilder(java.net.URI.create(FFMPEG_URL + ".sha256"))
-                .timeout(Duration.ofSeconds(30)).header("User-Agent", "Nexium-Recorder").GET().build();
-        var checksumResponse = client.send(checksumRequest,
-                java.net.http.HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        if (checksumResponse.statusCode() < 200 || checksumResponse.statusCode() >= 300) {
-            throw new IOException("FFmpeg checksum HTTP " + checksumResponse.statusCode());
-        }
-        String expectedHash = checksumResponse.body().trim().split("\\s+")[0].toLowerCase(Locale.ROOT);
-        var digest = java.security.MessageDigest.getInstance("SHA-256");
-        try (InputStream check = Files.newInputStream(archive)) {
-            byte[] buffer = new byte[64 * 1024];
-            int count;
-            while ((count = check.read(buffer)) >= 0) {
-                if (count > 0) digest.update(buffer, 0, count);
-            }
-        }
-        String actualHash = java.util.HexFormat.of().formatHex(digest.digest());
-        if (!actualHash.equals(expectedHash)) {
+        try {
+            Files.createDirectories(ffmpegDir());
             Files.deleteIfExists(archive);
-            throw new IOException("FFmpeg archive checksum mismatch");
-        }
 
-        boolean found = false;
-        try (InputStream in = Files.newInputStream(archive); ZipInputStream zip = new ZipInputStream(in)) {
-            ZipEntry entry;
-            while ((entry = zip.getNextEntry()) != null) {
-                String name = entry.getName().replace('\\', '/');
-                int bin = name.indexOf("/bin/");
-                if (bin >= 0 && !entry.isDirectory()) {
-                    String relative = name.substring(bin + 5);
-                    if (!relative.isBlank() && !relative.contains("..") && !relative.contains("/")) {
-                        Path out = ffmpegDir().resolve(relative);
-                        Files.copy(zip, out, StandardCopyOption.REPLACE_EXISTING);
-                        if (relative.equalsIgnoreCase("ffmpeg.exe")) found = true;
-                    }
-                } else if (!entry.isDirectory() && name.toLowerCase(Locale.ROOT).endsWith("license.txt")) {
-                    Path license = root.resolve("FFmpeg-LICENSE.txt");
-                    Files.copy(zip, license, StandardCopyOption.REPLACE_EXISTING);
-                }
-                zip.closeEntry();
+            stage = "загрузка архива";
+            var client = java.net.http.HttpClient.newBuilder()
+                    .followRedirects(java.net.http.HttpClient.Redirect.NORMAL)
+                    .connectTimeout(Duration.ofSeconds(25)).build();
+            var request = java.net.http.HttpRequest.newBuilder(java.net.URI.create(FFMPEG_URL))
+                    .timeout(Duration.ofMinutes(5)).header("User-Agent", "Nexium-Recorder").GET().build();
+            var response = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofFile(
+                    archive, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE));
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw new IOException("HTTP " + response.statusCode());
             }
+
+            stage = "получение SHA-256";
+            var checksumRequest = java.net.http.HttpRequest.newBuilder(java.net.URI.create(FFMPEG_URL + ".sha256"))
+                    .timeout(Duration.ofSeconds(30)).header("User-Agent", "Nexium-Recorder").GET().build();
+            var checksumResponse = client.send(checksumRequest,
+                    java.net.http.HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (checksumResponse.statusCode() < 200 || checksumResponse.statusCode() >= 300) {
+                throw new IOException("SHA-256 HTTP " + checksumResponse.statusCode());
+            }
+            String checksumText = checksumResponse.body().trim();
+            String expectedHash = checksumText.isEmpty() ? "" : checksumText.split("\\s+")[0].toLowerCase(Locale.ROOT);
+            if (!expectedHash.matches("[0-9a-f]{64}")) {
+                throw new IOException("сервер вернул некорректную контрольную сумму");
+            }
+
+            stage = "проверка архива";
+            var digest = java.security.MessageDigest.getInstance("SHA-256");
+            try (InputStream check = Files.newInputStream(archive)) {
+                byte[] buffer = new byte[64 * 1024];
+                int count;
+                while ((count = check.read(buffer)) >= 0) {
+                    if (count > 0) digest.update(buffer, 0, count);
+                }
+            }
+            String actualHash = java.util.HexFormat.of().formatHex(digest.digest());
+            if (!actualHash.equals(expectedHash)) {
+                throw new IOException("контрольная сумма архива не совпала");
+            }
+
+            stage = "распаковка архива";
+            boolean found = false;
+            try (InputStream in = Files.newInputStream(archive); ZipInputStream zip = new ZipInputStream(in)) {
+                ZipEntry entry;
+                while ((entry = zip.getNextEntry()) != null) {
+                    String name = entry.getName().replace('\\\\', '/');
+                    int bin = name.indexOf("/bin/");
+                    if (bin >= 0 && !entry.isDirectory()) {
+                        String relative = name.substring(bin + 5);
+                        if (!relative.isBlank() && !relative.contains("..") && !relative.contains("/")) {
+                            Path out = ffmpegDir().resolve(relative);
+                            Files.copy(zip, out, StandardCopyOption.REPLACE_EXISTING);
+                            if (relative.equalsIgnoreCase("ffmpeg.exe")) found = true;
+                        }
+                    } else if (!entry.isDirectory() && name.toLowerCase(Locale.ROOT).endsWith("license.txt")) {
+                        Path license = root.resolve("FFmpeg-LICENSE.txt");
+                        Files.copy(zip, license, StandardCopyOption.REPLACE_EXISTING);
+                    }
+                    zip.closeEntry();
+                }
+            }
+            if (!found || !Files.isRegularFile(ffmpegExe())) {
+                throw new IOException("в архиве не найден ffmpeg.exe");
+            }
+        } catch (Exception error) {
+            String detail = error.getMessage();
+            if (detail == null || detail.isBlank()) detail = error.getClass().getSimpleName();
+            if (error instanceof InterruptedException) Thread.currentThread().interrupt();
+            throw new IOException(stage + ": " + detail, error);
         } finally {
             Files.deleteIfExists(archive);
         }
-        if (!found || !Files.isRegularFile(ffmpegExe())) throw new IOException("ffmpeg.exe not found in archive");
     }
 
     private static void startProcess() {
