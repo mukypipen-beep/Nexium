@@ -8,6 +8,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
+import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -110,8 +111,8 @@ public final class RecorderPlayerScreen extends Screen {
                     RecorderService.ffmpegExecutable().toString(), "-hide_banner", "-loglevel", "error",
                     "-threads", "1", "-re", "-ss", String.format(java.util.Locale.ROOT, "%.3f", seekSeconds),
                     "-i", video.toAbsolutePath().toString(), "-map", "0:v:0", "-an",
-                    "-vf", "fps=15,scale=1280:720:force_original_aspect_ratio=decrease",
-                    "-f", "image2pipe", "-vcodec", "png", "pipe:1");
+                    "-vf", "fps=20,scale=960:540:force_original_aspect_ratio=decrease",
+                    "-f", "image2pipe", "-vcodec", "png", "-compression_level", "1", "pipe:1");
             Process active = new ProcessBuilder(command)
                     .redirectError(ProcessBuilder.Redirect.DISCARD).start();
             process = active;
@@ -126,7 +127,7 @@ public final class RecorderPlayerScreen extends Screen {
     }
 
     private void readFrames(Process active, int run) {
-        try (InputStream input = active.getInputStream()) {
+        try (InputStream input = new BufferedInputStream(active.getInputStream(), 64 * 1024)) {
             ByteArrayOutputStream frame = null;
             long signatureWindow = 0L;
             int headerBytes = 0;
@@ -134,8 +135,11 @@ public final class RecorderPlayerScreen extends Screen {
             int chunkType = 0;
             long chunkRemaining = 0L;
             boolean sawFrame = false;
-            int value;
-            while ((value = input.read()) != -1 && run == generation) {
+            byte[] readBuffer = new byte[64 * 1024];
+            int read;
+            while ((read = input.read(readBuffer)) != -1 && run == generation) {
+                for (int offset = 0; offset < read && run == generation; offset++) {
+                int value = readBuffer[offset] & 0xFF;
                 if (frame == null) {
                     signatureWindow = (signatureWindow << 8) | (value & 0xFFL);
                     if (signatureWindow == PNG_SIGNATURE) {
@@ -169,6 +173,7 @@ public final class RecorderPlayerScreen extends Screen {
                 if (frame != null && frame.size() > 16 * 1024 * 1024) {
                     frame = null;
                     error = "Кадр видео слишком большой";
+                }
                 }
             }
             int exit = active.waitFor();
