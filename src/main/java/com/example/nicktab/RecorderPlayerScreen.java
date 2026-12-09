@@ -127,6 +127,7 @@ public final class RecorderPlayerScreen extends Screen {
             if (texture == null) {
                 NativeImage image = new NativeImage(NativeImage.Format.RGBA, playback.width(), playback.height(), false);
                 texture = new DynamicTexture((Supplier<String>) () -> "nexium-video-player", image);
+                makeSmooth(texture);
                 textureId = Identifier.fromNamespaceAndPath("nicktab", "video/player_" + System.identityHashCode(this));
                 Minecraft.getInstance().getTextureManager().register(textureId, texture);
             }
@@ -140,6 +141,28 @@ public final class RecorderPlayerScreen extends Screen {
             textureError = "Ошибка текстуры: " + shortError(error);
         } finally {
             playback.recycle(frame);
+        }
+    }
+
+    /** Enable linear filtering so the video scales smoothly in the GUI. */
+    private static void makeSmooth(DynamicTexture texture) {
+        for (Method method : texture.getClass().getMethods()) {
+            if (!method.getName().equals("setFilter")) continue;
+            Class<?>[] types = method.getParameterTypes();
+            Object[] args = new Object[types.length];
+            boolean usable = true;
+            for (int i = 0; i < types.length; i++) {
+                if (types[i] == boolean.class) args[i] = i == 0;
+                else if (types[i].isEnum()) {
+                    for (Object value : types[i].getEnumConstants()) {
+                        if (((Enum<?>) value).name().equals("LINEAR")) { args[i] = value; break; }
+                    }
+                    usable &= args[i] != null;
+                } else usable = false;
+            }
+            if (!usable) continue;
+            try { method.invoke(texture, args); return; }
+            catch (Throwable ignored) { /* try another compatible overload */ }
         }
     }
 
@@ -339,10 +362,10 @@ public final class RecorderPlayerScreen extends Screen {
                     requestedSeekMillis = -1L;
                 }
                 ListBuilder args = new ListBuilder(RecorderService.ffmpegExecutable().toString())
-                        .add("-hide_banner", "-loglevel", "error", "-nostdin", "-threads", "2");
+                        .add("-hide_banner", "-loglevel", "error", "-nostdin", "-threads", "0");
                 if (seek > 0L) args.add("-ss", String.format(java.util.Locale.ROOT, "%.3f", seek / 1000.0));
                 args.add("-re", "-i", video.toAbsolutePath().toString(), "-map", "0:v:0", "-an", "-sn", "-dn",
-                        "-vf", "scale=" + width + ":" + height + ":flags=bilinear", "-fps_mode", "passthrough",
+                        "-vf", "scale=" + width + ":" + height + ":flags=bicubic", "-fps_mode", "passthrough",
                         "-c:v", "rawvideo", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1");
                 Process active = new ProcessBuilder(args.values()).start();
                 process = active;
@@ -362,10 +385,6 @@ public final class RecorderPlayerScreen extends Screen {
                             availableFrames.offer(frame);
                             ended = true;
                             break;
-                        }
-                        // Screen recordings are opaque; normalize alpha in case a decoder leaves it unset.
-                        for (int alpha = 3; alpha < frame.pixels.length; alpha += 4) {
-                            frame.pixels[alpha] = (byte) 0xFF;
                         }
                         frame.number = frameNumber++;
                         decodedFrames++;
