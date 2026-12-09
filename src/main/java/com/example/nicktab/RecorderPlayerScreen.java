@@ -23,7 +23,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -246,7 +245,7 @@ public final class RecorderPlayerScreen extends Screen {
         private final int maxWidth, maxHeight;
         private final Object control = new Object();
         private final ArrayBlockingQueue<Frame> availableFrames = new ArrayBlockingQueue<>(3);
-        private final AtomicReference<Frame> newestFrame = new AtomicReference<>();
+        private final ArrayBlockingQueue<Frame> decodedFramesQueue = new ArrayBlockingQueue<>(3);
         private volatile Process process;
         private volatile Thread worker;
         private volatile boolean stopped;
@@ -261,6 +260,10 @@ public final class RecorderPlayerScreen extends Screen {
         private volatile long decodedFrames;
         private final long startedAt = System.currentTimeMillis();
         private long requestedSeekMillis = 0L;
+        private long playbackStartNanos;
+        private long playbackStartFrame;
+        private long pausedAtNanos;
+        private long accumulatedPauseNanos;
 
         private static final class Frame {
             private final byte[] pixels;
@@ -304,10 +307,16 @@ public final class RecorderPlayerScreen extends Screen {
                     requestedSeekMillis = 0L;
                     finished = false;
                     positionMillis = 0L;
+                    resetClockAndFrames();
                     Process current = process;
                     if (current != null) current.destroyForcibly();
                 } else {
                     paused = !paused;
+                    if (paused) {
+                        pausedAtNanos = System.nanoTime();
+                    } else if (playbackStartNanos != 0L) {
+                        accumulatedPauseNanos += System.nanoTime() - pausedAtNanos;
+                    }
                 }
                 control.notifyAll();
             }
@@ -318,13 +327,46 @@ public final class RecorderPlayerScreen extends Screen {
                 requestedSeekMillis = Math.max(0L, Math.min(durationMillis, millis));
                 positionMillis = requestedSeekMillis;
                 finished = false;
+                resetClockAndFrames();
                 Process current = process;
                 if (current != null) current.destroyForcibly();
                 control.notifyAll();
             }
         }
 
-        private Frame takeNewestFrame() { return newestFrame.getAndSet(null); }
+        private Frame takeNewestFrame() {
+            synchronized (control) {
+                Frame first = decodedFramesQueue.peek();
+                if (first == null) return null;
+                long now = paused ? pausedAtNanos : System.nanoTime();
+                if (playbackStartNanos == 0L) {
+                    playbackStartNanos = now;
+                    playbackStartFrame = first.number;
+                    accumulatedPauseNanos = 0L;
+                }
+                long elapsed = Math.max(0L, now - playbackStartNanos - accumulatedPauseNanos);
+                long targetFrame = playbackStartFrame + (long) Math.floor(elapsed * fps / 1_000_000_000.0);
+                Frame selected = null;
+                Frame candidate;
+                while ((candidate = decodedFramesQueue.peek()) != null && candidate.number <= targetFrame) {
+                    decodedFramesQueue.poll();
+                    if (selected != null) availableFrames.offer(selected);
+                    selected = candidate;
+                }
+                if (selected != null) positionMillis = (long) (selected.number * 1000.0 / fps);
+                return selected;
+            }
+        }
+
+        private void resetClockAndFrames() {
+            playbackStartNanos = 0L;
+            playbackStartFrame = 0L;
+            pausedAtNanos = paused ? System.nanoTime() : 0L;
+            accumulatedPauseNanos = 0L;
+            Frame frame;
+            while ((frame = decodedFramesQueue.poll()) != null) availableFrames.offer(frame);
+        }
+
         private void recycle(Frame frame) { if (frame != null) availableFrames.offer(frame); }
 
         private void decode() {
@@ -364,7 +406,7 @@ public final class RecorderPlayerScreen extends Screen {
                 ListBuilder args = new ListBuilder(RecorderService.ffmpegExecutable().toString())
                         .add("-hide_banner", "-loglevel", "error", "-nostdin", "-threads", "0");
                 if (seek > 0L) args.add("-ss", String.format(java.util.Locale.ROOT, "%.3f", seek / 1000.0));
-                args.add("-re", "-i", video.toAbsolutePath().toString(), "-map", "0:v:0", "-an", "-sn", "-dn",
+                args.add("-i", video.toAbsolutePath().toString(), "-map", "0:v:0", "-an", "-sn", "-dn",
                         "-vf", "scale=" + width + ":" + height + ":flags=bicubic", "-fps_mode", "passthrough",
                         "-c:v", "rawvideo", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1");
                 Process active = new ProcessBuilder(args.values()).start();
@@ -376,7 +418,6 @@ public final class RecorderPlayerScreen extends Screen {
                 int exitCode = -1;
                 try (DataInputStream input = new DataInputStream(active.getInputStream())) {
                     while (!stopped && process == active) {
-                        if (!awaitPlayback(active, frameNumber == Math.round(seek * fps / 1000.0))) break;
                         Frame frame = availableFrames.poll(250L, TimeUnit.MILLISECONDS);
                         if (frame == null) continue;
                         try {
@@ -387,10 +428,15 @@ public final class RecorderPlayerScreen extends Screen {
                             break;
                         }
                         frame.number = frameNumber++;
+                        boolean queued = false;
+                        while (!stopped && process == active && !queued) {
+                            queued = decodedFramesQueue.offer(frame, 100L, TimeUnit.MILLISECONDS);
+                        }
+                        if (!queued) {
+                            availableFrames.offer(frame);
+                            break;
+                        }
                         decodedFrames++;
-                        positionMillis = (long) (frame.number * 1000.0 / fps);
-                        Frame replaced = newestFrame.getAndSet(frame);
-                        if (replaced != null) availableFrames.offer(replaced);
                     }
                 } finally {
                     if (process == active) process = null;
@@ -412,13 +458,6 @@ public final class RecorderPlayerScreen extends Screen {
                         positionMillis = durationMillis;
                     }
                 }
-            }
-        }
-
-        private boolean awaitPlayback(Process active, boolean firstFrame) throws InterruptedException {
-            synchronized (control) {
-                while (!stopped && process == active && paused && !firstFrame && requestedSeekMillis < 0L) control.wait(100L);
-                return !stopped && process == active && requestedSeekMillis < 0L;
             }
         }
 
@@ -468,12 +507,11 @@ public final class RecorderPlayerScreen extends Screen {
         private void close() {
             synchronized (control) {
                 stopped = true;
+                resetClockAndFrames();
                 control.notifyAll();
             }
             Process current = process;
             if (current != null) current.destroyForcibly();
-            Frame last = newestFrame.getAndSet(null);
-            recycle(last);
             Thread thread = worker;
             if (thread != null) thread.interrupt();
         }
