@@ -180,21 +180,29 @@ public final class RecorderScreen extends Screen {
                 if (preview.id != null) drawPreview(graphics, preview, x + 5, y + 5, thumbW, thumbH);
                 else graphics.text(font, preview.failed ? "Нет превью" : "...", x + 20, y + 27, UiTheme.muted(), shadow);
 
-                int copyX = x + pw - 62;
-                drawCopyIcon(graphics, copyX, y + 8, mouseX >= copyX && mouseX < copyX + 14
-                        && mouseY >= y + 8 && mouseY < y + 22);
+                int actionX = x + pw - 112;
+                int actionWidth = 94;
+                int buttonColor = mouseX >= actionX && mouseX < actionX + actionWidth
+                        && mouseY >= y + 5 && mouseY < y + 23
+                        ? (UiTheme.light() ? 0xFFB9C2D6 : 0xFF46566B)
+                        : (UiTheme.light() ? 0xFFD4DAE8 : 0xFF273345);
+                graphics.fill(actionX, y + 5, actionX + actionWidth, y + 23, buttonColor);
+                String copyLabel = "Копировать";
+                graphics.text(font, copyLabel, actionX + (actionWidth - font.width(copyLabel)) / 2,
+                        y + 10, UiTheme.text(), shadow);
                 String name = video.getFileName().toString().replace(".mp4", "");
                 String date = DATE.format(Instant.ofEpochMilli(modified(video)).atZone(ZoneId.systemDefault()));
                 String details = date + " · " + RecorderService.formatDuration(RecorderService.durationMillis(video))
                         + " · " + RecorderService.formatBytes(size(video));
                 int tx = x + 106;
-                graphics.text(font, name, tx, y + 10, UiTheme.text(), shadow);
-                graphics.text(font, details, tx, y + 27, UiTheme.muted(), shadow);
+                int textWidth = Math.max(20, actionX - tx - 8);
+                graphics.text(font, trimToWidth(name, textWidth), tx, y + 10, UiTheme.text(), shadow);
+                graphics.text(font, trimToWidth(details, textWidth), tx, y + 27, UiTheme.muted(), shadow);
                 String open = "Открыть";
-                graphics.text(font, open, x + pw - 118, y + 10, UiTheme.accent(), shadow);
+                graphics.text(font, open, actionX, y + 33, UiTheme.accent(), shadow);
                 String del = confirmDelete != null && confirmDelete.equals(video) && System.currentTimeMillis() < confirmUntil
                         ? "Удалить?" : "Удалить";
-                graphics.text(font, del, x + pw - 118, y + 31, del.endsWith("?") ? 0xFFFF7777 : UiTheme.muted(), shadow);
+                graphics.text(font, del, actionX + 52, y + 33, del.endsWith("?") ? 0xFFFF7777 : UiTheme.muted(), shadow);
             }
             graphics.disableScissor();
         }
@@ -283,14 +291,13 @@ public final class RecorderScreen extends Screen {
         }
     }
 
-    private void drawCopyIcon(GuiGraphicsExtractor graphics, int x, int y, boolean hover) {
-        int bg = UiTheme.light() ? (hover ? 0xFFB9C2D6 : 0xFFD4DAE8) : (hover ? 0xFF46566B : 0xFF273345);
-        int ic = UiTheme.light() ? (hover ? 0xFF1B2230 : 0xFF4A5568) : (hover ? 0xFFFFFFFF : 0xFFC4CBD6);
-        graphics.fill(x, y, x + 14, y + 14, bg);
-        graphics.fill(x + 5, y + 2, x + 11, y + 9, ic);
-        graphics.fill(x + 6, y + 3, x + 10, y + 8, bg);
-        graphics.fill(x + 3, y + 5, x + 9, y + 12, ic);
-        graphics.fill(x + 4, y + 6, x + 8, y + 11, bg);
+    private String trimToWidth(String value, int maxWidth) {
+        String ellipsis = "…";
+        if (font.width(value) <= maxWidth) return value;
+        while (!value.isEmpty() && font.width(value + ellipsis) > maxWidth) {
+            value = value.substring(0, value.length() - 1);
+        }
+        return value.isEmpty() ? "" : value + ellipsis;
     }
 
     private void copyRecording(Path video) {
@@ -336,17 +343,19 @@ public final class RecorderScreen extends Screen {
                 Path video = videos.get(index);
                 int x = px + 18;
                 int rowY = listTop + index * ROW_H - scroll;
-                int copyX = x + pw - 62;
-                if (event.x() >= copyX && event.x() < copyX + 14
-                        && event.y() >= rowY + 8 && event.y() < rowY + 22) {
+                int actionX = x + pw - 112;
+                if (event.x() >= actionX && event.x() < actionX + 94
+                        && event.y() >= rowY + 5 && event.y() < rowY + 23) {
                     copyRecording(video);
                     return true;
                 }
-                if (event.x() >= x + pw - 128 && event.x() < x + pw - 42) {
-                    if (event.y() <= rowY + 29) {
-                        RecorderService.open(video);
-                        return true;
-                    }
+                if (event.y() >= rowY + 28 && event.y() < rowY + 54
+                        && event.x() >= actionX && event.x() < actionX + 50) {
+                    RecorderService.open(video);
+                    return true;
+                }
+                if (event.y() >= rowY + 28 && event.y() < rowY + 54
+                        && event.x() >= actionX + 52 && event.x() < actionX + 94) {
                     if (confirmDelete != null && confirmDelete.equals(video)
                             && System.currentTimeMillis() < confirmUntil) {
                         RecorderService.delete(video);
