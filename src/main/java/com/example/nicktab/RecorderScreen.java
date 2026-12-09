@@ -180,7 +180,7 @@ public final class RecorderScreen extends Screen {
                 if (preview.id != null) drawPreview(graphics, preview, x + 5, y + 5, thumbW, thumbH);
                 else graphics.text(font, preview.failed ? "Нет превью" : "...", x + 20, y + 27, UiTheme.muted(), shadow);
 
-                int actionX = x + pw - 112;
+                int actionX = rowActionsX(x);
                 int actionWidth = 94;
                 int buttonColor = mouseX >= actionX && mouseX < actionX + actionWidth
                         && mouseY >= y + 5 && mouseY < y + 23
@@ -300,6 +300,11 @@ public final class RecorderScreen extends Screen {
         return value.isEmpty() ? "" : value + ellipsis;
     }
 
+    private int rowActionsX(int rowX) {
+        int shiftLeft = Math.min(90, Math.max(0, (pw - 380) / 3));
+        return rowX + pw - 112 - shiftLeft;
+    }
+
     private void copyRecording(Path video) {
         Minecraft mc = Minecraft.getInstance();
         Thread worker = new Thread(() -> {
@@ -343,7 +348,7 @@ public final class RecorderScreen extends Screen {
                 Path video = videos.get(index);
                 int x = px + 18;
                 int rowY = listTop + index * ROW_H - scroll;
-                int actionX = x + pw - 112;
+                int actionX = rowActionsX(x);
                 if (event.x() >= actionX && event.x() < actionX + 94
                         && event.y() >= rowY + 5 && event.y() < rowY + 23) {
                     copyRecording(video);
