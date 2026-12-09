@@ -4,15 +4,18 @@ import com.sun.jna.Function;
 import com.sun.jna.NativeLibrary;
 import com.sun.jna.Pointer;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import org.lwjgl.PointerBuffer;
+import org.lwjgl.glfw.GLFW;
+import org.lwjgl.glfw.GLFWVidMode;
+import org.lwjgl.system.MemoryStack;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.ByteArrayOutputStream;
+import java.nio.IntBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
-import java.awt.GraphicsDevice;
-import java.awt.GraphicsEnvironment;
-import java.awt.Rectangle;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -75,28 +78,41 @@ public final class RecorderService {
 
     public static List<CaptureDisplay> captureDisplays() {
         try {
-            GraphicsEnvironment environment = GraphicsEnvironment.getLocalGraphicsEnvironment();
-            GraphicsDevice primary = environment.getDefaultScreenDevice();
-            GraphicsDevice[] devices = environment.getScreenDevices();
+            PointerBuffer monitors = GLFW.glfwGetMonitors();
+            if (monitors == null || monitors.limit() == 0) return fallbackDisplay();
             List<CaptureDisplay> result = new ArrayList<>();
-            if (primary != null) {
-                Rectangle bounds = primary.getDefaultConfiguration().getBounds();
-                result.add(new CaptureDisplay(primary.getIDstring(), bounds.x, bounds.y, bounds.width, bounds.height));
+            long primary = GLFW.glfwGetPrimaryMonitor();
+            if (primary != 0L) addDisplay(result, primary);
+            for (int i = 0; i < monitors.limit(); i++) {
+                long monitor = monitors.get(i);
+                if (monitor != primary) addDisplay(result, monitor);
             }
-            for (GraphicsDevice device : devices) {
-                if (primary != null && device.getIDstring().equals(primary.getIDstring())) continue;
-                Rectangle bounds = device.getDefaultConfiguration().getBounds();
-                result.add(new CaptureDisplay(device.getIDstring(), bounds.x, bounds.y, bounds.width, bounds.height));
-            }
-            if (result.isEmpty()) {
-                java.awt.Dimension size = java.awt.Toolkit.getDefaultToolkit().getScreenSize();
-                result.add(new CaptureDisplay("Основной", 0, 0, size.width, size.height));
-            }
-            return result;
+            return result.isEmpty() ? fallbackDisplay() : result;
         } catch (Throwable ignored) {
-            java.awt.Dimension size = java.awt.Toolkit.getDefaultToolkit().getScreenSize();
-            return List.of(new CaptureDisplay("Основной", 0, 0,
-                    Math.max(1, size.width), Math.max(1, size.height)));
+            return fallbackDisplay();
+        }
+    }
+
+    private static void addDisplay(List<CaptureDisplay> result, long monitor) {
+        GLFWVidMode mode = GLFW.glfwGetVideoMode(monitor);
+        if (mode == null) return;
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            IntBuffer x = stack.mallocInt(1);
+            IntBuffer y = stack.mallocInt(1);
+            GLFW.glfwGetMonitorPos(monitor, x, y);
+            String name = GLFW.glfwGetMonitorName(monitor);
+            result.add(new CaptureDisplay(name == null ? "Экран" : name,
+                    x.get(0), y.get(0), Math.max(1, mode.width()), Math.max(1, mode.height())));
+        }
+    }
+
+    private static List<CaptureDisplay> fallbackDisplay() {
+        try {
+            var window = Minecraft.getInstance().getWindow();
+            return List.of(new CaptureDisplay("Окно игры", 0, 0,
+                    Math.max(1, window.getWidth()), Math.max(1, window.getHeight())));
+        } catch (Throwable ignored) {
+            return List.of(new CaptureDisplay("Основной экран", 0, 0, 1280, 720));
         }
     }
 
