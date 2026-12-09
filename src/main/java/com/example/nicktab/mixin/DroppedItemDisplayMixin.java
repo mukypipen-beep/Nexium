@@ -21,7 +21,7 @@ public abstract class DroppedItemDisplayMixin {
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void nexium$flattenDroppedItem(ItemEntity entity, ItemEntityRenderState state,
                                            float partialTicks, CallbackInfo ci) {
-        // Freeze the vanilla bobbing and spin. The entity itself keeps its normal physics.
+        // Freeze vanilla bobbing and spin while preserving normal server-side item movement.
         state.ageInTicks = 0.0F;
         state.bobOffset = 0.0F;
     }
