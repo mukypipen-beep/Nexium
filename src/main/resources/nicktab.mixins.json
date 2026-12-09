@@ -11,7 +11,6 @@
         "OfflineSuggestionColorMixin",
         "ScreenshotRecorderMixin",
         "PlayerPingNameTagMixin",
-        "DroppedItemDisplayMixin"
     ],
     "injectors": {
         "defaultRequire": 1
