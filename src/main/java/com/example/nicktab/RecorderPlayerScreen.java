@@ -376,7 +376,7 @@ public final class RecorderPlayerScreen extends Screen {
                 double fit = Math.min(1.0, Math.min((double) maxWidth / info.width, (double) maxHeight / info.height));
                 width = Math.max(2, ((int) Math.floor(info.width * fit)) & ~1);
                 height = Math.max(2, ((int) Math.floor(info.height * fit)) & ~1);
-                fps = info.fps > 0.0 && Double.isFinite(info.fps) ? Math.min(120.0, info.fps) : 30.0;
+                fps = info.fps > 0.0 && Double.isFinite(info.fps) ? Math.min(30.0, info.fps) : 30.0;
                 durationMillis = RecorderService.durationMillis(video) > 0L
                         ? RecorderService.durationMillis(video) : info.durationMillis;
                 int frameBytes = Math.multiplyExact(Math.multiplyExact(width, height), 4);
@@ -404,10 +404,11 @@ public final class RecorderPlayerScreen extends Screen {
                     requestedSeekMillis = -1L;
                 }
                 ListBuilder args = new ListBuilder(RecorderService.ffmpegExecutable().toString())
-                        .add("-hide_banner", "-loglevel", "error", "-nostdin", "-threads", "0");
+                        .add("-hide_banner", "-loglevel", "error", "-nostdin", "-threads", "2");
                 if (seek > 0L) args.add("-ss", String.format(java.util.Locale.ROOT, "%.3f", seek / 1000.0));
+                String outputRate = String.format(java.util.Locale.ROOT, "%.3f", fps);
                 args.add("-i", video.toAbsolutePath().toString(), "-map", "0:v:0", "-an", "-sn", "-dn",
-                        "-vf", "scale=" + width + ":" + height + ":flags=bicubic", "-fps_mode", "passthrough",
+                        "-vf", "fps=fps=" + outputRate + ",scale=" + width + ":" + height + ":flags=bilinear", "-fps_mode", "passthrough",
                         "-c:v", "rawvideo", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1");
                 Process active = new ProcessBuilder(args.values()).start();
                 process = active;
