@@ -114,6 +114,29 @@ public final class RecorderService {
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
             throw new IOException("FFmpeg download HTTP " + response.statusCode());
         }
+
+        var checksumRequest = java.net.http.HttpRequest.newBuilder(java.net.URI.create(FFMPEG_URL + ".sha256"))
+                .timeout(Duration.ofSeconds(30)).header("User-Agent", "Nexium-Recorder").GET().build();
+        var checksumResponse = client.send(checksumRequest,
+                java.net.http.HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        if (checksumResponse.statusCode() < 200 || checksumResponse.statusCode() >= 300) {
+            throw new IOException("FFmpeg checksum HTTP " + checksumResponse.statusCode());
+        }
+        String expectedHash = checksumResponse.body().trim().split("\\s+")[0].toLowerCase(Locale.ROOT);
+        var digest = java.security.MessageDigest.getInstance("SHA-256");
+        try (InputStream check = Files.newInputStream(archive)) {
+            byte[] buffer = new byte[64 * 1024];
+            int count;
+            while ((count = check.read(buffer)) >= 0) {
+                if (count > 0) digest.update(buffer, 0, count);
+            }
+        }
+        String actualHash = java.util.HexFormat.of().formatHex(digest.digest());
+        if (!actualHash.equals(expectedHash)) {
+            Files.deleteIfExists(archive);
+            throw new IOException("FFmpeg archive checksum mismatch");
+        }
+
         boolean found = false;
         try (InputStream in = Files.newInputStream(archive); ZipInputStream zip = new ZipInputStream(in)) {
             ZipEntry entry;
