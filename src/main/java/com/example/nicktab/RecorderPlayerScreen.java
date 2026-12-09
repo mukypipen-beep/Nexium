@@ -165,8 +165,11 @@ public final class RecorderPlayerScreen extends Screen {
             args[0] = RenderPipelines.GUI_TEXTURED;
             args[1] = textureId;
             for (int i = 0; i < values.length; i++) {
-                args[i + 2] = parameterTypes[i + 2] == float.class
-                        ? Float.valueOf(values[i]) : Integer.valueOf(values[i]);
+                if (parameterTypes[i + 2] == float.class) {
+                    args[i + 2] = Float.valueOf(values[i]);
+                } else {
+                    args[i + 2] = Integer.valueOf(values[i]);
+                }
             }
             blit12.invoke(graphics, args);
         } catch (Throwable error) {
@@ -269,7 +272,7 @@ public final class RecorderPlayerScreen extends Screen {
                 return "FFmpeg запущен, но кадры ещё не поступили";
             }
             return "Воспроизведение · " + width + "×" + height + " · " + Math.round(fps)
-                    + " FPS · кадров: " + decodedFrames;
+                    + " FPS";
         }
 
         private void togglePaused() {
