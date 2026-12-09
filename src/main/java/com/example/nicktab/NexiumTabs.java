@@ -28,6 +28,9 @@ final class NexiumTabs {
         if (from instanceof ScreenshotsScreen shots) {
             shots.shutdown();
         }
+        if (from instanceof RecorderScreen recorder) {
+            recorder.shutdown();
+        }
 
         ModSettings.setLastTab(selected);
         Screen home = new HomeScreen(root);
