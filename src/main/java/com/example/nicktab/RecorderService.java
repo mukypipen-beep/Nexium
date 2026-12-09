@@ -55,6 +55,9 @@ public final class RecorderService {
     private static volatile boolean startAfterInstall;
     private static final AtomicBoolean installing = new AtomicBoolean();
     private static final AtomicBoolean encoderPreparing = new AtomicBoolean();
+    private static final AtomicBoolean worldWarmupStarted = new AtomicBoolean();
+    private static volatile boolean warmupInProgress;
+    private static volatile boolean startRequestedDuringWarmup;
     private static volatile VideoEncoder selectedEncoder;
     private static volatile CaptureMode selectedCaptureMode;
     private static volatile CaptureDisplay pendingDisplay;
@@ -97,6 +100,52 @@ public final class RecorderService {
             return 60;
         }
     }
+    /** Begin expensive capture/encoder checks away from the render thread after joining a world. */
+    public static void warmupOnWorldJoin() {
+        if (!isWindows() || !worldWarmupStarted.compareAndSet(false, true)) return;
+        final List<CaptureDisplay> displays = captureDisplays();
+        if (displays.isEmpty()) { worldWarmupStarted.set(false); return; }
+        final CaptureDisplay display = displays.get(Math.min(selectedDisplayIndex(), displays.size() - 1));
+        warmupInProgress = true;
+        message = "Подготавливаю запись в фоне...";
+        Thread worker = new Thread(() -> {
+            try {
+                if (!Files.isRegularFile(ffmpegExe())) installFfmpeg();
+                CaptureMode mode = testDesktopDuplication(display)
+                        ? CaptureMode.DESKTOP_DUPLICATION : CaptureMode.GDI;
+                VideoEncoder encoder = chooseEncoder(display, mode);
+                MinecraftExecutor.execute(() -> {
+                    selectedEncoder = encoder;
+                    selectedCaptureMode = mode;
+                    warmupInProgress = false;
+                    message = "Запись подготовлена";
+                    RecorderPlayerScreen.warmupDecoder();
+                    if (startRequestedDuringWarmup) {
+                        startRequestedDuringWarmup = false;
+                        startProcess(display, encoder, mode);
+                    }
+                });
+            } catch (Throwable error) {
+                MinecraftExecutor.execute(() -> {
+                    warmupInProgress = false;
+                    worldWarmupStarted.set(false);
+                    message = "Фоновая подготовка не удалась; подготовлю при записи";
+                    if (startRequestedDuringWarmup) {
+                        startRequestedDuringWarmup = false;
+                        start();
+                    }
+                });
+            }
+        }, "nexium-world-recorder-warmup");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    /** Cancel a queued start if the player leaves the world before warmup completes. */
+    public static void cancelQueuedStart() {
+        startRequestedDuringWarmup = false;
+    }
+
     public static void clientTick() {
         if (state != State.ARMING || --armingTicks > 0) return;
         CaptureDisplay display = pendingDisplay;
@@ -182,7 +231,16 @@ public final class RecorderService {
 
     public static synchronized void start() {
         if (recording()) { message = "Запись уже активна"; return; }
-        if (state == State.INSTALLING || state == State.ARMING) { message = "Подготовка записи..."; return; }
+        if (warmupInProgress) {
+            startRequestedDuringWarmup = true;
+            message = "Запрос записи сохранён — запуск после подготовки";
+            return;
+        }
+        if (state == State.INSTALLING || state == State.ARMING) {
+            startRequestedDuringWarmup = true;
+            message = "Запрос записи сохранён — запуск после подготовки";
+            return;
+        }
         if (encoderPreparing.get()) { message = "Подбираю режим записи..."; return; }
         if (!isWindows()) { state = State.ERROR; message = "Запись доступна только в Windows"; return; }
         try {
