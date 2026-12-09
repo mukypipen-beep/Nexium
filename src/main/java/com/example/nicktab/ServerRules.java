@@ -72,20 +72,21 @@ public final class ServerRules {
     }
 
     public static void load(Consumer<RulesData> callback) {
-        loadInternal(callback, changed -> { }, false);
+        loadInternal(callback, changed -> { }, false, null);
     }
 
     public static void loadOnOpen(
         Consumer<RulesData> callback,
         Consumer<Boolean> updateNotice
     ) {
-        loadInternal(callback, updateNotice, true);
+        loadInternal(callback, updateNotice, true, null);
     }
 
     private static void loadInternal(
         Consumer<RulesData> callback,
         Consumer<Boolean> updateNotice,
-        boolean forceRefresh
+        boolean forceRefresh,
+        Runnable onComplete
     ) {
         Path cache = FabricLoader.getInstance().getConfigDir()
             .resolve("nicktab").resolve("server-rules.txt");
@@ -112,6 +113,7 @@ public final class ServerRules {
             long now = System.currentTimeMillis();
             if (!forceRefresh && now - lastFetchAttempt < REFRESH_INTERVAL) {
                 if (currentRules != null) publish(callback, currentRules);
+                publish(onComplete);
                 return;
             }
             lastFetchAttempt = now;
@@ -146,6 +148,7 @@ public final class ServerRules {
             } catch (Exception ignored) {
             } finally {
                 if (connection != null) connection.disconnect();
+                publish(onComplete);
             }
         });
     }
@@ -158,6 +161,16 @@ public final class ServerRules {
 
     public static void ensureLoaded() {
         load(data -> { });
+    }
+
+    /** Load the startup rules cache and refresh it off-thread, then notify the client once. */
+    public static void ensureLoaded(Runnable onComplete) {
+        Thread worker = new Thread(
+            () -> loadInternal(data -> { }, changed -> { }, false, onComplete),
+            "nexium-startup-initialization"
+        );
+        worker.setDaemon(true);
+        worker.start();
     }
 
     /** Returns the descriptive text for a numbered server rule, without its penalty suffix. */
@@ -336,6 +349,12 @@ public final class ServerRules {
     private static int indexOfIgnoreCase(String source, String target) {
         return source.toLowerCase(Locale.ROOT)
             .indexOf(target.toLowerCase(Locale.ROOT));
+    }
+
+    private static void publish(Runnable callback) {
+        if (callback != null) {
+            Minecraft.getInstance().execute(callback);
+        }
     }
 
     private static void publish(Consumer<RulesData> callback, RulesData data) {
