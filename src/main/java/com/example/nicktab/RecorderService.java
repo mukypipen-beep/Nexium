@@ -44,6 +44,11 @@ public final class RecorderService {
     public static String message() { return message; }
     public static boolean recording() { return state == State.RECORDING || state == State.PAUSED || state == State.STOPPING; }
     public static boolean paused() { return state == State.PAUSED; }
+    public static long elapsedMillis() {
+        if (!recording()) return 0L;
+        long now = state == State.PAUSED ? pausedAt : System.currentTimeMillis();
+        return Math.max(0L, now - recordingStarted - pausedTotal);
+    }
     public static Path recordingsDir() {
         return FabricLoader.getInstance().getConfigDir().resolve("nexium").resolve("recordings");
     }
