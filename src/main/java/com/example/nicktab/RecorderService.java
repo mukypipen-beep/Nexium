@@ -738,6 +738,21 @@ public final class RecorderService {
         Minecraft mc = Minecraft.getInstance();
         mc.gui.setScreen(new RecorderPlayerScreen(mc.gui.screen(), video));
     }
+    public static void openExternal(Path video) {
+        if (video == null || !Files.isRegularFile(video)) return;
+        try {
+            String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+            if (os.contains("win")) {
+                new ProcessBuilder("cmd", "/c", "start", "", video.toAbsolutePath().toString()).start();
+            } else if (os.contains("mac")) {
+                new ProcessBuilder("open", video.toAbsolutePath().toString()).start();
+            } else {
+                new ProcessBuilder("xdg-open", video.toAbsolutePath().toString()).start();
+            }
+        } catch (IOException error) {
+            message = "Не удалось открыть видео во внешнем плеере";
+        }
+    }
     public static String formatDuration(long millis) {
         long seconds = Math.max(0L, millis / 1000L);
         return String.format(Locale.ROOT, "%02d:%02d:%02d", seconds / 3600, (seconds / 60) % 60, seconds % 60);

@@ -393,7 +393,7 @@ public final class RecorderScreen extends Screen {
                     return true;
                 }
                 if (onPreview) {
-                    RecorderService.open(video);
+                    RecorderService.openExternal(video);
                     return true;
                 }
                 if (event.y() >= rowY + 28 && event.y() < rowY + 54
