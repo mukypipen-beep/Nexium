@@ -384,11 +384,11 @@ public final class RecorderService {
     private static VideoEncoder chooseEncoder(CaptureDisplay display, CaptureMode captureMode) {
         List<VideoEncoder> candidates = List.of(
                 new VideoEncoder("NVENC", List.of("-c:v", "h264_nvenc", "-preset", "p1", "-rc", "vbr",
-                        "-cq", "20", "-b:v", "0"), true, false),
+                        "-cq", "18", "-b:v", "0"), true, false),
                 new VideoEncoder("AMF", List.of("-c:v", "h264_amf", "-quality", "speed", "-rc", "cqp",
-                        "-qp_i", "20", "-qp_p", "22"), true, false),
+                        "-qp_i", "18", "-qp_p", "20"), true, false),
                 new VideoEncoder("Quick Sync", List.of("-c:v", "h264_qsv", "-preset", "veryfast",
-                        "-global_quality", "21", "-look_ahead", "0"), true, false));
+                        "-global_quality", "19", "-look_ahead", "0"), true, false));
         for (VideoEncoder candidate : candidates) {
             if (captureMode == CaptureMode.DESKTOP_DUPLICATION && testEncoder(candidate, display, true)) {
                 return new VideoEncoder(candidate.name(), candidate.options(), true, true);
@@ -399,7 +399,7 @@ public final class RecorderService {
             }
         }
         return new VideoEncoder("x264", List.of("-c:v", "libx264", "-preset", "ultrafast",
-                "-crf", "22", "-threads", "0"), false, false);
+                "-crf", "20", "-threads", "0"), false, false);
     }
 
     private static boolean testEncoder(VideoEncoder encoder, CaptureDisplay display, boolean directFrames) {
@@ -443,10 +443,10 @@ public final class RecorderService {
             boolean nativeHardwareFrames = captureMode == CaptureMode.DESKTOP_DUPLICATION
                     && encoder.hardware() && encoder.directFrames();
             double scale = nativeHardwareFrames ? 1.0
-                    : Math.min(1.0, Math.min(1280.0 / display.width(), 720.0 / display.height()));
+                    : Math.min(1.0, Math.min(1920.0 / display.width(), 1080.0 / display.height()));
             int outputWidth = Math.max(2, ((int) Math.floor(display.width() * scale)) & ~1);
             int outputHeight = Math.max(2, ((int) Math.floor(display.height() * scale)) & ~1);
-            String scaleFilter = "scale=" + outputWidth + ":" + outputHeight + ":flags=fast_bilinear";
+            String scaleFilter = "scale=" + outputWidth + ":" + outputHeight + ":flags=bilinear";
             String captureRate = Integer.toString(nativeHardwareFrames
                     ? Math.min(captureFps, display.width() <= 1920 && display.height() <= 1080 ? 60 : 30)
                     : Math.min(captureFps, 30));
