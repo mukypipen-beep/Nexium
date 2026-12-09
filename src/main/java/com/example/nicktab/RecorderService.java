@@ -180,8 +180,8 @@ public final class RecorderService {
             message = "Идёт запись";
             Process active = process;
             Thread reader = new Thread(() -> {
-                try (var reader = active.inputReader(StandardCharsets.UTF_8)) {
-                    while (reader.readLine() != null) { /* drain FFmpeg output */ }
+                try (var outputReader = active.inputReader(StandardCharsets.UTF_8)) {
+                    while (outputReader.readLine() != null) { /* drain FFmpeg output */ }
                 } catch (IOException ignored) {}
                 try { active.waitFor(); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
                 if (active == process) finishRecording();
