@@ -284,7 +284,7 @@ public final class RecorderService {
     }
     public static long limitBytes() { return LIMIT_BYTES; }
     public static long remainingBytes() { return Math.max(0L, LIMIT_BYTES - usedBytes()); }
-    public static boolean warningVisible() { long remaining = remainingBytes(); return remaining > 0L && remaining <= WARNING_BYTES; }
+    public static boolean warningVisible() { return remainingBytes() <= WARNING_BYTES; }
     public static List<Path> recordings() {
         Path dir = recordingsDir();
         if (!Files.isDirectory(dir)) return List.of();
