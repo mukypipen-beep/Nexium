@@ -248,12 +248,22 @@ public final class RecorderScreen extends Screen {
             if (index >= 0 && index < videos.size()) {
                 Path video = videos.get(index);
                 int x = px + 18;
+                int rowY = listTop + index * ROW_H - scroll;
                 if (event.x() >= x + pw - 128 && event.x() < x + pw - 42) {
-                    RecorderService.open(video);
+                    if (event.y() <= rowY + 29) {
+                        RecorderService.open(video);
+                        return true;
+                    }
+                    if (confirmDelete != null && confirmDelete.equals(video)
+                            && System.currentTimeMillis() < confirmUntil) {
+                        RecorderService.delete(video);
+                        confirmDelete = null;
+                        refresh();
+                    } else {
+                        confirmDelete = video;
+                        confirmUntil = System.currentTimeMillis() + 2500L;
+                    }
                     return true;
-                }
-                if (event.x() >= x + pw - 128 && event.x() < x + pw - 42 && event.y() > listTop) {
-                    RecorderService.delete(video); refresh(); return true;
                 }
                 if (event.x() >= x && event.x() < x + pw - 130) {
                     RecorderService.open(video); return true;
