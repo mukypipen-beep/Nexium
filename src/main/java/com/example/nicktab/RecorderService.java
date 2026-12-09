@@ -64,6 +64,7 @@ public final class RecorderService {
     private static final Set<Path> thumbnailsInProgress = ConcurrentHashMap.newKeySet();
     private static final Set<Path> thumbnailsFailed = ConcurrentHashMap.newKeySet();
     private static volatile int selectedDisplayIndex;
+    private static volatile int captureFps = loadCaptureFps();
 
     private RecorderService() {}
 
@@ -71,6 +72,31 @@ public final class RecorderService {
     public static String message() { return message; }
     public static boolean recording() { return state == State.RECORDING || state == State.PAUSED || state == State.STOPPING; }
     public static boolean paused() { return state == State.PAUSED; }
+    public static int captureFps() { return captureFps; }
+
+    public static void toggleCaptureFps() {
+        captureFps = captureFps == 60 ? 30 : 60;
+        Path config = FabricLoader.getInstance().getConfigDir().resolve("nexium").resolve("recorder.properties");
+        try {
+            Files.createDirectories(config.getParent());
+            java.util.Properties properties = new java.util.Properties();
+            properties.setProperty("capture_fps", Integer.toString(captureFps));
+            try (var output = Files.newOutputStream(config)) {
+                properties.store(output, "Nexium recorder settings");
+            }
+        } catch (IOException ignored) {}
+    }
+
+    private static int loadCaptureFps() {
+        Path config = FabricLoader.getInstance().getConfigDir().resolve("nexium").resolve("recorder.properties");
+        try (InputStream input = Files.newInputStream(config)) {
+            java.util.Properties properties = new java.util.Properties();
+            properties.load(input);
+            return "30".equals(properties.getProperty("capture_fps")) ? 30 : 60;
+        } catch (IOException ignored) {
+            return 60;
+        }
+    }
     public static void clientTick() {
         if (state != State.ARMING || --armingTicks > 0) return;
         CaptureDisplay display = pendingDisplay;
@@ -421,8 +447,9 @@ public final class RecorderService {
             int outputWidth = Math.max(2, ((int) Math.floor(display.width() * scale)) & ~1);
             int outputHeight = Math.max(2, ((int) Math.floor(display.height() * scale)) & ~1);
             String scaleFilter = "scale=" + outputWidth + ":" + outputHeight + ":flags=fast_bilinear";
-            String captureRate = nativeHardwareFrames && display.width() <= 1920 && display.height() <= 1080
-                    ? "60" : "30";
+            String captureRate = Integer.toString(nativeHardwareFrames
+                    ? Math.min(captureFps, display.width() <= 1920 && display.height() <= 1080 ? 60 : 30)
+                    : Math.min(captureFps, 30));
             List<String> command = new ArrayList<>();
             command.add(ffmpegExe().toString());
             command.addAll(List.of("-hide_banner", "-loglevel", "error", "-y"));

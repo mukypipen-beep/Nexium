@@ -89,10 +89,10 @@ public final class RecorderScreen extends Screen {
             RecorderService.nextCaptureDisplay();
             rebuildButtons();
         }).bounds(px + pw - displayButtonWidth - 14, py + 12, displayButtonWidth, 20).build());
-        int gap = 8;
-        int bw = Math.max(100, (pw - 32 - gap) / 2);
+        int gap = 6;
+        int bw = Math.max(72, (pw - 32 - gap * 2) / 3);
         int y = py + 48;
-        int startX = px + (pw - (bw * 2 + gap)) / 2;
+        int startX = px + (pw - (bw * 3 + gap * 2)) / 2;
         addRenderableWidget(Button.builder(Component.literal(RecorderService.recording() ? "■ Стоп" : "● Запись"), b -> {
             if (RecorderService.recording()) RecorderService.stop();
             else RecorderService.start();
@@ -103,6 +103,12 @@ public final class RecorderScreen extends Screen {
             RecorderService.pauseOrResume();
             rebuildButtons();
         }).bounds(startX + bw + gap, y, bw, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Кадры: " + RecorderService.captureFps()), b -> {
+            RecorderService.toggleCaptureFps();
+            notice = "Частота применяется к следующей записи";
+            noticeUntil = System.currentTimeMillis() + 2500L;
+            rebuildButtons();
+        }).bounds(startX + (bw + gap) * 2, y, bw, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Обновить"), b -> { refresh(); rebuildButtons(); })
                 .bounds(px + pw - 92, py + ph - 30, 76, 18).build());
         addRenderableWidget(Button.builder(Component.literal("На главную"), b -> NexiumTabs.open(this, NexiumTabs.HOME))
