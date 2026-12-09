@@ -157,7 +157,7 @@ public final class RecorderService {
             try (InputStream in = Files.newInputStream(archive); ZipInputStream zip = new ZipInputStream(in)) {
                 ZipEntry entry;
                 while ((entry = zip.getNextEntry()) != null) {
-                    String name = entry.getName().replace('\\\\', '/');
+                    String name = entry.getName().replace('\\', '/');
                     int bin = name.indexOf("/bin/");
                     if (bin >= 0 && !entry.isDirectory()) {
                         String relative = name.substring(bin + 5);
