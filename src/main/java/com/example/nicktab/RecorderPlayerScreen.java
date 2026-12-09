@@ -276,8 +276,8 @@ public final class RecorderPlayerScreen extends Screen {
         private final Path video;
         private final int maxWidth, maxHeight;
         private final Object control = new Object();
-        private final ArrayBlockingQueue<Frame> availableFrames = new ArrayBlockingQueue<>(3);
-        private final ArrayBlockingQueue<Frame> decodedFramesQueue = new ArrayBlockingQueue<>(3);
+        private final ArrayBlockingQueue<Frame> availableFrames = new ArrayBlockingQueue<>(6);
+        private final ArrayBlockingQueue<Frame> decodedFramesQueue = new ArrayBlockingQueue<>(6);
         private volatile Process process;
         private volatile Thread worker;
         private volatile boolean stopped;
@@ -412,7 +412,7 @@ public final class RecorderPlayerScreen extends Screen {
                 durationMillis = RecorderService.durationMillis(video) > 0L
                         ? RecorderService.durationMillis(video) : info.durationMillis;
                 int frameBytes = Math.multiplyExact(Math.multiplyExact(width, height), 4);
-                for (int i = 0; i < 3; i++) availableFrames.add(new Frame(frameBytes));
+                for (int i = 0; i < 6; i++) availableFrames.add(new Frame(frameBytes));
                 loading = false;
                 playbackLoop();
             } catch (Throwable failure) {
