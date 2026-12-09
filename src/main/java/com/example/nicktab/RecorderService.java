@@ -33,6 +33,7 @@ import java.util.zip.ZipInputStream;
 /** Local Windows screen recorder backed by a privately installed FFmpeg build. */
 public final class RecorderService {
     public enum State { IDLE, INSTALLING, RECORDING, PAUSED, STOPPING, ERROR }
+    private record VideoEncoder(String name, List<String> options, boolean hardware) {}
     public record CaptureDisplay(String name, int x, int y, int width, int height) {
         public String label(int index, int total) {
             return "Экран " + (index + 1) + "/" + total + " · " + width + "×" + height;
@@ -52,6 +53,8 @@ public final class RecorderService {
     private static volatile long pausedTotal;
     private static volatile boolean startAfterInstall;
     private static final AtomicBoolean installing = new AtomicBoolean();
+    private static final AtomicBoolean encoderPreparing = new AtomicBoolean();
+    private static volatile VideoEncoder selectedEncoder;
     private static final Set<Path> thumbnailsInProgress = ConcurrentHashMap.newKeySet();
     private static final Set<Path> thumbnailsFailed = ConcurrentHashMap.newKeySet();
     private static volatile int selectedDisplayIndex;
@@ -130,6 +133,7 @@ public final class RecorderService {
 
     public static synchronized void start() {
         if (recording()) { message = "Запись уже активна"; return; }
+        if (encoderPreparing.get()) { message = "Подбираю режим записи..."; return; }
         if (!isWindows()) { state = State.ERROR; message = "Запись доступна только в Windows"; return; }
         try {
             Files.createDirectories(recordingsDir());
@@ -143,7 +147,7 @@ public final class RecorderService {
             state = State.ERROR; message = "Не удалось открыть папку записей"; return;
         }
         if (Files.isRegularFile(ffmpegExe())) {
-            startProcess();
+            prepareAndStart();
             return;
         }
         if (!installing.compareAndSet(false, true)) {
@@ -159,7 +163,7 @@ public final class RecorderService {
                 installFfmpeg();
                 MinecraftExecutor.execute(() -> {
                     installing.set(false);
-                    if (startAfterInstall) startProcess();
+                    if (startAfterInstall) prepareAndStart();
                     else { state = State.IDLE; message = "FFmpeg готов"; }
                 });
             } catch (Exception error) {
@@ -258,7 +262,72 @@ public final class RecorderService {
         }
     }
 
-    private static void startProcess() {
+    private static void prepareAndStart() {
+        List<CaptureDisplay> displays = captureDisplays();
+        if (displays.isEmpty()) {
+            state = State.ERROR;
+            message = "Не удалось определить экран для записи";
+            return;
+        }
+        CaptureDisplay display = displays.get(Math.min(selectedDisplayIndex(), displays.size() - 1));
+        VideoEncoder cached = selectedEncoder;
+        if (cached != null) {
+            startProcess(display, cached);
+            return;
+        }
+        if (!encoderPreparing.compareAndSet(false, true)) return;
+        state = State.INSTALLING;
+        message = "Проверяю аппаратное кодирование...";
+        Thread probe = new Thread(() -> {
+            VideoEncoder encoder = chooseEncoder();
+            MinecraftExecutor.execute(() -> {
+                encoderPreparing.set(false);
+                selectedEncoder = encoder;
+                message = encoder.hardware() ? "Аппаратное кодирование: " + encoder.name()
+                        : "Программное кодирование";
+                startProcess(display, encoder);
+            });
+        }, "nexium-recorder-encoder-check");
+        probe.setDaemon(true);
+        probe.start();
+    }
+
+    private static VideoEncoder chooseEncoder() {
+        List<VideoEncoder> candidates = List.of(
+                new VideoEncoder("NVENC", List.of("-c:v", "h264_nvenc", "-preset", "p4", "-rc", "vbr",
+                        "-cq", "20", "-b:v", "0"), true),
+                new VideoEncoder("AMF", List.of("-c:v", "h264_amf", "-quality", "speed", "-rc", "cqp",
+                        "-qp_i", "20", "-qp_p", "22"), true),
+                new VideoEncoder("Quick Sync", List.of("-c:v", "h264_qsv", "-preset", "veryfast",
+                        "-global_quality", "21", "-look_ahead", "0"), true));
+        for (VideoEncoder candidate : candidates) {
+            if (testEncoder(candidate)) return candidate;
+        }
+        return new VideoEncoder("x264", List.of("-c:v", "libx264", "-preset", "ultrafast",
+                "-crf", "22", "-threads", "0"), false);
+    }
+
+    private static boolean testEncoder(VideoEncoder encoder) {
+        List<String> command = new ArrayList<>(List.of(ffmpegExe().toString(), "-hide_banner", "-loglevel", "error",
+                "-f", "lavfi", "-i", "color=c=black:s=320x240:r=30", "-frames:v", "2", "-an"));
+        command.addAll(encoder.options());
+        command.addAll(List.of("-pix_fmt", "yuv420p", "-f", "null", "-"));
+        Process test = null;
+        try {
+            test = new ProcessBuilder(command).redirectErrorStream(true)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+            if (!test.waitFor(4L, TimeUnit.SECONDS)) {
+                test.destroyForcibly();
+                return false;
+            }
+            return test.exitValue() == 0;
+        } catch (Exception ignored) {
+            if (test != null) test.destroyForcibly();
+            return false;
+        }
+    }
+
+    private static void startProcess(CaptureDisplay display, VideoEncoder encoder) {
         try {
             long used = usedBytes();
             if (used >= LIMIT_BYTES) {
@@ -266,16 +335,18 @@ public final class RecorderService {
             }
             String stamp = FILE_DATE.format(LocalDateTime.now());
             Path output = recordingsDir().resolve(stamp + ".mp4");
-            List<CaptureDisplay> displays = captureDisplays();
-            CaptureDisplay display = displays.get(Math.min(selectedDisplayIndex(), displays.size() - 1));
+            double scale = Math.min(1.0, Math.min(1920.0 / display.width(), 1080.0 / display.height()));
+            int outputWidth = Math.max(2, ((int) Math.floor(display.width() * scale)) & ~1);
+            int outputHeight = Math.max(2, ((int) Math.floor(display.height() * scale)) & ~1);
             List<String> command = new ArrayList<>();
             command.add(ffmpegExe().toString());
             command.addAll(List.of("-hide_banner", "-loglevel", "error", "-y", "-f", "gdigrab",
                     "-framerate", "30", "-draw_mouse", "1", "-offset_x", Integer.toString(display.x()),
                     "-offset_y", Integer.toString(display.y()), "-video_size", display.width() + "x" + display.height(),
                     "-i", "desktop"));
-            command.addAll(List.of("-vf", "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2",
-                    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28", "-threads", "2", "-pix_fmt", "yuv420p", "-r", "30",
+            command.addAll(List.of("-vf", "scale=" + outputWidth + ":" + outputHeight + ":flags=bicubic"));
+            command.addAll(encoder.options());
+            command.addAll(List.of("-pix_fmt", "yuv420p", "-r", "30",
                     "-map", "0:v:0", "-an"));
             command.addAll(List.of("-movflags", "+faststart", output.toString()));
             ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true);
