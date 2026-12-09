@@ -372,6 +372,8 @@ public final class RecorderService {
         if (!Files.isDirectory(dir)) return List.of();
         try (var files = Files.list(dir)) {
             return files.filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".mp4"))
+                    .filter(p -> !p.equals(currentVideo))
+                    .filter(p -> fileSize(p) > 0L)
                     .sorted((a,b) -> Long.compare(fileModified(b), fileModified(a))).toList();
         } catch (IOException error) { return List.of(); }
     }

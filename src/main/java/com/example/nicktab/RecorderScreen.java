@@ -51,6 +51,8 @@ public final class RecorderScreen extends Screen {
     private long confirmUntil;
     private String notice = "";
     private long noticeUntil;
+    private long lastRefreshCheck;
+    private RecorderService.State lastState = RecorderService.State.IDLE;
 
     public RecorderScreen(Screen parent) {
         super(Component.literal("Nexium - Recorder"));
@@ -66,6 +68,8 @@ public final class RecorderScreen extends Screen {
         listTop = py + 142;
         listBottom = py + ph - 42;
         refresh();
+        lastState = RecorderService.state();
+        lastRefreshCheck = System.currentTimeMillis();
         rebuildButtons();
     }
 
@@ -76,19 +80,36 @@ public final class RecorderScreen extends Screen {
 
     private void rebuildButtons() {
         clearWidgets();
-        int gap = 8;
-        int bw = Math.max(100, (pw - 32 - gap) / 2);
+        int gap = 6;
+        int bw = Math.max(82, (pw - 32 - gap * 2) / 3);
         int y = py + 48;
-        int startX = px + (pw - (bw * 2 + gap)) / 2;
-        addRenderableWidget(Button.builder(Component.literal("● Запись / стоп"), b -> {
+        int startX = px + (pw - (bw * 3 + gap * 2)) / 2;
+        addRenderableWidget(Button.builder(Component.literal(RecorderService.recording() ? "■ Стоп" : "● Запись"), b -> {
             if (RecorderService.recording()) RecorderService.stop();
             else RecorderService.start();
             notice = RecorderService.message(); noticeUntil = System.currentTimeMillis() + 2500L;
+            rebuildButtons();
         }).bounds(startX, y, bw, 20).build());
         addRenderableWidget(Button.builder(Component.literal(RecorderService.paused() ? "Продолжить" : "Пауза"), b -> {
             RecorderService.pauseOrResume();
             rebuildButtons();
         }).bounds(startX + bw + gap, y, bw, 20).build());
+        Button copy = Button.builder(Component.literal("Скопировать"), b -> {
+            refresh();
+            if (!videos.isEmpty()) {
+                Path latest = videos.get(0).toAbsolutePath();
+                try {
+                    Minecraft.getInstance().keyboardHandler.setClipboard(latest.toString());
+                    notice = "Путь скопирован: " + latest.getFileName();
+                } catch (Throwable error) {
+                    notice = "Не удалось скопировать путь";
+                }
+                noticeUntil = System.currentTimeMillis() + 2500L;
+            }
+            rebuildButtons();
+        }).bounds(startX + (bw + gap) * 2, y, bw, 20).build();
+        copy.active = !videos.isEmpty();
+        addRenderableWidget(copy);
         addRenderableWidget(Button.builder(Component.literal("Обновить"), b -> { refresh(); rebuildButtons(); })
                 .bounds(px + pw - 92, py + ph - 30, 76, 18).build());
         addRenderableWidget(Button.builder(Component.literal("На главную"), b -> NexiumTabs.open(this, NexiumTabs.HOME))
@@ -125,6 +146,7 @@ public final class RecorderScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        updateLiveState();
         UiTheme.drawPanel(graphics, px, py, pw, ph);
         boolean shadow = !UiTheme.light();
         graphics.text(font, "NEXIUM", px + 18, py + 17, UiTheme.accent(), shadow);
@@ -139,10 +161,21 @@ public final class RecorderScreen extends Screen {
             case ERROR -> "Ошибка: " + RecorderService.message();
             default -> "Готово к записи";
         };
-        graphics.text(font, state, px + 18, py + 80, RecorderService.state() == RecorderService.State.ERROR ? 0xFFFF7777 : UiTheme.text(), shadow);
+        int statusColor = switch (RecorderService.state()) {
+            case RECORDING -> 0xFFFF6666;
+            case PAUSED -> 0xFFFFC45C;
+            case STOPPING -> 0xFF85B7FF;
+            case ERROR -> 0xFFFF7777;
+            default -> UiTheme.text();
+        };
+        graphics.fill(px + 14, py + 72, px + pw - 14, py + 95,
+                RecorderService.state() == RecorderService.State.RECORDING ? 0x553F171B
+                        : RecorderService.state() == RecorderService.State.PAUSED ? 0x553C2D14 : 0x33242A36);
+        graphics.fill(px + 14, py + 72, px + 17, py + 95, statusColor);
+        graphics.text(font, state, px + 23, py + 80, statusColor, true);
         graphics.text(font, "Хранилище: " + RecorderService.formatBytes(RecorderService.usedBytes())
-                + " / 10,00 ГБ", px + 18, py + 96, UiTheme.muted(), shadow);
-        graphics.text(font, "Запись сохраняется без звука", px + 18, py + 112, UiTheme.muted(), shadow);
+                + " / 10,00 ГБ", px + 18, py + 101, UiTheme.muted(), shadow);
+        graphics.text(font, "Запись сохраняется без звука", px + 18, py + 117, UiTheme.muted(), shadow);
 
         if (videos.isEmpty()) {
             graphics.text(font, "Сохранённых записей пока нет.", px + 20, listTop + 8, UiTheme.muted(), shadow);
@@ -185,6 +218,28 @@ public final class RecorderScreen extends Screen {
             graphics.text(font, notice, px + (pw - font.width(notice)) / 2, py + ph - 50, UiTheme.accent(), shadow);
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    }
+
+    private void updateLiveState() {
+        long now = System.currentTimeMillis();
+        if (now - lastRefreshCheck < 500L) return;
+        lastRefreshCheck = now;
+        RecorderService.State current = RecorderService.state();
+        if (current != lastState) {
+            boolean recordingEnded = (lastState == RecorderService.State.RECORDING
+                    || lastState == RecorderService.State.PAUSED || lastState == RecorderService.State.STOPPING)
+                    && current != RecorderService.State.RECORDING && current != RecorderService.State.PAUSED
+                    && current != RecorderService.State.STOPPING;
+            lastState = current;
+            if (recordingEnded) refresh();
+            rebuildButtons();
+        }
+        List<Path> latest = RecorderService.recordings();
+        if (!latest.equals(videos)) {
+            videos = latest;
+            scroll = Math.max(0, Math.min(scroll, Math.max(0, videos.size() * ROW_H - (listBottom - listTop))));
+            rebuildButtons();
+        }
     }
 
     private void requestPreview(Path video, Preview preview) {
