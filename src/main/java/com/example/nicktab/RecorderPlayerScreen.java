@@ -124,7 +124,7 @@ public final class RecorderPlayerScreen extends Screen {
         if (frame == null) return;
         try {
             if (texture == null) {
-                NativeImage image = new NativeImage(NativeImage.Format.RGB, playback.width(), playback.height(), false);
+                NativeImage image = new NativeImage(NativeImage.Format.RGBA, playback.width(), playback.height(), false);
                 texture = new DynamicTexture((Supplier<String>) () -> "nexium-video-player", image);
                 makeSmooth(texture);
                 textureId = Identifier.fromNamespaceAndPath("nicktab", "video/player_" + System.identityHashCode(this));
@@ -379,7 +379,7 @@ public final class RecorderPlayerScreen extends Screen {
                 fps = info.fps > 0.0 && Double.isFinite(info.fps) ? Math.min(30.0, info.fps) : 30.0;
                 durationMillis = RecorderService.durationMillis(video) > 0L
                         ? RecorderService.durationMillis(video) : info.durationMillis;
-                int frameBytes = Math.multiplyExact(Math.multiplyExact(width, height), 3);
+                int frameBytes = Math.multiplyExact(Math.multiplyExact(width, height), 4);
                 for (int i = 0; i < 3; i++) availableFrames.add(new Frame(frameBytes));
                 loading = false;
                 playbackLoop();
@@ -409,7 +409,7 @@ public final class RecorderPlayerScreen extends Screen {
                 String outputRate = String.format(java.util.Locale.ROOT, "%.3f", fps);
                 args.add("-i", video.toAbsolutePath().toString(), "-map", "0:v:0", "-an", "-sn", "-dn",
                         "-vf", "fps=fps=" + outputRate + ",scale=" + width + ":" + height + ":flags=bilinear", "-fps_mode", "passthrough",
-                        "-c:v", "rawvideo", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1");
+                        "-c:v", "rawvideo", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1");
                 Process active = new ProcessBuilder(args.values()).start();
                 process = active;
                 ByteArrayOutputStream diagnostics = new ByteArrayOutputStream();
