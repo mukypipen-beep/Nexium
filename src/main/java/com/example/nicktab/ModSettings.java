@@ -42,6 +42,8 @@ public final class ModSettings {
     private static volatile boolean evidenceSingleplayerEnabled = true;
     private static volatile boolean playerInfoAboveNameEnabled = true;
     private static volatile boolean punishmentHoverEnabled = true;
+    private static volatile boolean recorderSystemAudio = true;
+    private static volatile boolean recorderMicrophone = false;
     private static volatile boolean lightTheme = false;
     private static volatile int windowSize = 1;
     private static volatile int accent = 0;
@@ -79,6 +81,11 @@ public final class ModSettings {
 
     public static boolean isPlayerInfoAboveNameEnabled() { return playerInfoAboveNameEnabled; }
     public static void setPlayerInfoAboveNameEnabled(boolean value) { playerInfoAboveNameEnabled = value; save(); }
+
+    public static boolean isRecorderSystemAudio() { return recorderSystemAudio; }
+    public static void setRecorderSystemAudio(boolean value) { recorderSystemAudio = value; save(); }
+    public static boolean isRecorderMicrophone() { return recorderMicrophone; }
+    public static void setRecorderMicrophone(boolean value) { recorderMicrophone = value; save(); }
 
     public static boolean isPunishmentHoverEnabled() { return punishmentHoverEnabled; }
     public static void setPunishmentHoverEnabled(boolean value) { punishmentHoverEnabled = value; save(); }
@@ -240,6 +247,8 @@ public final class ModSettings {
             evidenceSingleplayerEnabled = readBool(props, "evidence_singleplayer_enabled", legacyEvidenceEnabled);
             playerInfoAboveNameEnabled = readBool(props, "player_info_above_name_enabled", true);
             punishmentHoverEnabled = readBool(props, "punishment_hover_enabled", true);
+            recorderSystemAudio = readBool(props, "recorder_system_audio", true);
+            recorderMicrophone = readBool(props, "recorder_microphone", false);
             lightTheme = "true".equalsIgnoreCase(props.getProperty("light_theme", "false").trim());
             windowSize = readInt(props, "window_size", 1, 0, WINDOW_WIDTHS.length - 1);
             accent = readInt(props, "accent", 0, 0, ACCENTS.length - 1);
@@ -277,6 +286,8 @@ public final class ModSettings {
             props.setProperty("evidence_singleplayer_enabled", Boolean.toString(evidenceSingleplayerEnabled));
             props.setProperty("player_info_above_name_enabled", Boolean.toString(playerInfoAboveNameEnabled));
             props.setProperty("punishment_hover_enabled", Boolean.toString(punishmentHoverEnabled));
+            props.setProperty("recorder_system_audio", Boolean.toString(recorderSystemAudio));
+            props.setProperty("recorder_microphone", Boolean.toString(recorderMicrophone));
             props.setProperty("light_theme", Boolean.toString(lightTheme));
             props.setProperty("window_size", Integer.toString(windowSize));
             props.setProperty("accent", Integer.toString(accent));
