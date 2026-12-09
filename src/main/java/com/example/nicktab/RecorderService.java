@@ -59,6 +59,7 @@ public final class RecorderService {
         return FabricLoader.getInstance().getConfigDir().resolve("nexium").resolve("ffmpeg").resolve("bin");
     }
     private static Path ffmpegExe() { return ffmpegDir().resolve("ffmpeg.exe"); }
+    public static Path ffmpegExecutable() { return ffmpegExe(); }
 
     public static synchronized void start() {
         if (recording()) { message = "Запись уже активна"; return; }
@@ -200,9 +201,9 @@ public final class RecorderService {
             Path output = recordingsDir().resolve(stamp + ".mp4");
             List<String> command = new ArrayList<>();
             command.add(ffmpegExe().toString());
-            command.addAll(List.of("-hide_banner", "-loglevel", "error", "-y", "-f", "gdigrab", "-framerate", "60", "-draw_mouse", "1", "-i", "desktop"));
-            command.addAll(List.of("-vf", "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2",
-                    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24", "-pix_fmt", "yuv420p", "-r", "60",
+            command.addAll(List.of("-hide_banner", "-loglevel", "error", "-y", "-f", "gdigrab", "-framerate", "30", "-draw_mouse", "1", "-i", "desktop"));
+            command.addAll(List.of("-vf", "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28", "-threads", "2", "-pix_fmt", "yuv420p", "-r", "30",
                     "-map", "0:v:0", "-an"));
             command.addAll(List.of("-movflags", "+faststart", output.toString()));
             ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true);
@@ -359,13 +360,19 @@ public final class RecorderService {
         worker.start();
     }
 
+    public static void regenerateThumbnail(Path video) {
+        if (video == null) return;
+        try { Files.deleteIfExists(thumbnail(video)); } catch (IOException ignored) {}
+        ensureThumbnail(video);
+    }
+
     private static void createThumbnail(Path video, Path key) {
         Path thumb = thumbnail(video);
         Path temporary = thumb.resolveSibling(thumb.getFileName().toString().replace(".jpg", ".partial.jpg"));
         try {
             Files.deleteIfExists(temporary);
             Process ffmpeg = new ProcessBuilder(ffmpegExe().toString(), "-hide_banner", "-loglevel", "error", "-y",
-                    "-i", video.toString(), "-frames:v", "1", "-q:v", "3", temporary.toString())
+                    "-i", video.toString(), "-map", "0:v:0", "-frames:v", "1", "-update", "1", "-q:v", "3", temporary.toString())
                     .redirectErrorStream(true).start();
             int result = ffmpeg.waitFor();
             if (result == 0 && fileSize(temporary) > 0L) {
@@ -408,12 +415,13 @@ public final class RecorderService {
         } catch (Exception error) { return 0L; }
     }
     public static Path thumbnail(Path video) {
-        return video.resolveSibling(video.getFileName().toString().replace(".mp4", ".jpg"));
+        return video.resolveSibling(video.getFileName().toString().replaceFirst("(?i)\\.mp4$", ".preview.jpg"));
     }
     public static void delete(Path video) {
         try {
             Files.deleteIfExists(video);
             Files.deleteIfExists(thumbnail(video));
+            Files.deleteIfExists(video.resolveSibling(video.getFileName().toString().replaceFirst("(?i)\\.mp4$", ".jpg")));
             Files.deleteIfExists(video.resolveSibling(video.getFileName() + ".properties"));
         } catch (IOException ignored) {}
     }

@@ -33,6 +33,7 @@ public final class RecorderScreen extends Screen {
         volatile Object pending;
         volatile boolean loading;
         volatile boolean failed;
+        volatile int failures;
         int width;
         int height;
         Identifier id;
@@ -250,7 +251,11 @@ public final class RecorderScreen extends Screen {
                 preview.width = (Integer) nativeImage.getClass().getMethod("getWidth").invoke(nativeImage);
                 preview.height = (Integer) nativeImage.getClass().getMethod("getHeight").invoke(nativeImage);
                 preview.pending = nativeImage;
-            } catch (Throwable error) { preview.failed = true; }
+            } catch (Throwable error) {
+                preview.loading = false;
+                if (preview.failures++ == 0) RecorderService.regenerateThumbnail(video);
+                else preview.failed = true;
+            }
         });
     }
 
@@ -301,7 +306,7 @@ public final class RecorderScreen extends Screen {
     }
 
     private int rowActionsX(int rowX) {
-        int shiftLeft = Math.min(90, Math.max(0, (pw - 380) / 3));
+        int shiftLeft = Math.min(30, Math.max(0, (pw - 380) / 9));
         return rowX + pw - 112 - shiftLeft;
     }
 
@@ -356,7 +361,7 @@ public final class RecorderScreen extends Screen {
                 }
                 if (event.y() >= rowY + 28 && event.y() < rowY + 54
                         && event.x() >= actionX && event.x() < actionX + 50) {
-                    RecorderService.open(video);
+                    minecraft.gui.setScreen(new RecorderPlayerScreen(this, video));
                     return true;
                 }
                 if (event.y() >= rowY + 28 && event.y() < rowY + 54
