@@ -30,9 +30,9 @@ public final class HomeScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("Правила сервера"),
                 b -> NexiumTabs.open(this, NexiumTabs.RULES)).bounds(left, row1, bw, Math.max(20, (int) Math.round(28 * (ph / 246.0)))).build());
         addRenderableWidget(Button.builder(Component.literal("Журнал наказаний"),
-                b -> NexiumTabs.open(this, NexiumTabs.JOURNAL)).bounds(right, row1, bw, Math.max(20, (int) Math.round(28 * (ph / 210.0)))).build());
+                b -> NexiumTabs.open(this, NexiumTabs.JOURNAL)).bounds(right, row1, bw, Math.max(20, (int) Math.round(28 * (ph / 246.0)))).build());
         addRenderableWidget(Button.builder(Component.literal("Скриншоты"),
-                b -> NexiumTabs.open(this, NexiumTabs.SCREENSHOTS)).bounds(left, row2, bw, Math.max(20, (int) Math.round(28 * (ph / 210.0)))).build());
+                b -> NexiumTabs.open(this, NexiumTabs.SCREENSHOTS)).bounds(left, row2, bw, Math.max(20, (int) Math.round(28 * (ph / 246.0)))).build());
         addRenderableWidget(Button.builder(Component.literal("Настройки"),
                 b -> NexiumTabs.open(this, NexiumTabs.SETTINGS)).bounds(right, row2, bw, Math.max(20, (int) Math.round(28 * (ph / 246.0)))).build());
         addRenderableWidget(Button.builder(Component.literal("Записи экрана"),
@@ -50,10 +50,10 @@ public final class HomeScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         UiTheme.drawPanel(graphics, px, py, pw, ph);
         boolean shadow = !UiTheme.light();
-        graphics.text(font, "NEXIUM", px + 18, py + (int) Math.round(18 * (ph / 210.0)), UiTheme.accent(), shadow);
-        graphics.text(font, "/ Главная", px + 18 + font.width("NEXIUM") + 7, py + (int) Math.round(18 * (ph / 210.0)), UiTheme.muted(), shadow);
-        graphics.fill(px + 12, py + (int) Math.round(40 * (ph / 210.0)), px + pw - 12, py + (int) Math.round(43 * (ph / 210.0)), UiTheme.sep());
-        graphics.text(font, "ПАНЕЛЬ УПРАВЛЕНИЯ", px + 18, py + (int) Math.round(53 * (ph / 210.0)), UiTheme.accent(), shadow);
+        graphics.text(font, "NEXIUM", px + 18, py + (int) Math.round(18 * (ph / 246.0)), UiTheme.accent(), shadow);
+        graphics.text(font, "/ Главная", px + 18 + font.width("NEXIUM") + 7, py + (int) Math.round(18 * (ph / 246.0)), UiTheme.muted(), shadow);
+        graphics.fill(px + 12, py + (int) Math.round(40 * (ph / 246.0)), px + pw - 12, py + (int) Math.round(43 * (ph / 246.0)), UiTheme.sep());
+        graphics.text(font, "ПАНЕЛЬ УПРАВЛЕНИЯ", px + 18, py + (int) Math.round(53 * (ph / 246.0)), UiTheme.accent(), shadow);
         graphics.text(font, "NEXIUM / PERSONAL CLIENT",
                 px + pw - 20 - font.width("NEXIUM / PERSONAL CLIENT"), py + ph - 18, UiTheme.muted(), shadow);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
