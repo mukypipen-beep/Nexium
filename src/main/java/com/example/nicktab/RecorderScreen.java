@@ -197,7 +197,7 @@ public final class RecorderScreen extends Screen {
     private void requestPreview(Path video, Preview preview) {
         if (preview.loading || preview.failed || preview.id != null) return;
         Path image = RecorderService.thumbnail(video);
-        if (!Files.isRegularFile(image)) { preview.failed = true; return; }
+        if (!Files.isRegularFile(image)) return;
         preview.loading = true;
         loader.submit(() -> {
             try (InputStream in = Files.newInputStream(image)) {
