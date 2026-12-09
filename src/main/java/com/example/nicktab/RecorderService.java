@@ -97,7 +97,8 @@ public final class RecorderService {
                 String detail = error.getMessage();
                 if (detail == null || detail.isBlank()) detail = error.getClass().getSimpleName();
                 if (detail.length() > 150) detail = detail.substring(0, 147) + "...";
-                message = "Ошибка FFmpeg: " + detail;
+                reportError("Ошибка FFmpeg: " + detail,
+                        "Nexium FFmpeg installation failed\n" + exceptionDetails(error));
             }
         }, "nexium-ffmpeg-installer");
         worker.setDaemon(true);
@@ -196,7 +197,7 @@ public final class RecorderService {
             Path output = recordingsDir().resolve(stamp + ".mp4");
             List<String> command = new ArrayList<>();
             command.add(ffmpegExe().toString());
-            command.addAll(List.of("-hide_banner", "-y", "-f", "gdigrab", "-framerate", "60", "-draw_mouse", "1", "-i", "desktop"));
+            command.addAll(List.of("-hide_banner", "-loglevel", "error", "-y", "-f", "gdigrab", "-framerate", "60", "-draw_mouse", "1", "-i", "desktop"));
             int audioInputs = 0;
             if (ModSettings.isRecorderSystemAudio()) {
                 command.addAll(List.of("-f", "wasapi", "-i", "default"));
@@ -231,8 +232,10 @@ public final class RecorderService {
                 try (var outputReader = active.inputReader(StandardCharsets.UTF_8)) {
                     String line;
                     while ((line = outputReader.readLine()) != null) {
-                        if (ffmpegOutput.length() > 1800) ffmpegOutput.delete(0, ffmpegOutput.length() - 1200);
-                        ffmpegOutput.append(line).append(" | ");
+                        ffmpegOutput.append(line).append(System.lineSeparator());
+                        if (ffmpegOutput.length() > 65536) {
+                            ffmpegOutput.delete(0, ffmpegOutput.length() - 65536);
+                        }
                     }
                 } catch (IOException error) {
                     ffmpegOutput.append("output read: ").append(error.getMessage());
@@ -249,8 +252,9 @@ public final class RecorderService {
             String detail = error.getMessage();
             if (detail == null || detail.isBlank()) detail = error.getClass().getSimpleName();
             if (detail.length() > 140) detail = detail.substring(0, 137) + "...";
-            message = "Ошибка запуска записи: " + detail;
             process = null;
+            reportError("Ошибка запуска записи: " + detail,
+                    "Nexium recorder failed to start\n" + exceptionDetails(error));
         }
     }
 
@@ -305,18 +309,24 @@ public final class RecorderService {
         process = null;
         currentVideo = null;
         if (video == null || !Files.isRegularFile(video) || fileSize(video) == 0L) {
-            state = State.ERROR;
-            String detail = ffmpegOutput == null ? "" : ffmpegOutput.replaceAll("\\s+", " ").trim();
-            if (detail.length() > 150) detail = detail.substring(Math.max(0, detail.length() - 150));
-            message = "Запись не сохранена (FFmpeg " + exitCode + ")" + (detail.isBlank() ? "" : ": " + detail);
+            String summary = "Запись не сохранена (FFmpeg " + exitCode + ")";
+            String diagnostic = "Nexium recorder: recording file was not created or is empty\n"
+                    + "FFmpeg exit code: " + exitCode + "\n"
+                    + "Output path: " + video + "\n"
+                    + "FFmpeg output:\n" + (ffmpegOutput == null || ffmpegOutput.isBlank()
+                    ? "(no FFmpeg diagnostic output)" : ffmpegOutput);
+            reportError(summary, diagnostic);
             return;
         }
         if (exitCode != 0) {
-            state = State.ERROR;
-            String detail = ffmpegOutput == null ? "" : ffmpegOutput.replaceAll("\\s+", " ").trim();
-            if (detail.length() > 120) detail = detail.substring(Math.max(0, detail.length() - 120));
-            message = "FFmpeg завершился с кодом " + exitCode + "; файл может быть повреждён"
-                    + (detail.isBlank() ? "" : ": " + detail);
+            String summary = "FFmpeg завершился с кодом " + exitCode + "; файл может быть повреждён";
+            String diagnostic = "Nexium recorder: FFmpeg exited with an error\n"
+                    + "FFmpeg exit code: " + exitCode + "\n"
+                    + "Output path: " + video + "\n"
+                    + "File size: " + fileSize(video) + " bytes\n"
+                    + "FFmpeg output:\n" + (ffmpegOutput == null || ffmpegOutput.isBlank()
+                    ? "(no FFmpeg diagnostic output)" : ffmpegOutput);
+            reportError(summary, diagnostic);
             return;
         }
         long duration = Math.max(0L, System.currentTimeMillis() - recordingStarted - pausedTotal
@@ -333,6 +343,24 @@ public final class RecorderService {
         Thread thumb = new Thread(() -> createThumbnail(video), "nexium-recording-thumbnail");
         thumb.setDaemon(true);
         thumb.start();
+    }
+
+    private static void reportError(String summary, String diagnostic) {
+        state = State.ERROR;
+        MinecraftExecutor.execute(() -> {
+            try {
+                net.minecraft.client.Minecraft.getInstance().keyboardHandler.setClipboard(diagnostic);
+                message = summary + " (подробности скопированы в буфер обмена)";
+            } catch (Throwable clipboardError) {
+                message = summary + " (не удалось скопировать подробности)";
+            }
+        });
+    }
+
+    private static String exceptionDetails(Throwable error) {
+        java.io.StringWriter text = new java.io.StringWriter();
+        error.printStackTrace(new java.io.PrintWriter(text));
+        return text.toString();
     }
 
     private static void createThumbnail(Path video) {
