@@ -227,17 +227,29 @@ public final class RecorderService {
             message = "Идёт запись";
             Process active = process;
             Thread reader = new Thread(() -> {
+                StringBuilder ffmpegOutput = new StringBuilder();
                 try (var outputReader = active.inputReader(StandardCharsets.UTF_8)) {
-                    while (outputReader.readLine() != null) { /* drain FFmpeg output */ }
-                } catch (IOException ignored) {}
-                try { active.waitFor(); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
-                if (active == process) finishRecording();
+                    String line;
+                    while ((line = outputReader.readLine()) != null) {
+                        if (ffmpegOutput.length() > 1800) ffmpegOutput.delete(0, ffmpegOutput.length() - 1200);
+                        ffmpegOutput.append(line).append(" | ");
+                    }
+                } catch (IOException error) {
+                    ffmpegOutput.append("output read: ").append(error.getMessage());
+                }
+                int exitCode = -1;
+                try { exitCode = active.waitFor(); }
+                catch (InterruptedException error) { Thread.currentThread().interrupt(); }
+                if (active == process) finishRecording(exitCode, ffmpegOutput.toString());
             }, "nexium-recorder-output");
             reader.setDaemon(true);
             reader.start();
         } catch (Exception error) {
             state = State.ERROR;
-            message = "Ошибка запуска записи: " + error.getClass().getSimpleName();
+            String detail = error.getMessage();
+            if (detail == null || detail.isBlank()) detail = error.getClass().getSimpleName();
+            if (detail.length() > 140) detail = detail.substring(0, 137) + "...";
+            message = "Ошибка запуска записи: " + detail;
             process = null;
         }
     }
@@ -288,13 +300,24 @@ public final class RecorderService {
         }
     }
 
-    private static synchronized void finishRecording() {
+    private static synchronized void finishRecording(int exitCode, String ffmpegOutput) {
         Path video = currentVideo;
-        Process old = process;
         process = null;
         currentVideo = null;
         if (video == null || !Files.isRegularFile(video) || fileSize(video) == 0L) {
-            state = State.ERROR; message = "Запись не была сохранена"; return;
+            state = State.ERROR;
+            String detail = ffmpegOutput == null ? "" : ffmpegOutput.replaceAll("\\s+", " ").trim();
+            if (detail.length() > 150) detail = detail.substring(Math.max(0, detail.length() - 150));
+            message = "Запись не сохранена (FFmpeg " + exitCode + ")" + (detail.isBlank() ? "" : ": " + detail);
+            return;
+        }
+        if (exitCode != 0) {
+            state = State.ERROR;
+            String detail = ffmpegOutput == null ? "" : ffmpegOutput.replaceAll("\\s+", " ").trim();
+            if (detail.length() > 120) detail = detail.substring(Math.max(0, detail.length() - 120));
+            message = "FFmpeg завершился с кодом " + exitCode + "; файл может быть повреждён"
+                    + (detail.isBlank() ? "" : ": " + detail);
+            return;
         }
         long duration = Math.max(0L, System.currentTimeMillis() - recordingStarted - pausedTotal
                 - (pausedAt == 0L ? 0L : System.currentTimeMillis() - pausedAt));
