@@ -127,7 +127,7 @@ public final class RecorderService {
                         Files.copy(zip, out, StandardCopyOption.REPLACE_EXISTING);
                         if (relative.equalsIgnoreCase("ffmpeg.exe")) found = true;
                     }
-                } else if (!entry.isDirectory() && name.toLowerCase(Locale.ROOT).endsWith("/license.txt")) {
+                } else if (!entry.isDirectory() && name.toLowerCase(Locale.ROOT).endsWith("license.txt")) {
                     Path license = root.resolve("FFmpeg-LICENSE.txt");
                     Files.copy(zip, license, StandardCopyOption.REPLACE_EXISTING);
                 }
