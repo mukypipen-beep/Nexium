@@ -9,35 +9,27 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 import java.io.BufferedInputStream;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
+import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
-/** Lightweight, silent in-mod playback using FFmpeg-decoded PNG frames. */
+/** Lightweight, silent in-mod playback using raw RGBA frames from FFmpeg. */
 public final class RecorderPlayerScreen extends Screen {
     private static Method blit12;
-    private static final long PNG_SIGNATURE = 0x89504E470D0A1A0AL;
+    private static final int FRAME_WIDTH = 1280;
+    private static final int FRAME_HEIGHT = 720;
+    private static final int FRAME_BYTES = FRAME_WIDTH * FRAME_HEIGHT * 4;
 
     private final Screen parent;
     private final Path video;
     private final ArrayBlockingQueue<byte[]> frames = new ArrayBlockingQueue<>(2);
-    private final AtomicReference<Object> decodedFrame = new AtomicReference<>();
-    private final AtomicBoolean decoding = new AtomicBoolean();
-    private final ExecutorService decoder = Executors.newSingleThreadExecutor(r -> {
-        Thread thread = new Thread(r, "nexium-video-preview-decoder");
-        thread.setDaemon(true);
-        return thread;
-    });
+    private final ArrayBlockingQueue<byte[]> reusableFrames = new ArrayBlockingQueue<>(3);
 
     private int px, py, pw, ph, videoX, videoY, videoW, videoH;
     private volatile int generation;
@@ -52,12 +44,13 @@ public final class RecorderPlayerScreen extends Screen {
     private Object texturePixels;
     private Identifier textureId;
     private int textureWidth, textureHeight;
-    private Method setPixelsMethod, uploadMethod;
+    private Method pixelBytesMethod, uploadMethod;
 
     public RecorderPlayerScreen(Screen parent, Path video) {
         super(Component.literal("Nexium - Видеозапись"));
         this.parent = parent;
         this.video = video;
+        for (int i = 0; i < 3; i++) reusableFrames.offer(new byte[FRAME_BYTES]);
     }
 
     @Override
@@ -97,7 +90,7 @@ public final class RecorderPlayerScreen extends Screen {
 
     private void startDecoderAt(long requestedMillis) {
         stopDecoder();
-        frames.clear();
+        discardQueuedFrames();
         paused = false;
         long duration = RecorderService.durationMillis(video);
         positionBaseMillis = Math.max(0L, duration > 0L ? Math.min(requestedMillis, Math.max(0L, duration - 250L)) : requestedMillis);
@@ -111,8 +104,8 @@ public final class RecorderPlayerScreen extends Screen {
                     RecorderService.ffmpegExecutable().toString(), "-hide_banner", "-loglevel", "error",
                     "-threads", "1", "-re", "-ss", String.format(java.util.Locale.ROOT, "%.3f", seekSeconds),
                     "-i", video.toAbsolutePath().toString(), "-map", "0:v:0", "-an",
-                    "-vf", "fps=20,scale=960:540:force_original_aspect_ratio=decrease",
-                    "-f", "image2pipe", "-vcodec", "png", "-compression_level", "1", "pipe:1");
+                    "-vf", "fps=30,scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,format=rgba",
+                    "-c:v", "rawvideo", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1");
             Process active = new ProcessBuilder(command)
                     .redirectError(ProcessBuilder.Redirect.DISCARD).start();
             process = active;
@@ -127,54 +120,24 @@ public final class RecorderPlayerScreen extends Screen {
     }
 
     private void readFrames(Process active, int run) {
+        byte[] frame = null;
         try (InputStream input = new BufferedInputStream(active.getInputStream(), 64 * 1024)) {
-            ByteArrayOutputStream frame = null;
-            long signatureWindow = 0L;
-            int headerBytes = 0;
-            long chunkLength = 0L;
-            int chunkType = 0;
-            long chunkRemaining = 0L;
             boolean sawFrame = false;
-            byte[] readBuffer = new byte[64 * 1024];
-            int read;
-            while ((read = input.read(readBuffer)) != -1 && run == generation) {
-                for (int offset = 0; offset < read && run == generation; offset++) {
-                int value = readBuffer[offset] & 0xFF;
-                if (frame == null) {
-                    signatureWindow = (signatureWindow << 8) | (value & 0xFFL);
-                    if (signatureWindow == PNG_SIGNATURE) {
-                        frame = new ByteArrayOutputStream(64 * 1024);
-                        frame.write(new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A});
-                        headerBytes = 0;
-                        chunkLength = 0L;
-                        chunkType = 0;
-                        chunkRemaining = 0L;
-                    }
-                } else {
-                    frame.write(value);
-                    if (headerBytes < 8) {
-                        if (headerBytes < 4) chunkLength = (chunkLength << 8) | (value & 0xFFL);
-                        else chunkType = (chunkType << 8) | (value & 0xFF);
-                        headerBytes++;
-                        if (headerBytes == 8) chunkRemaining = chunkLength + 4L;
-                    } else if (--chunkRemaining == 0L) {
-                        if (chunkType == 0x49454E44) {
-                            frames.clear();
-                            frames.offer(frame.toByteArray());
-                            sawFrame = true;
-                            frame = null;
-                        } else {
-                            headerBytes = 0;
-                            chunkLength = 0L;
-                            chunkType = 0;
-                        }
-                    }
+            while (run == generation) {
+                frame = borrowFrame(run);
+                if (frame == null) break;
+                int offset = 0;
+                while (offset < frame.length && run == generation) {
+                    int read = input.read(frame, offset, frame.length - offset);
+                    if (read < 0) break;
+                    offset += read;
                 }
-                if (frame != null && frame.size() > 16 * 1024 * 1024) {
-                    frame = null;
-                    error = "Кадр видео слишком большой";
-                }
-                }
+                if (offset != frame.length) break;
+                byte[] stale;
+                while ((stale = frames.poll()) != null) reusableFrames.offer(stale);
+                if (frames.offer(frame)) frame = null;
+                sawFrame = true;
+                if (frame != null) reusableFrames.offer(frame);
             }
             int exit = active.waitFor();
             if (run == generation && exit != 0) error = "FFmpeg остановил просмотр";
@@ -182,6 +145,7 @@ public final class RecorderPlayerScreen extends Screen {
         } catch (Exception failure) {
             if (run == generation && !paused) error = "Ошибка чтения видеокадров";
         } finally {
+            if (frame != null) reusableFrames.offer(frame);
             if (run == generation) {
                 positionBaseMillis = currentPositionMillis();
                 finished = true;
@@ -211,66 +175,77 @@ public final class RecorderPlayerScreen extends Screen {
         Process active = process;
         process = null;
         if (active != null) active.destroyForcibly();
-        frames.clear();
+        discardQueuedFrames();
+    }
+
+    private byte[] borrowFrame(int run) {
+        while (run == generation) {
+            try {
+                byte[] frame = reusableFrames.poll(50L, TimeUnit.MILLISECONDS);
+                if (frame != null) return frame;
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private void discardQueuedFrames() {
+        byte[] frame;
+        while ((frame = frames.poll()) != null) reusableFrames.offer(frame);
     }
 
     private void updateVideoTexture() {
-        Object ready = decodedFrame.getAndSet(null);
-        if (ready != null) uploadFrame(ready);
         byte[] bytes = frames.poll();
-        if (bytes == null || !decoding.compareAndSet(false, true)) return;
-        decoder.submit(() -> {
-            try (ByteArrayInputStream input = new ByteArrayInputStream(bytes)) {
-                Object image = Class.forName("com.mojang.blaze3d.platform.NativeImage")
-                        .getMethod("read", InputStream.class).invoke(null, input);
-                Object previous = decodedFrame.getAndSet(image);
-                closeQuietly(previous);
-            } catch (Throwable failure) {
-                error = "Не удалось декодировать PNG-кадр";
-            } finally {
-                decoding.set(false);
-            }
-        });
+        if (bytes == null) return;
+        try {
+            uploadFrame(bytes);
+        } finally {
+            reusableFrames.offer(bytes);
+        }
     }
 
-    private void uploadFrame(Object image) {
+    private void uploadFrame(byte[] frame) {
         try {
-            int newWidth = (Integer) image.getClass().getMethod("getWidth").invoke(image);
-            int newHeight = (Integer) image.getClass().getMethod("getHeight").invoke(image);
-            if (texture == null || textureWidth != newWidth || textureHeight != newHeight) {
+            if (frame.length != FRAME_BYTES) throw new IllegalArgumentException("Invalid frame size");
+            if (texture == null) {
                 releaseTexture();
-                texture = createDynamicTexture(image);
-                texturePixels = image;
-                textureWidth = newWidth;
-                textureHeight = newHeight;
+                texturePixels = createRgbaImage();
+                textureWidth = FRAME_WIDTH;
+                textureHeight = FRAME_HEIGHT;
+                copyPixels(frame);
+                texture = createDynamicTexture(texturePixels);
                 textureId = Identifier.fromNamespaceAndPath("nicktab", "recording/player/" + System.identityHashCode(this));
                 registerTexture(textureId, texture);
                 return;
             }
-            if (setPixelsMethod == null) findTextureUpdateMethods(image.getClass());
-            if (setPixelsMethod != null && uploadMethod != null) {
-                setPixelsMethod.invoke(texture, image);
-                uploadMethod.invoke(texture);
-                texturePixels = image;
-            } else {
-                releaseTexture();
-                texture = createDynamicTexture(image);
-                texturePixels = image;
-                textureId = Identifier.fromNamespaceAndPath("nicktab", "recording/player/" + System.identityHashCode(this));
-                registerTexture(textureId, texture);
-                setPixelsMethod = null;
-                uploadMethod = null;
-            }
+            copyPixels(frame);
+            if (uploadMethod == null) findTextureUpdateMethods();
+            if (uploadMethod == null) throw new IllegalStateException("DynamicTexture.upload unavailable");
+            uploadMethod.invoke(texture);
         } catch (Throwable failure) {
-            closeQuietly(image);
             error = "Не удалось показать видеокадр";
         }
     }
 
-    private void findTextureUpdateMethods(Class<?> imageType) {
+    private static Object createRgbaImage() throws Exception {
+        Class<?> nativeImage = Class.forName("com.mojang.blaze3d.platform.NativeImage");
+        Class<?> formatType = Class.forName("com.mojang.blaze3d.platform.NativeImage$Format");
+        Object rgba = formatType.getField("RGBA").get(null);
+        Constructor<?> constructor = nativeImage.getConstructor(formatType, int.class, int.class, boolean.class);
+        return constructor.newInstance(rgba, FRAME_WIDTH, FRAME_HEIGHT, false);
+    }
+
+    private void copyPixels(byte[] frame) throws Exception {
+        if (pixelBytesMethod == null) pixelBytesMethod = texturePixels.getClass().getMethod("getPixelBytes");
+        ByteBuffer pixels = (ByteBuffer) pixelBytesMethod.invoke(texturePixels);
+        pixels.clear();
+        pixels.put(frame);
+    }
+
+    private void findTextureUpdateMethods() {
         for (Method method : texture.getClass().getMethods()) {
-            if (method.getName().equals("setPixels") && method.getParameterCount() == 1
-                    && method.getParameterTypes()[0].isAssignableFrom(imageType)) setPixelsMethod = method;
             if (method.getName().equals("upload") && method.getParameterCount() == 0) uploadMethod = method;
         }
     }
@@ -320,13 +295,8 @@ public final class RecorderPlayerScreen extends Screen {
         texturePixels = null;
         textureWidth = 0;
         textureHeight = 0;
-        setPixelsMethod = null;
+        pixelBytesMethod = null;
         uploadMethod = null;
-    }
-
-    private static void closeQuietly(Object image) {
-        if (image == null) return;
-        try { image.getClass().getMethod("close").invoke(image); } catch (Throwable ignored) {}
     }
 
     @Override
@@ -394,8 +364,6 @@ public final class RecorderPlayerScreen extends Screen {
         if (disposed) return;
         disposed = true;
         stopDecoder();
-        decoder.shutdownNow();
-        closeQuietly(decodedFrame.getAndSet(null));
         releaseTexture();
     }
 
