@@ -441,8 +441,9 @@ public final class RecorderService {
 
     private static VideoEncoder chooseEncoder(CaptureDisplay display, CaptureMode captureMode) {
         List<VideoEncoder> candidates = List.of(
-                new VideoEncoder("NVENC", List.of("-c:v", "h264_nvenc", "-preset", "p1", "-rc", "vbr",
-                        "-cq", "18", "-b:v", "0"), true, false),
+                new VideoEncoder("NVENC", List.of("-c:v", "h264_nvenc", "-preset", "p1", "-tune", "ll",
+                        "-rc", "constqp", "-qp", "20", "-bf", "0", "-rc-lookahead", "0",
+                        "-spatial_aq", "0", "-temporal_aq", "0"), true, false),
                 new VideoEncoder("AMF", List.of("-c:v", "h264_amf", "-quality", "speed", "-rc", "cqp",
                         "-qp_i", "18", "-qp_p", "20"), true, false),
                 new VideoEncoder("Quick Sync", List.of("-c:v", "h264_qsv", "-preset", "veryfast",
@@ -500,14 +501,17 @@ public final class RecorderService {
             Path output = recordingsDir().resolve(stamp + ".mp4");
             boolean nativeHardwareFrames = captureMode == CaptureMode.DESKTOP_DUPLICATION
                     && encoder.hardware() && encoder.directFrames();
+            double maxOutputWidth = encoder.hardware() ? 1600.0 : 1280.0;
+            double maxOutputHeight = encoder.hardware() ? 900.0 : 720.0;
             double scale = nativeHardwareFrames ? 1.0
-                    : Math.min(1.0, Math.min(1920.0 / display.width(), 1080.0 / display.height()));
+                    : Math.min(1.0, Math.min(maxOutputWidth / display.width(), maxOutputHeight / display.height()));
             int outputWidth = Math.max(2, ((int) Math.floor(display.width() * scale)) & ~1);
             int outputHeight = Math.max(2, ((int) Math.floor(display.height() * scale)) & ~1);
             String scaleFilter = "scale=" + outputWidth + ":" + outputHeight + ":flags=bilinear";
             String captureRate = Integer.toString(nativeHardwareFrames
                     ? Math.min(captureFps, display.width() <= 1920 && display.height() <= 1080 ? 60 : 30)
-                    : Math.min(captureFps, 30));
+                    : (captureMode == CaptureMode.DESKTOP_DUPLICATION && encoder.hardware()
+                    ? Math.min(captureFps, 60) : Math.min(captureFps, 30)));
             List<String> command = new ArrayList<>();
             command.add(ffmpegExe().toString());
             command.addAll(List.of("-hide_banner", "-loglevel", "error", "-y"));
@@ -529,7 +533,7 @@ public final class RecorderService {
             command.addAll(List.of("-movflags", "+faststart", output.toString()));
             ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true);
             process = builder.start();
-            lowerRecorderPriority(process);
+            lowerRecorderPriority(process, encoder.hardware());
             currentVideo = output;
             recordingStarted = System.currentTimeMillis();
             pausedAt = 0L;
@@ -568,13 +572,13 @@ public final class RecorderService {
         }
     }
 
-    private static void lowerRecorderPriority(Process recorder) {
+    private static void lowerRecorderPriority(Process recorder, boolean hardwareEncoder) {
         Pointer handle = null;
         try {
             NativeLibrary kernel = NativeLibrary.getInstance("kernel32");
             handle = kernel.getFunction("OpenProcess").invokePointer(new Object[]{0x0200, false, (int) recorder.pid()});
             if (Pointer.nativeValue(handle) != 0L) {
-                kernel.getFunction("SetPriorityClass").invokeInt(new Object[]{handle, 0x00004000});
+                kernel.getFunction("SetPriorityClass").invokeInt(new Object[]{handle, hardwareEncoder ? 0x00000020 : 0x00004000});
             }
         } catch (Throwable ignored) {
         } finally {
