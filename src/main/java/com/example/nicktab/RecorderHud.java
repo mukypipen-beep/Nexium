@@ -5,9 +5,33 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public final class RecorderHud {
+    private static volatile boolean startupNoticePending;
+    private static volatile long startupNoticeUntil;
+
     private RecorderHud() {}
 
+    /** Queue the one-time startup notice; it is shown on the first in-game HUD frame. */
+    public static void showStartupComplete() {
+        startupNoticePending = true;
+    }
+
     public static void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+        long now = System.currentTimeMillis();
+        if (startupNoticePending) {
+            startupNoticePending = false;
+            startupNoticeUntil = now + 2_200L;
+        }
+        if (now < startupNoticeUntil) {
+            Minecraft mc = Minecraft.getInstance();
+            String label = "NEXIUM ГОТОВ";
+            int width = Math.max(128, Math.min(180, mc.font.width(label) + 20));
+            int x = graphics.guiWidth() - width - 8;
+            graphics.fill(x, 8, x + width, 32, 0xD91A202C);
+            graphics.fill(x, 8, x + 4, 32, 0xFF65D6A5);
+            graphics.text(mc.font, label, x + 10, 15, 0xFF65D6A5, true);
+            return;
+        }
+
         RecorderService.State state = RecorderService.state();
         boolean recording = RecorderService.recording();
         boolean warning = RecorderService.warningVisible();
