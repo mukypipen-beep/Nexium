@@ -1,0 +1,327 @@
+package com.example.nicktab;
+
+import com.sun.jna.Function;
+import com.sun.jna.NativeLibrary;
+import com.sun.jna.Pointer;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+/** Local Windows screen recorder backed by a privately installed FFmpeg build. */
+public final class RecorderService {
+    public enum State { IDLE, INSTALLING, RECORDING, PAUSED, STOPPING, ERROR }
+
+    private static final long LIMIT_BYTES = 10L * 1024L * 1024L * 1024L;
+    private static final long WARNING_BYTES = 512L * 1024L * 1024L;
+    private static final String FFMPEG_URL = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip";
+    private static final DateTimeFormatter FILE_DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss");
+    private static volatile State state = State.IDLE;
+    private static volatile String message = "";
+    private static volatile Process process;
+    private static volatile Path currentVideo;
+    private static volatile long recordingStarted;
+    private static volatile long pausedAt;
+    private static volatile long pausedTotal;
+    private static volatile boolean startAfterInstall;
+    private static final AtomicBoolean installing = new AtomicBoolean();
+
+    private RecorderService() {}
+
+    public static State state() { return state; }
+    public static String message() { return message; }
+    public static boolean recording() { return state == State.RECORDING || state == State.PAUSED || state == State.STOPPING; }
+    public static boolean paused() { return state == State.PAUSED; }
+    public static Path recordingsDir() {
+        return FabricLoader.getInstance().getConfigDir().resolve("nexium").resolve("recordings");
+    }
+    private static Path ffmpegDir() {
+        return FabricLoader.getInstance().getConfigDir().resolve("nexium").resolve("ffmpeg").resolve("bin");
+    }
+    private static Path ffmpegExe() { return ffmpegDir().resolve("ffmpeg.exe"); }
+
+    public static synchronized void start() {
+        if (recording()) { message = "Запись уже активна"; return; }
+        if (!isWindows()) { state = State.ERROR; message = "Запись доступна только в Windows"; return; }
+        try {
+            Files.createDirectories(recordingsDir());
+            long used = usedBytes();
+            if (used >= LIMIT_BYTES) {
+                state = State.ERROR;
+                message = "Хранилище заполнено: удали старые записи";
+                return;
+            }
+        } catch (IOException error) {
+            state = State.ERROR; message = "Не удалось открыть папку записей"; return;
+        }
+        if (Files.isRegularFile(ffmpegExe())) {
+            startProcess();
+            return;
+        }
+        if (!installing.compareAndSet(false, true)) {
+            startAfterInstall = true;
+            message = "Подготавливаю FFmpeg...";
+            return;
+        }
+        startAfterInstall = true;
+        state = State.INSTALLING;
+        message = "Первый запуск: загружаю FFmpeg...";
+        Thread worker = new Thread(() -> {
+            try {
+                installFfmpeg();
+                MinecraftExecutor.execute(() -> {
+                    installing.set(false);
+                    if (startAfterInstall) startProcess();
+                    else { state = State.IDLE; message = "FFmpeg готов"; }
+                });
+            } catch (Exception error) {
+                installing.set(false);
+                state = State.ERROR;
+                message = "Не удалось загрузить FFmpeg: " + error.getClass().getSimpleName();
+            }
+        }, "nexium-ffmpeg-installer");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private static void installFfmpeg() throws Exception {
+        Path root = ffmpegDir().getParent();
+        Files.createDirectories(ffmpegDir());
+        Path archive = root.resolve("ffmpeg-download.zip");
+        var client = java.net.http.HttpClient.newBuilder()
+                .followRedirects(java.net.http.HttpClient.Redirect.NORMAL)
+                .connectTimeout(Duration.ofSeconds(25)).build();
+        var request = java.net.http.HttpRequest.newBuilder(java.net.URI.create(FFMPEG_URL))
+                .timeout(Duration.ofMinutes(5)).header("User-Agent", "Nexium-Recorder").GET().build();
+        var response = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofFile(archive));
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throw new IOException("FFmpeg download HTTP " + response.statusCode());
+        }
+        boolean found = false;
+        try (InputStream in = Files.newInputStream(archive); ZipInputStream zip = new ZipInputStream(in)) {
+            ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) {
+                String name = entry.getName().replace('\\', '/');
+                int bin = name.indexOf("/bin/");
+                if (bin >= 0 && !entry.isDirectory()) {
+                    String relative = name.substring(bin + 5);
+                    if (!relative.isBlank() && !relative.contains("..") && !relative.contains("/")) {
+                        Path out = ffmpegDir().resolve(relative);
+                        Files.copy(zip, out, StandardCopyOption.REPLACE_EXISTING);
+                        if (relative.equalsIgnoreCase("ffmpeg.exe")) found = true;
+                    }
+                } else if (!entry.isDirectory() && name.toLowerCase(Locale.ROOT).endsWith("/license.txt")) {
+                    Path license = root.resolve("FFmpeg-LICENSE.txt");
+                    Files.copy(zip, license, StandardCopyOption.REPLACE_EXISTING);
+                }
+                zip.closeEntry();
+            }
+        } finally {
+            Files.deleteIfExists(archive);
+        }
+        if (!found || !Files.isRegularFile(ffmpegExe())) throw new IOException("ffmpeg.exe not found in archive");
+    }
+
+    private static void startProcess() {
+        try {
+            long used = usedBytes();
+            if (used >= LIMIT_BYTES) {
+                state = State.ERROR; message = "Лимит 10 ГБ достигнут"; return;
+            }
+            String stamp = FILE_DATE.format(LocalDateTime.now());
+            Path output = recordingsDir().resolve(stamp + ".mp4");
+            List<String> command = new ArrayList<>();
+            command.add(ffmpegExe().toString());
+            command.addAll(List.of("-hide_banner", "-y", "-f", "gdigrab", "-framerate", "60", "-draw_mouse", "1", "-i", "desktop"));
+            int audioInputs = 0;
+            if (ModSettings.isRecorderSystemAudio()) {
+                command.addAll(List.of("-f", "wasapi", "-i", "default"));
+                audioInputs++;
+            }
+            if (ModSettings.isRecorderMicrophone()) {
+                command.addAll(List.of("-f", "wasapi", "-i", "default_input"));
+                audioInputs++;
+            }
+            command.addAll(List.of("-vf", "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24", "-pix_fmt", "yuv420p", "-r", "60"));
+            if (audioInputs == 1) {
+                command.addAll(List.of("-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac", "-b:a", "192k"));
+            } else if (audioInputs == 2) {
+                command.addAll(List.of("-filter_complex", "[1:a][2:a]amix=inputs=2:duration=longest:dropout_transition=2[aout]",
+                        "-map", "0:v:0", "-map", "[aout]", "-c:a", "aac", "-b:a", "192k"));
+            } else {
+                command.addAll(List.of("-map", "0:v:0", "-an"));
+            }
+            command.addAll(List.of("-movflags", "+faststart", output.toString()));
+            ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true);
+            process = builder.start();
+            currentVideo = output;
+            recordingStarted = System.currentTimeMillis();
+            pausedAt = 0L;
+            pausedTotal = 0L;
+            state = State.RECORDING;
+            message = "Идёт запись";
+            Process active = process;
+            Thread reader = new Thread(() -> {
+                try (var reader = active.inputReader(StandardCharsets.UTF_8)) {
+                    while (reader.readLine() != null) { /* drain FFmpeg output */ }
+                } catch (IOException ignored) {}
+                try { active.waitFor(); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
+                if (active == process) finishRecording();
+            }, "nexium-recorder-output");
+            reader.setDaemon(true);
+            reader.start();
+        } catch (Exception error) {
+            state = State.ERROR;
+            message = "Ошибка запуска записи: " + error.getClass().getSimpleName();
+            process = null;
+        }
+    }
+
+    public static synchronized void pauseOrResume() {
+        Process active = process;
+        if (active == null || !active.isAlive()) return;
+        try {
+            NativeLibrary ntdll = NativeLibrary.getInstance("ntdll");
+            NativeLibrary kernel = NativeLibrary.getInstance("kernel32");
+            Function open = kernel.getFunction("OpenProcess");
+            Pointer handle = open.invokePointer(new Object[]{0x0800, false, (int) active.pid()});
+            if (Pointer.nativeValue(handle) == 0L) throw new IllegalStateException("OpenProcess failed");
+            try {
+                if (state == State.RECORDING) {
+                    int result = ntdll.getFunction("NtSuspendProcess").invokeInt(new Object[]{handle});
+                    if (result != 0) throw new IllegalStateException("NtSuspendProcess failed");
+                    pausedAt = System.currentTimeMillis();
+                    state = State.PAUSED;
+                    message = "Запись на паузе";
+                } else if (state == State.PAUSED) {
+                    int result = ntdll.getFunction("NtResumeProcess").invokeInt(new Object[]{handle});
+                    if (result != 0) throw new IllegalStateException("NtResumeProcess failed");
+                    pausedTotal += System.currentTimeMillis() - pausedAt;
+                    pausedAt = 0L;
+                    state = State.RECORDING;
+                    message = "Идёт запись";
+                }
+            } finally {
+                kernel.getFunction("CloseHandle").invokeInt(new Object[]{handle});
+            }
+        } catch (Throwable error) {
+            message = "Не удалось изменить состояние записи";
+        }
+    }
+
+    public static synchronized void stop() {
+        Process active = process;
+        if (active == null || !active.isAlive()) return;
+        if (state == State.PAUSED) pauseOrResume();
+        state = State.STOPPING;
+        message = "Сохраняю запись...";
+        try {
+            active.getOutputStream().write("q\n".getBytes(StandardCharsets.UTF_8));
+            active.getOutputStream().flush();
+        } catch (IOException ignored) {
+            active.destroy();
+        }
+    }
+
+    private static synchronized void finishRecording() {
+        Path video = currentVideo;
+        Process old = process;
+        process = null;
+        currentVideo = null;
+        if (video == null || !Files.isRegularFile(video) || fileSize(video) == 0L) {
+            state = State.ERROR; message = "Запись не была сохранена"; return;
+        }
+        long duration = Math.max(0L, System.currentTimeMillis() - recordingStarted - pausedTotal
+                - (pausedAt == 0L ? 0L : System.currentTimeMillis() - pausedAt));
+        Path meta = video.resolveSibling(video.getFileName() + ".properties");
+        try {
+            java.util.Properties props = new java.util.Properties();
+            props.setProperty("duration_ms", Long.toString(duration));
+            props.setProperty("created", Long.toString(Files.getLastModifiedTime(video).toMillis()));
+            try (var out = Files.newOutputStream(meta)) { props.store(out, "Nexium recording"); }
+        } catch (IOException ignored) {}
+        state = State.IDLE;
+        message = "Видео сохранено: " + video.getFileName();
+        Thread thumb = new Thread(() -> createThumbnail(video), "nexium-recording-thumbnail");
+        thumb.setDaemon(true);
+        thumb.start();
+    }
+
+    private static void createThumbnail(Path video) {
+        Path thumb = video.resolveSibling(video.getFileName().toString().replace(".mp4", ".jpg"));
+        try {
+            new ProcessBuilder(ffmpegExe().toString(), "-hide_banner", "-loglevel", "error", "-y",
+                    "-ss", "00:00:01", "-i", video.toString(), "-frames:v", "1", "-q:v", "4", thumb.toString())
+                    .redirectErrorStream(true).start().waitFor();
+        } catch (Exception ignored) {}
+    }
+
+    public static long usedBytes() {
+        Path dir = recordingsDir();
+        if (!Files.isDirectory(dir)) return 0L;
+        try (var files = Files.list(dir)) {
+            return files.filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".mp4"))
+                    .mapToLong(RecorderService::fileSize).sum();
+        } catch (IOException error) { return 0L; }
+    }
+    public static long limitBytes() { return LIMIT_BYTES; }
+    public static long remainingBytes() { return Math.max(0L, LIMIT_BYTES - usedBytes()); }
+    public static boolean warningVisible() { long remaining = remainingBytes(); return remaining > 0L && remaining <= WARNING_BYTES; }
+    public static List<Path> recordings() {
+        Path dir = recordingsDir();
+        if (!Files.isDirectory(dir)) return List.of();
+        try (var files = Files.list(dir)) {
+            return files.filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".mp4"))
+                    .sorted((a,b) -> Long.compare(fileModified(b), fileModified(a))).toList();
+        } catch (IOException error) { return List.of(); }
+    }
+    public static long durationMillis(Path video) {
+        Path meta = video.resolveSibling(video.getFileName() + ".properties");
+        if (!Files.isRegularFile(meta)) return 0L;
+        try (var in = Files.newInputStream(meta)) {
+            java.util.Properties p = new java.util.Properties(); p.load(in);
+            return Long.parseLong(p.getProperty("duration_ms", "0"));
+        } catch (Exception error) { return 0L; }
+    }
+    public static Path thumbnail(Path video) {
+        return video.resolveSibling(video.getFileName().toString().replace(".mp4", ".jpg"));
+    }
+    public static void delete(Path video) {
+        try {
+            Files.deleteIfExists(video);
+            Files.deleteIfExists(thumbnail(video));
+            Files.deleteIfExists(video.resolveSibling(video.getFileName() + ".properties"));
+        } catch (IOException ignored) {}
+    }
+    public static void open(Path video) {
+        try { new ProcessBuilder("cmd", "/c", "start", "", video.toAbsolutePath().toString()).start(); }
+        catch (IOException error) { message = "Не удалось открыть видео"; }
+    }
+    public static String formatDuration(long millis) {
+        long seconds = Math.max(0L, millis / 1000L);
+        return String.format(Locale.ROOT, "%02d:%02d:%02d", seconds / 3600, (seconds / 60) % 60, seconds % 60);
+    }
+    public static String formatBytes(long bytes) { return String.format(Locale.ROOT, "%.2f ГБ", bytes / (1024.0 * 1024.0 * 1024.0)); }
+    private static long fileSize(Path path) { try { return Files.size(path); } catch (IOException e) { return 0L; } }
+    private static long fileModified(Path path) { try { return Files.getLastModifiedTime(path).toMillis(); } catch (IOException e) { return 0L; } }
+    private static boolean isWindows() { return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win"); }
+
+    private static final class MinecraftExecutor {
+        static void execute(Runnable task) {
+            net.minecraft.client.Minecraft.getInstance().execute(task);
+        }
+    }
+}
