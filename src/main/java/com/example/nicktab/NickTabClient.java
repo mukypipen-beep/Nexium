@@ -20,6 +20,14 @@ public final class NickTabClient implements ClientModInitializer {
         new KeyMapping("key.nicktab.open_rules", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_P, CATEGORY)
     );
 
+    private static final KeyMapping RECORD_SCREEN = KeyMappingHelper.registerKeyMapping(
+        new KeyMapping("key.nicktab.record_screen", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F9, CATEGORY)
+    );
+
+    private static final KeyMapping PAUSE_RECORDING = KeyMappingHelper.registerKeyMapping(
+        new KeyMapping("key.nicktab.pause_recording", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F10, CATEGORY)
+    );
+
     private static final KeyMapping TOGGLE_MOD = KeyMappingHelper.registerKeyMapping(
         new KeyMapping("key.nicktab.toggle_mod", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_O, CATEGORY)
     );
@@ -42,8 +50,27 @@ public final class NickTabClient implements ClientModInitializer {
                 NameTagHoverOverlay::render
         );
 
+        HudElementRegistry.attachElementAfter(
+                VanillaHudElements.BOSS_BAR,
+                Identifier.fromNamespaceAndPath("nicktab", "recorder_hud"),
+                RecorderHud::render
+        );
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             FlappyAcGrouper.tick();
+
+            while (RECORD_SCREEN.consumeClick()) {
+                if (client.player != null && client.gui.screen() == null) {
+                    if (RecorderService.recording()) RecorderService.stop();
+                    else RecorderService.start();
+                }
+            }
+
+            while (PAUSE_RECORDING.consumeClick()) {
+                if (client.player != null && client.gui.screen() == null) {
+                    RecorderService.pauseOrResume();
+                }
+            }
 
             while (TOGGLE_MOD.consumeClick()) {
                 if (client.player != null && client.gui.screen() == null) {
