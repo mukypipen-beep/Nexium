@@ -287,8 +287,10 @@ public final class RecorderPlayerScreen extends Screen {
         private final Path video;
         private final int maxWidth, maxHeight;
         private final Object control = new Object();
-        private final ArrayBlockingQueue<Frame> availableFrames = new ArrayBlockingQueue<>(6);
-        private final ArrayBlockingQueue<Frame> decodedFramesQueue = new ArrayBlockingQueue<>(6);
+        private static final int FRAME_BUFFER_COUNT = 12;
+        private static final int STARTUP_PREFILL_FRAMES = 6;
+        private final ArrayBlockingQueue<Frame> availableFrames = new ArrayBlockingQueue<>(FRAME_BUFFER_COUNT);
+        private final ArrayBlockingQueue<Frame> decodedFramesQueue = new ArrayBlockingQueue<>(FRAME_BUFFER_COUNT);
         private volatile Process process;
         private volatile Thread worker;
         private volatile boolean stopped;
@@ -381,6 +383,8 @@ public final class RecorderPlayerScreen extends Screen {
             synchronized (control) {
                 Frame first = decodedFramesQueue.peek();
                 if (first == null) return null;
+                if (playbackStartNanos == 0L
+                        && decodedFramesQueue.size() < STARTUP_PREFILL_FRAMES && !finished) return null;
                 long now = paused ? pausedAtNanos : System.nanoTime();
                 if (playbackStartNanos == 0L) {
                     playbackStartNanos = now;
@@ -423,7 +427,7 @@ public final class RecorderPlayerScreen extends Screen {
                 durationMillis = RecorderService.durationMillis(video) > 0L
                         ? RecorderService.durationMillis(video) : info.durationMillis;
                 int frameBytes = Math.multiplyExact(Math.multiplyExact(width, height), 4);
-                for (int i = 0; i < 6; i++) availableFrames.add(new Frame(frameBytes));
+                for (int i = 0; i < FRAME_BUFFER_COUNT; i++) availableFrames.add(new Frame(frameBytes));
                 loading = false;
                 playbackLoop();
             } catch (Throwable failure) {
