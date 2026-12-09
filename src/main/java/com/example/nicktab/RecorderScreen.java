@@ -76,26 +76,19 @@ public final class RecorderScreen extends Screen {
 
     private void rebuildButtons() {
         clearWidgets();
-        int gap = 6;
-        int bw = Math.max(70, (pw - 36 - gap * 3) / 4);
+        int gap = 8;
+        int bw = Math.max(100, (pw - 32 - gap) / 2);
         int y = py + 48;
+        int startX = px + (pw - (bw * 2 + gap)) / 2;
         addRenderableWidget(Button.builder(Component.literal("● Запись / стоп"), b -> {
             if (RecorderService.recording()) RecorderService.stop();
             else RecorderService.start();
             notice = RecorderService.message(); noticeUntil = System.currentTimeMillis() + 2500L;
-        }).bounds(px + 16, y, bw, 20).build());
+        }).bounds(startX, y, bw, 20).build());
         addRenderableWidget(Button.builder(Component.literal(RecorderService.paused() ? "Продолжить" : "Пауза"), b -> {
             RecorderService.pauseOrResume();
             rebuildButtons();
-        }).bounds(px + 16 + bw + gap, y, bw, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Системный звук: " + onOff(ModSettings.isRecorderSystemAudio())), b -> {
-            ModSettings.setRecorderSystemAudio(!ModSettings.isRecorderSystemAudio());
-            rebuildButtons();
-        }).bounds(px + 16 + (bw + gap) * 2, y, bw, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Микрофон: " + onOff(ModSettings.isRecorderMicrophone())), b -> {
-            ModSettings.setRecorderMicrophone(!ModSettings.isRecorderMicrophone());
-            rebuildButtons();
-        }).bounds(px + 16 + (bw + gap) * 3, y, bw, 20).build());
+        }).bounds(startX + bw + gap, y, bw, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Обновить"), b -> { refresh(); rebuildButtons(); })
                 .bounds(px + pw - 92, py + ph - 30, 76, 18).build());
         addRenderableWidget(Button.builder(Component.literal("На главную"), b -> NexiumTabs.open(this, NexiumTabs.HOME))
@@ -149,7 +142,7 @@ public final class RecorderScreen extends Screen {
         graphics.text(font, state, px + 18, py + 80, RecorderService.state() == RecorderService.State.ERROR ? 0xFFFF7777 : UiTheme.text(), shadow);
         graphics.text(font, "Хранилище: " + RecorderService.formatBytes(RecorderService.usedBytes())
                 + " / 10,00 ГБ", px + 18, py + 96, UiTheme.muted(), shadow);
-        graphics.text(font, "F9 — начать/остановить · F10 — пауза", px + 18, py + 112, UiTheme.muted(), shadow);
+        graphics.text(font, "Запись сохраняется без звука", px + 18, py + 112, UiTheme.muted(), shadow);
 
         if (videos.isEmpty()) {
             graphics.text(font, "Сохранённых записей пока нет.", px + 20, listTop + 8, UiTheme.muted(), shadow);
