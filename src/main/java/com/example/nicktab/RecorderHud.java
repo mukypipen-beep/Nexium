@@ -26,7 +26,7 @@ public final class RecorderHud {
             graphics.text(mc.font, label, x + 10, y + 7, color, true);
             String elapsed = RecorderService.formatDuration(RecorderService.elapsedMillis());
             graphics.text(mc.font, elapsed, x + width - mc.font.width(elapsed) - 10, y + 7, 0xFFFFFFFF, true);
-            graphics.text(mc.font, "F9 — стоп   F10 — пауза", x + 10, y + 22, 0xFFB8C2D2, false);
+
         } else {
             graphics.text(mc.font, RecorderService.remainingBytes() == 0L ? "Лимит 10 ГБ заполнен" : "Осталось меньше 0,5 ГБ", x + 10, y + 8, 0xFFFFC45C, true);
         }
