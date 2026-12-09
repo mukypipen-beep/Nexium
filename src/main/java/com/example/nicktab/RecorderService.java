@@ -668,6 +668,7 @@ public final class RecorderService {
         state = State.IDLE;
         message = "Видео сохранено: " + video.getFileName();
         ensureThumbnail(video);
+        RecorderPlayerScreen.warmupDecoder();
     }
 
     private static void reportError(String summary, String diagnostic) {
