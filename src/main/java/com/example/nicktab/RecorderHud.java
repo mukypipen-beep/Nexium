@@ -11,10 +11,20 @@ public final class RecorderHud {
         RecorderService.State state = RecorderService.state();
         boolean recording = RecorderService.recording();
         boolean warning = RecorderService.warningVisible();
+        boolean preparing = state == RecorderService.State.INSTALLING;
         boolean error = state == RecorderService.State.ERROR;
-        if (!recording && !warning && !error) return;
+        if (!recording && !warning && !error && !preparing) return;
 
         Minecraft mc = Minecraft.getInstance();
+        if (preparing) {
+            String label = "ПОДГОТОВКА";
+            int width = mc.font.width(label) + 20;
+            int x = graphics.guiWidth() - width - 8;
+            graphics.fill(x, 8, x + width, 28, 0xD91A202C);
+            graphics.fill(x, 8, x + 3, 28, 0xFFFFB347);
+            graphics.text(mc.font, label, x + 8, 14, 0xFFFFC45C, true);
+            return;
+        }
         if (error) {
             String label = "Ошибка записи";
             int width = 150;

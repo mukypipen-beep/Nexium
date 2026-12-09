@@ -57,6 +57,7 @@ public final class NickTabClient implements ClientModInitializer {
         );
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            RecorderService.clientTick();
             FlappyAcGrouper.tick();
 
             while (RECORD_SCREEN.consumeClick()) {

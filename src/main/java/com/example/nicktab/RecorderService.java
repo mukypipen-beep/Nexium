@@ -32,7 +32,7 @@ import java.util.zip.ZipInputStream;
 
 /** Local Windows screen recorder backed by a privately installed FFmpeg build. */
 public final class RecorderService {
-    public enum State { IDLE, INSTALLING, RECORDING, PAUSED, STOPPING, ERROR }
+    public enum State { IDLE, INSTALLING, ARMING, RECORDING, PAUSED, STOPPING, ERROR }
     private enum CaptureMode { DESKTOP_DUPLICATION, GDI }
     private record VideoEncoder(String name, List<String> options, boolean hardware) {}
     public record CaptureDisplay(String name, int x, int y, int width, int height, int outputIndex) {
@@ -57,6 +57,10 @@ public final class RecorderService {
     private static final AtomicBoolean encoderPreparing = new AtomicBoolean();
     private static volatile VideoEncoder selectedEncoder;
     private static volatile CaptureMode selectedCaptureMode;
+    private static volatile CaptureDisplay pendingDisplay;
+    private static volatile VideoEncoder pendingEncoder;
+    private static volatile CaptureMode pendingCaptureMode;
+    private static volatile int armingTicks;
     private static final Set<Path> thumbnailsInProgress = ConcurrentHashMap.newKeySet();
     private static final Set<Path> thumbnailsFailed = ConcurrentHashMap.newKeySet();
     private static volatile int selectedDisplayIndex;
@@ -67,6 +71,18 @@ public final class RecorderService {
     public static String message() { return message; }
     public static boolean recording() { return state == State.RECORDING || state == State.PAUSED || state == State.STOPPING; }
     public static boolean paused() { return state == State.PAUSED; }
+    public static void clientTick() {
+        if (state != State.ARMING || --armingTicks > 0) return;
+        CaptureDisplay display = pendingDisplay;
+        VideoEncoder encoder = pendingEncoder;
+        CaptureMode captureMode = pendingCaptureMode;
+        pendingDisplay = null;
+        pendingEncoder = null;
+        pendingCaptureMode = null;
+        if (display != null && encoder != null && captureMode != null) {
+            startProcess(display, encoder, captureMode);
+        }
+    }
     public static long elapsedMillis() {
         if (!recording()) return 0L;
         long now = state == State.PAUSED ? pausedAt : System.currentTimeMillis();
@@ -140,6 +156,7 @@ public final class RecorderService {
 
     public static synchronized void start() {
         if (recording()) { message = "Запись уже активна"; return; }
+        if (state == State.INSTALLING || state == State.ARMING) { message = "Подготовка записи..."; return; }
         if (encoderPreparing.get()) { message = "Подбираю режим записи..."; return; }
         if (!isWindows()) { state = State.ERROR; message = "Запись доступна только в Windows"; return; }
         try {
@@ -294,9 +311,11 @@ public final class RecorderService {
                 encoderPreparing.set(false);
                 selectedEncoder = encoder;
                 selectedCaptureMode = captureMode;
-                message = encoder.hardware() ? "Аппаратное кодирование: " + encoder.name()
-                        : "Программное кодирование";
-                startProcess(display, encoder, captureMode);
+                pendingDisplay = display;
+                pendingEncoder = encoder;
+                pendingCaptureMode = captureMode;
+                armingTicks = 2;
+                state = State.ARMING;
             });
         }, "nexium-recorder-encoder-check");
         probe.setDaemon(true);
@@ -338,7 +357,7 @@ public final class RecorderService {
 
     private static VideoEncoder chooseEncoder() {
         List<VideoEncoder> candidates = List.of(
-                new VideoEncoder("NVENC", List.of("-c:v", "h264_nvenc", "-preset", "p4", "-rc", "vbr",
+                new VideoEncoder("NVENC", List.of("-c:v", "h264_nvenc", "-preset", "p1", "-rc", "vbr",
                         "-cq", "20", "-b:v", "0"), true),
                 new VideoEncoder("AMF", List.of("-c:v", "h264_amf", "-quality", "speed", "-rc", "cqp",
                         "-qp_i", "20", "-qp_p", "22"), true),
@@ -382,27 +401,28 @@ public final class RecorderService {
             double scale = Math.min(1.0, Math.min(1920.0 / display.width(), 1080.0 / display.height()));
             int outputWidth = Math.max(2, ((int) Math.floor(display.width() * scale)) & ~1);
             int outputHeight = Math.max(2, ((int) Math.floor(display.height() * scale)) & ~1);
+            String scaleFilter = "scale=" + outputWidth + ":" + outputHeight + ":flags=fast_bilinear";
+            boolean nativeHardwareFrames = captureMode == CaptureMode.DESKTOP_DUPLICATION && encoder.hardware()
+                    && outputWidth == display.width() && outputHeight == display.height();
+            String captureRate = nativeHardwareFrames ? "60" : "30";
             List<String> command = new ArrayList<>();
             command.add(ffmpegExe().toString());
             command.addAll(List.of("-hide_banner", "-loglevel", "error", "-y"));
             if (captureMode == CaptureMode.DESKTOP_DUPLICATION) {
                 command.addAll(List.of("-f", "lavfi", "-i", "ddagrab=output_idx=" + display.outputIndex()
-                        + ":framerate=60:draw_mouse=1"));
+                        + ":framerate=" + captureRate + ":draw_mouse=1"));
             } else {
-                command.addAll(List.of("-f", "gdigrab", "-framerate", "60", "-draw_mouse", "1",
+                command.addAll(List.of("-f", "gdigrab", "-framerate", captureRate, "-draw_mouse", "1",
                         "-offset_x", Integer.toString(display.x()), "-offset_y", Integer.toString(display.y()),
                         "-video_size", display.width() + "x" + display.height(), "-i", "desktop"));
             }
-            String scaleFilter = "scale=" + outputWidth + ":" + outputHeight + ":flags=bicubic";
-            boolean nativeHardwareFrames = captureMode == CaptureMode.DESKTOP_DUPLICATION && encoder.hardware()
-                    && outputWidth == display.width() && outputHeight == display.height();
             if (!nativeHardwareFrames) {
                 command.addAll(List.of("-vf", captureMode == CaptureMode.DESKTOP_DUPLICATION
                         ? "hwdownload,format=bgra," + scaleFilter : scaleFilter));
             }
             command.addAll(encoder.options());
             if (!nativeHardwareFrames) command.addAll(List.of("-pix_fmt", "yuv420p"));
-            command.addAll(List.of("-r", "60", "-map", "0:v:0", "-an"));
+            command.addAll(List.of("-r", captureRate, "-map", "0:v:0", "-an"));
             command.addAll(List.of("-movflags", "+faststart", output.toString()));
             ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true);
             process = builder.start();
