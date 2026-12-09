@@ -386,12 +386,12 @@ public final class RecorderScreen extends Screen {
                     return true;
                 }
                 if (onPreview) {
-                    minecraft.gui.setScreen(new RecorderPlayerScreen(this, video));
+                    RecorderService.open(video);
                     return true;
                 }
                 if (event.y() >= rowY + 28 && event.y() < rowY + 54
                         && event.x() >= actionX && event.x() < actionX + 50) {
-                    minecraft.gui.setScreen(new RecorderPlayerScreen(this, video));
+                    RecorderService.open(video);
                     return true;
                 }
                 if (event.y() >= rowY + 28 && event.y() < rowY + 54
@@ -408,7 +408,7 @@ public final class RecorderScreen extends Screen {
                     return true;
                 }
                 if (event.x() >= x && event.x() < x + pw - 130) {
-                    minecraft.gui.setScreen(new RecorderPlayerScreen(this, video));
+                    RecorderService.open(video);
                     return true;
                 }
             }
