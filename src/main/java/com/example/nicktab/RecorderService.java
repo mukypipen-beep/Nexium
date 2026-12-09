@@ -16,6 +16,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -37,6 +39,7 @@ public final class RecorderService {
     private static volatile long pausedTotal;
     private static volatile boolean startAfterInstall;
     private static final AtomicBoolean installing = new AtomicBoolean();
+    private static final Set<Path> thumbnailsInProgress = ConcurrentHashMap.newKeySet();
 
     private RecorderService() {}
 
@@ -324,9 +327,7 @@ public final class RecorderService {
         } catch (IOException ignored) {}
         state = State.IDLE;
         message = "Видео сохранено: " + video.getFileName();
-        Thread thumb = new Thread(() -> createThumbnail(video), "nexium-recording-thumbnail");
-        thumb.setDaemon(true);
-        thumb.start();
+        ensureThumbnail(video);
     }
 
     private static void reportError(String summary, String diagnostic) {
@@ -347,13 +348,34 @@ public final class RecorderService {
         return text.toString();
     }
 
-    private static void createThumbnail(Path video) {
-        Path thumb = video.resolveSibling(video.getFileName().toString().replace(".mp4", ".jpg"));
+    public static void ensureThumbnail(Path video) {
+        if (video == null || !Files.isRegularFile(video)) return;
+        Path key = video.toAbsolutePath().normalize();
+        Path thumb = thumbnail(video);
+        if (Files.isRegularFile(thumb) && fileSize(thumb) > 0L) return;
+        if (!thumbnailsInProgress.add(key)) return;
+        Thread worker = new Thread(() -> createThumbnail(video, key), "nexium-recording-thumbnail");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private static void createThumbnail(Path video, Path key) {
+        Path thumb = thumbnail(video);
+        Path temporary = thumb.resolveSibling(thumb.getFileName().toString().replace(".jpg", ".partial.jpg"));
         try {
-            new ProcessBuilder(ffmpegExe().toString(), "-hide_banner", "-loglevel", "error", "-y",
-                    "-ss", "00:00:01", "-i", video.toString(), "-frames:v", "1", "-q:v", "4", thumb.toString())
-                    .redirectErrorStream(true).start().waitFor();
-        } catch (Exception ignored) {}
+            Files.deleteIfExists(temporary);
+            Process ffmpeg = new ProcessBuilder(ffmpegExe().toString(), "-hide_banner", "-loglevel", "error", "-y",
+                    "-i", video.toString(), "-frames:v", "1", "-q:v", "3", temporary.toString())
+                    .redirectErrorStream(true).start();
+            int result = ffmpeg.waitFor();
+            if (result == 0 && fileSize(temporary) > 0L) {
+                Files.move(temporary, thumb, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (Exception ignored) {
+        } finally {
+            try { Files.deleteIfExists(temporary); } catch (IOException ignored) {}
+            thumbnailsInProgress.remove(key);
+        }
     }
 
     public static long usedBytes() {

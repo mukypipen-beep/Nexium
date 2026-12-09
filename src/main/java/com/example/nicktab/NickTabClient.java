@@ -50,6 +50,12 @@ public final class NickTabClient implements ClientModInitializer {
                 NameTagHoverOverlay::render
         );
 
+        HudElementRegistry.attachElementAfter(
+                VanillaHudElements.BOSS_BAR,
+                Identifier.fromNamespaceAndPath("nicktab", "recorder_status"),
+                RecorderHud::render
+        );
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             FlappyAcGrouper.tick();
 

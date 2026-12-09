@@ -16,12 +16,14 @@ import java.awt.datatransfer.Transferable;
 import java.awt.datatransfer.UnsupportedFlavorException;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.io.File;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Path;
 import java.nio.file.Files;
 import java.lang.reflect.InvocationTargetException;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.List;
 import javax.imageio.ImageIO;
 
 public final class ClipboardUtil {
@@ -42,6 +44,57 @@ public final class ClipboardUtil {
             return true;
         } catch (Throwable error) {
             System.err.println("[Nexium] Could not copy text: " + error);
+            return false;
+        }
+    }
+
+    /** Places a file on the system clipboard so it can be pasted as a file attachment. */
+    public static boolean copyFile(Path path) {
+        if (path == null || !Files.isRegularFile(path)) {
+            return false;
+        }
+        File file = path.toAbsolutePath().toFile();
+        Transferable transferable = new Transferable() {
+            @Override
+            public DataFlavor[] getTransferDataFlavors() {
+                return new DataFlavor[]{DataFlavor.javaFileListFlavor};
+            }
+
+            @Override
+            public boolean isDataFlavorSupported(DataFlavor flavor) {
+                return DataFlavor.javaFileListFlavor.equals(flavor);
+            }
+
+            @Override
+            public Object getTransferData(DataFlavor flavor)
+                    throws UnsupportedFlavorException, IOException {
+                if (!isDataFlavorSupported(flavor)) {
+                    throw new UnsupportedFlavorException(flavor);
+                }
+                return List.of(file);
+            }
+        };
+        try {
+            Runnable setClipboard = () -> Toolkit.getDefaultToolkit().getSystemClipboard()
+                    .setContents(transferable, null);
+            if (EventQueue.isDispatchThread()) {
+                setClipboard.run();
+            } else {
+                AtomicReference<Throwable> failure = new AtomicReference<>();
+                EventQueue.invokeAndWait(() -> {
+                    try {
+                        setClipboard.run();
+                    } catch (Throwable error) {
+                        failure.set(error);
+                    }
+                });
+                if (failure.get() != null) {
+                    throw new IllegalStateException("AWT clipboard rejected the file", failure.get());
+                }
+            }
+            return true;
+        } catch (Throwable error) {
+            System.err.println("[Nexium] Could not copy file: " + error);
             return false;
         }
     }

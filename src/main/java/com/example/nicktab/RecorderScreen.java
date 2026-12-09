@@ -80,10 +80,10 @@ public final class RecorderScreen extends Screen {
 
     private void rebuildButtons() {
         clearWidgets();
-        int gap = 6;
-        int bw = Math.max(82, (pw - 32 - gap * 2) / 3);
+        int gap = 8;
+        int bw = Math.max(100, (pw - 32 - gap) / 2);
         int y = py + 48;
-        int startX = px + (pw - (bw * 3 + gap * 2)) / 2;
+        int startX = px + (pw - (bw * 2 + gap)) / 2;
         addRenderableWidget(Button.builder(Component.literal(RecorderService.recording() ? "■ Стоп" : "● Запись"), b -> {
             if (RecorderService.recording()) RecorderService.stop();
             else RecorderService.start();
@@ -94,22 +94,6 @@ public final class RecorderScreen extends Screen {
             RecorderService.pauseOrResume();
             rebuildButtons();
         }).bounds(startX + bw + gap, y, bw, 20).build());
-        Button copy = Button.builder(Component.literal("Скопировать"), b -> {
-            refresh();
-            if (!videos.isEmpty()) {
-                Path latest = videos.get(0).toAbsolutePath();
-                try {
-                    Minecraft.getInstance().keyboardHandler.setClipboard(latest.toString());
-                    notice = "Путь скопирован: " + latest.getFileName();
-                } catch (Throwable error) {
-                    notice = "Не удалось скопировать путь";
-                }
-                noticeUntil = System.currentTimeMillis() + 2500L;
-            }
-            rebuildButtons();
-        }).bounds(startX + (bw + gap) * 2, y, bw, 20).build();
-        copy.active = !videos.isEmpty();
-        addRenderableWidget(copy);
         addRenderableWidget(Button.builder(Component.literal("Обновить"), b -> { refresh(); rebuildButtons(); })
                 .bounds(px + pw - 92, py + ph - 30, 76, 18).build());
         addRenderableWidget(Button.builder(Component.literal("На главную"), b -> NexiumTabs.open(this, NexiumTabs.HOME))
@@ -196,6 +180,9 @@ public final class RecorderScreen extends Screen {
                 if (preview.id != null) drawPreview(graphics, preview, x + 5, y + 5, thumbW, thumbH);
                 else graphics.text(font, preview.failed ? "Нет превью" : "...", x + 20, y + 27, UiTheme.muted(), shadow);
 
+                int copyX = x + pw - 62;
+                drawCopyIcon(graphics, copyX, y + 8, mouseX >= copyX && mouseX < copyX + 14
+                        && mouseY >= y + 8 && mouseY < y + 22);
                 String name = video.getFileName().toString().replace(".mp4", "");
                 String date = DATE.format(Instant.ofEpochMilli(modified(video)).atZone(ZoneId.systemDefault()));
                 String details = date + " · " + RecorderService.formatDuration(RecorderService.durationMillis(video))
@@ -244,6 +231,7 @@ public final class RecorderScreen extends Screen {
 
     private void requestPreview(Path video, Preview preview) {
         if (preview.loading || preview.failed || preview.id != null) return;
+        RecorderService.ensureThumbnail(video);
         Path image = RecorderService.thumbnail(video);
         if (!Files.isRegularFile(image)) return;
         preview.loading = true;
@@ -267,11 +255,16 @@ public final class RecorderScreen extends Screen {
             Object texture = null;
             for (Constructor<?> constructor : type.getConstructors()) {
                 Class<?>[] p = constructor.getParameterTypes();
-                if (p.length == 2 && p[0] == Supplier.class) {
-                    texture = constructor.newInstance((Supplier<String>) () -> "nexium-recorder", image); break;
+                if (p.length == 1 && p[0].isAssignableFrom(image.getClass())) {
+                    texture = constructor.newInstance(image); break;
                 }
-                if (p.length == 2 && p[0] == String.class) {
-                    texture = constructor.newInstance("nexium-recorder", image); break;
+                if (p.length == 2 && p[1].isAssignableFrom(image.getClass())) {
+                    if (p[0] == Supplier.class) {
+                        texture = constructor.newInstance((Supplier<String>) () -> "nexium-recorder", image); break;
+                    }
+                    if (p[0] == String.class) {
+                        texture = constructor.newInstance("nexium-recorder", image); break;
+                    }
                 }
             }
             if (texture == null) throw new IllegalStateException("DynamicTexture constructor unavailable");
@@ -284,7 +277,33 @@ public final class RecorderScreen extends Screen {
                 }
             }
             throw new IllegalStateException("TextureManager.register unavailable");
-        } catch (Throwable error) { preview.failed = true; }
+        } catch (Throwable error) {
+            try { image.getClass().getMethod("close").invoke(image); } catch (Throwable ignored) {}
+            preview.failed = true;
+        }
+    }
+
+    private void drawCopyIcon(GuiGraphicsExtractor graphics, int x, int y, boolean hover) {
+        int bg = UiTheme.light() ? (hover ? 0xFFB9C2D6 : 0xFFD4DAE8) : (hover ? 0xFF46566B : 0xFF273345);
+        int ic = UiTheme.light() ? (hover ? 0xFF1B2230 : 0xFF4A5568) : (hover ? 0xFFFFFFFF : 0xFFC4CBD6);
+        graphics.fill(x, y, x + 14, y + 14, bg);
+        graphics.fill(x + 5, y + 2, x + 11, y + 9, ic);
+        graphics.fill(x + 6, y + 3, x + 10, y + 8, bg);
+        graphics.fill(x + 3, y + 5, x + 9, y + 12, ic);
+        graphics.fill(x + 4, y + 6, x + 8, y + 11, bg);
+    }
+
+    private void copyRecording(Path video) {
+        Minecraft mc = Minecraft.getInstance();
+        Thread worker = new Thread(() -> {
+            boolean copied = ClipboardUtil.copyFile(video);
+            mc.execute(() -> {
+                notice = copied ? "Видео скопировано: " + video.getFileName() : "Не удалось скопировать видео";
+                noticeUntil = System.currentTimeMillis() + 2500L;
+            });
+        }, "nexium-copy-recording");
+        worker.setDaemon(true);
+        worker.start();
     }
 
     private void drawPreview(GuiGraphicsExtractor graphics, Preview preview, int x, int y, int w, int h) {
@@ -317,6 +336,12 @@ public final class RecorderScreen extends Screen {
                 Path video = videos.get(index);
                 int x = px + 18;
                 int rowY = listTop + index * ROW_H - scroll;
+                int copyX = x + pw - 62;
+                if (event.x() >= copyX && event.x() < copyX + 14
+                        && event.y() >= rowY + 8 && event.y() < rowY + 22) {
+                    copyRecording(video);
+                    return true;
+                }
                 if (event.x() >= x + pw - 128 && event.x() < x + pw - 42) {
                     if (event.y() <= rowY + 29) {
                         RecorderService.open(video);
