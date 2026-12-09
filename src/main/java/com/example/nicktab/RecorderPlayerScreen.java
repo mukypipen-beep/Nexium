@@ -23,6 +23,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -33,6 +34,7 @@ public final class RecorderPlayerScreen extends Screen {
     private static final Pattern VIDEO_FPS = Pattern.compile("(\\d+(?:\\.\\d+)?)\\s+fps\\b");
     private static final Pattern DURATION = Pattern.compile("Duration:\\s*(\\d{2}):(\\d{2}):(\\d{2}(?:\\.\\d+)?)");
     private static Method blit12;
+    private static final AtomicBoolean decoderWarmupStarted = new AtomicBoolean();
 
     private final Screen parent;
     private final Path video;
@@ -42,6 +44,36 @@ public final class RecorderPlayerScreen extends Screen {
     private Identifier textureId;
     private boolean textureReady;
     private String textureError = "";
+
+    /**
+     * Decode a few frames from the latest completed recording in the background.
+     * This primes FFmpeg's H.264 decoder and filesystem cache before the player is opened.
+     */
+    public static void warmupDecoder() {
+        if (!decoderWarmupStarted.compareAndSet(false, true)) return;
+        Path latest = RecorderService.recordings().stream().findFirst().orElse(null);
+        if (latest == null) {
+            decoderWarmupStarted.set(false);
+            return;
+        }
+        Thread worker = new Thread(() -> {
+            Process process = null;
+            try {
+                process = new ProcessBuilder(RecorderService.ffmpegExecutable().toString(),
+                        "-hide_banner", "-loglevel", "error", "-nostdin", "-threads", "1",
+                        "-i", latest.toAbsolutePath().toString(), "-map", "0:v:0",
+                        "-frames:v", "4", "-an", "-f", "null", "-")
+                        .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                        .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+                if (!process.waitFor(4L, TimeUnit.SECONDS)) process.destroyForcibly();
+            } catch (Throwable ignored) {
+                if (process != null) process.destroyForcibly();
+                decoderWarmupStarted.set(false);
+            }
+        }, "nexium-player-decoder-warmup");
+        worker.setDaemon(true);
+        worker.start();
+    }
 
     public RecorderPlayerScreen(Screen parent, Path video) {
         super(Component.literal("Nexium — Видеозапись"));
