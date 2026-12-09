@@ -89,14 +89,14 @@ public final class RecorderService {
                 result.add(new CaptureDisplay(device.getIDstring(), bounds.x, bounds.y, bounds.width, bounds.height));
             }
             if (result.isEmpty()) {
-                Rectangle bounds = java.awt.Toolkit.getDefaultToolkit().getScreenSize().getBounds();
-                result.add(new CaptureDisplay("Основной", 0, 0, bounds.width, bounds.height));
+                java.awt.Dimension size = java.awt.Toolkit.getDefaultToolkit().getScreenSize();
+                result.add(new CaptureDisplay("Основной", 0, 0, size.width, size.height));
             }
             return result;
         } catch (Throwable ignored) {
+            java.awt.Dimension size = java.awt.Toolkit.getDefaultToolkit().getScreenSize();
             return List.of(new CaptureDisplay("Основной", 0, 0,
-                    Math.max(1, java.awt.Toolkit.getDefaultToolkit().getScreenSize().width),
-                    Math.max(1, java.awt.Toolkit.getDefaultToolkit().getScreenSize().height)));
+                    Math.max(1, size.width), Math.max(1, size.height)));
         }
     }
 
