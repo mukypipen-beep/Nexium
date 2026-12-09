@@ -102,6 +102,26 @@ public final class RecorderScreen extends Screen {
                 .bounds(px + 16, py + ph - 30, 100, 18).build());
     }
 
+    void shutdown() {
+        for (Preview preview : previews.values()) {
+            if (preview.id != null) {
+                try {
+                    Object manager = Minecraft.getInstance().getTextureManager();
+                    for (Method method : manager.getClass().getMethods()) {
+                        if (method.getName().equals("release") && method.getParameterCount() == 1) {
+                            method.invoke(manager, preview.id); break;
+                        }
+                    }
+                } catch (Throwable ignored) {}
+            }
+            if (preview.pending != null) {
+                try { preview.pending.getClass().getMethod("close").invoke(preview.pending); } catch (Throwable ignored) {}
+            }
+        }
+        previews.clear();
+        loader.shutdownNow();
+    }
+
     private static String onOff(boolean value) { return value ? "ВКЛ" : "ВЫКЛ"; }
 
     @Override
@@ -285,22 +305,7 @@ public final class RecorderScreen extends Screen {
 
     @Override
     public void onClose() {
-        for (Preview preview : previews.values()) {
-            if (preview.id != null) {
-                try {
-                    Object manager = Minecraft.getInstance().getTextureManager();
-                    for (Method method : manager.getClass().getMethods()) {
-                        if (method.getName().equals("release") && method.getParameterCount() == 1) {
-                            method.invoke(manager, preview.id); break;
-                        }
-                    }
-                } catch (Throwable ignored) {}
-            }
-            if (preview.pending != null) {
-                try { preview.pending.getClass().getMethod("close").invoke(preview.pending); } catch (Throwable ignored) {}
-            }
-        }
-        loader.shutdownNow();
+        shutdown();
         minecraft.gui.setScreen(parent);
     }
 
