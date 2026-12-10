@@ -63,6 +63,8 @@ public final class SettingsScreen extends Screen {
                 () -> ModSettings.setEvidenceSingleplayerEnabled(!ModSettings.isEvidenceSingleplayerEnabled()));
         toggle(1, py + u(112), "Предметы плашмя: " + onOff(ModSettings.isDroppedItemsFlatEnabled()),
                 () -> ModSettings.setDroppedItemsFlatEnabled(!ModSettings.isDroppedItemsFlatEnabled()));
+        toggle(0, py + u(140), "↓ Ниже", () -> ModSettings.adjustDroppedItemsHeightOffset(-0.01F));
+        toggle(1, py + u(140), "Выше ↑", () -> ModSettings.adjustDroppedItemsHeightOffset(0.01F));
         toggle(0, py + u(166), "Тема: " + (RulesScreen.lightTheme ? "светлая" : "тёмная"), () -> {
             RulesScreen.lightTheme = !RulesScreen.lightTheme;
             ModSettings.setLightTheme(RulesScreen.lightTheme);
@@ -100,6 +102,8 @@ public final class SettingsScreen extends Screen {
         boolean enabled = ModSettings.isEnabled();
         UiTheme.drawCard(graphics, px + 14, py + u(46), pw - 28, u(19), false);
         graphics.text(font, "СОСТОЯНИЕ МОДА", px + 22, py + u(52), UiTheme.muted(), shadow);
+        String itemHeight = String.format(java.util.Locale.ROOT, "Высота предметов: %+.2f", ModSettings.getDroppedItemsHeightOffset());
+        graphics.text(font, itemHeight, px + (pw - font.width(itemHeight)) / 2, py + u(154), UiTheme.muted(), shadow);
         String state = enabled ? "ВКЛЮЧЁН" : "ВЫКЛЮЧЕН";
         graphics.text(font, state, px + pw - 22 - font.width(state), py + u(52),
                 enabled ? 0xFF55DD77 : 0xFFFF7777, shadow);
