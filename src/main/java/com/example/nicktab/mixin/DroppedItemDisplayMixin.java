@@ -4,6 +4,11 @@ import com.example.nicktab.ModSettings;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.world.entity.item.ItemEntity;
+
+import java.util.Map;
+import java.util.WeakHashMap;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.ItemEntityRenderer;
@@ -14,7 +19,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.entity.item.ItemEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -22,6 +26,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ItemEntityRenderer.class)
 public abstract class DroppedItemDisplayMixin {
+    private static final Map<ItemEntity, Integer> NEXIUM_RARITY_RAY_TICKS = new WeakHashMap<>();
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void nexium$adjustDroppedItemRenderState(ItemEntity entity, ItemEntityRenderState state,
                                                       float partialTicks, CallbackInfo ci) {
@@ -37,8 +42,9 @@ public abstract class DroppedItemDisplayMixin {
         } else if (rarityMode == 1) {
             state.outlineColor = rarityColor;
         } else {
-            // Keep the outline compact and soften its rarity color for a restrained glow look.
-            state.outlineColor = nexium$softenColor(rarityColor);
+            // Ray mode uses a small particle beam from the item's center, not a soft outline.
+            state.outlineColor = 0;
+            nexium$spawnRarityRay(entity, rarityColor);
         }
 
         if (!ModSettings.isDroppedItemsFlatEnabled()) {
@@ -56,14 +62,27 @@ public abstract class DroppedItemDisplayMixin {
         state.shadowPieces.clear();
     }
 
-    private static int nexium$softenColor(int color) {
-        int red = (color >> 16) & 0xFF;
-        int green = (color >> 8) & 0xFF;
-        int blue = color & 0xFF;
-        red += (255 - red) * 35 / 100;
-        green += (255 - green) * 35 / 100;
-        blue += (255 - blue) * 35 / 100;
-        return (red << 16) | (green << 8) | blue;
+    private static void nexium$spawnRarityRay(ItemEntity entity, int argbColor) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null) {
+            return;
+        }
+
+        int tick = entity.tickCount;
+        Integer lastTick = NEXIUM_RARITY_RAY_TICKS.get(entity);
+        if (lastTick != null && lastTick == tick) {
+            return;
+        }
+        NEXIUM_RARITY_RAY_TICKS.put(entity, tick);
+
+        Vec3 center = entity.getBoundingBox().getCenter();
+        int rgb = argbColor & 0x00FFFFFF;
+        // A short, narrow trail of colored dust rises from the exact center of the item.
+        minecraft.level.addParticle(
+                new DustParticleOptions(rgb, 0.38F),
+                center.x, center.y, center.z,
+                0.0D, 0.028D, 0.0D
+        );
     }
 
     private static boolean nexium$isVisible(ItemEntity entity) {
