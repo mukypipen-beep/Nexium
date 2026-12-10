@@ -25,7 +25,6 @@ public abstract class DroppedItemDisplayMixin {
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void nexium$adjustDroppedItemRenderState(ItemEntity entity, ItemEntityRenderState state,
                                                       float partialTicks, CallbackInfo ci) {
-        // Common items are not outlined. Other rarities are outlined only when visible.
         int rarityColor = switch (entity.getItem().getRarity()) {
             case COMMON -> 0;
             case UNCOMMON -> 0xFFFF55;
@@ -38,8 +37,6 @@ public abstract class DroppedItemDisplayMixin {
             return;
         }
 
-        // Use one shared bob phase so every dropped stack rests at the same height.
-        // Keep age fixed to stop bobbing and remove shadows for the flat-item style.
         state.ageInTicks = 0.0F;
         state.bobOffset = 0.0F;
         state.shadowRadius = 0.0F;
@@ -91,7 +88,7 @@ public abstract class DroppedItemDisplayMixin {
         float vanillaMinOffsetY = -((float) boundingBox.minY) + 0.0625F;
         float vanillaBob = 0.1F;
         float targetGroundOffsetY = -((float) boundingBox.minY);
-        poseStack.translate(0.0F, targetGroundOffsetY - (vanillaMinOffsetY + vanillaBob), 0.0F);
+        poseStack.translate(0.0F, targetGroundOffsetY - (vanillaMinOffsetY + vanillaBob) - 0.02F, 0.0F);
         poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
     }
 }
