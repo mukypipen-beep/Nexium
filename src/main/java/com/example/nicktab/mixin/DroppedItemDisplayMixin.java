@@ -90,10 +90,11 @@ public abstract class DroppedItemDisplayMixin {
         float green = ((argb >>> 8) & 0xFF);
         float blue = (argb & 0xFF);
 
-        // One solid, uniformly colored beam body with no transparent outer layer or inner core.
-        nexium$writeBeamPrism(pose, vertices, red, green, blue, 0.0225F, 0.675F, 255, 255);
+        // Preserve the existing beam appearance: soft outer body and narrow bright core.
+        nexium$writeBeamPrism(pose, vertices, red, green, blue, 0.0225F, 0.675F, 80, 0);
+        nexium$writeBeamPrism(pose, vertices, red, green, blue, 0.007F, 0.675F, 220, 0);
 
-        // Keep the matching colored sphere at the beam's ground-level origin.
+        // The origin sphere alone is fully opaque and filled with the beam's color.
         nexium$writeBeamOriginSphere(pose, vertices, red, green, blue, 0.045F, 255);
     }
 
