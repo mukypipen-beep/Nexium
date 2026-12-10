@@ -42,7 +42,7 @@ public final class RecorderPlayerScreen extends Screen {
     private int px, py, pw, ph, videoX, videoY, videoW, videoH, seekX, seekY, seekW;
     private static final int PLAYBACK_TEXTURE_COUNT = 3;
     // Slightly faster playback; recording and encoded video remain unchanged.
-    private static final double PLAYBACK_SPEED = 1.06;
+    private static final double PLAYBACK_SPEED = 1.07;
     private final DynamicTexture[] textures = new DynamicTexture[PLAYBACK_TEXTURE_COUNT];
     private final Identifier[] textureIds = new Identifier[PLAYBACK_TEXTURE_COUNT];
     private int activeTextureIndex = -1;
