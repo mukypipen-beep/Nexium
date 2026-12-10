@@ -65,7 +65,7 @@ public final class SettingsScreen extends Screen {
         int bw = (pw - 40 - gap) / 2;
         addRenderableWidget(Button.builder(Component.literal("Предметы"),
                 button -> minecraft.gui.setScreen(new DroppedItemsSettingsScreen(this)))
-                .bounds(px + 20 + bw + gap, py + u(112), bw, u(20)).build());
+                .bounds(px + 20 + bw + gap + bw / 4, py + u(112), bw / 2, u(20)).build());
         toggle(0, py + u(166), "Тема: " + (RulesScreen.lightTheme ? "светлая" : "тёмная"), () -> {
             RulesScreen.lightTheme = !RulesScreen.lightTheme;
             ModSettings.setLightTheme(RulesScreen.lightTheme);
