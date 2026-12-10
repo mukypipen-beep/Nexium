@@ -93,7 +93,7 @@ public final class ModSettings {
     public static void setDroppedItemsFlatEnabled(boolean value) { droppedItemsFlatEnabled = value; save(); }
     public static float getDroppedItemsHeightOffset() { return droppedItemsHeightOffset; }
     public static void setDroppedItemsHeightOffset(float value) {
-        droppedItemsHeightOffset = Math.max(-0.10F, Math.min(0.10F,
+        droppedItemsHeightOffset = Math.max(-0.15F, Math.min(0.20F,
                 Math.round(value * 100.0F) / 100.0F));
         save();
     }
