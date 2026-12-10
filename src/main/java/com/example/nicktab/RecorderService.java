@@ -68,6 +68,7 @@ public final class RecorderService {
     private static final Set<Path> thumbnailsFailed = ConcurrentHashMap.newKeySet();
     private static volatile int selectedDisplayIndex;
     private static volatile int captureFps = loadCaptureFps();
+    private static volatile int currentRecordingFps = 30;
 
     private RecorderService() {}
 
@@ -533,6 +534,7 @@ public final class RecorderService {
             command.addAll(List.of("-movflags", "+faststart", output.toString()));
             ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true);
             process = builder.start();
+            currentRecordingFps = Integer.parseInt(captureRate);
             lowerRecorderPriority(process, encoder.hardware());
             currentVideo = output;
             recordingStarted = System.currentTimeMillis();
@@ -666,6 +668,7 @@ public final class RecorderService {
         try {
             java.util.Properties props = new java.util.Properties();
             props.setProperty("duration_ms", Long.toString(duration));
+            props.setProperty("capture_fps", Integer.toString(currentRecordingFps));
             props.setProperty("created", Long.toString(Files.getLastModifiedTime(video).toMillis()));
             try (var out = Files.newOutputStream(meta)) { props.store(out, "Nexium recording"); }
         } catch (IOException ignored) {}
@@ -782,6 +785,20 @@ public final class RecorderService {
             java.util.Properties p = new java.util.Properties(); p.load(in);
             return Long.parseLong(p.getProperty("duration_ms", "0"));
         } catch (Exception error) { return 0L; }
+    }
+
+    /** Return the exact constant output FPS used when this recording was encoded. */
+    public static int recordingFps(Path video) {
+        Path meta = video.resolveSibling(video.getFileName() + ".properties");
+        if (!Files.isRegularFile(meta)) return 0;
+        try (var in = Files.newInputStream(meta)) {
+            java.util.Properties p = new java.util.Properties();
+            p.load(in);
+            int value = Integer.parseInt(p.getProperty("capture_fps", "0"));
+            return value >= 1 && value <= 120 ? value : 0;
+        } catch (Exception error) {
+            return 0;
+        }
     }
     public static Path thumbnail(Path video) {
         return video.resolveSibling(video.getFileName().toString().replaceFirst("(?i)\\.mp4$", ".preview.png"));
