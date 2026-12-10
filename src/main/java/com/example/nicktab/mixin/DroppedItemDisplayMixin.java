@@ -38,8 +38,10 @@ public abstract class DroppedItemDisplayMixin {
             return;
         }
 
-        // Stop vertical animation, but preserve the per-entity offset that separates nearby items.
+        // Use one shared bob phase so every dropped stack rests at the same height.
+        // Keep age fixed to stop bobbing and remove shadows for the flat-item style.
         state.ageInTicks = 0.0F;
+        state.bobOffset = 0.0F;
         state.shadowRadius = 0.0F;
         state.shadowPieces.clear();
     }
