@@ -88,7 +88,19 @@ public abstract class DroppedItemDisplayMixin {
         float vanillaMinOffsetY = -((float) boundingBox.minY) + 0.0625F;
         float vanillaBob = 0.1F;
         float targetGroundOffsetY = -((float) boundingBox.minY);
-        poseStack.translate(0.0F, targetGroundOffsetY - (vanillaMinOffsetY + vanillaBob) - 0.02F + ModSettings.getDroppedItemsHeightOffset(), 0.0F);
+
+        // Give neighboring flat items stable sub-pixel height layers to prevent z-fighting.
+        long xBits = Double.doubleToLongBits(boundingBox.minX);
+        long zBits = Double.doubleToLongBits(boundingBox.minZ);
+        long positionHash = xBits * 31L + zBits * 17L
+                + Double.doubleToLongBits(boundingBox.minY) * 13L;
+        int layer = Math.floorMod(positionHash ^ (positionHash >>> 32), 12);
+        float antiZFightOffset = layer * 0.0015F;
+
+        poseStack.translate(0.0F,
+                targetGroundOffsetY - (vanillaMinOffsetY + vanillaBob) - 0.02F
+                        + ModSettings.getDroppedItemsHeightOffset() + antiZFightOffset,
+                0.0F);
         poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
     }
 }
