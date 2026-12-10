@@ -11,6 +11,8 @@ import java.util.Locale;
 public final class DroppedItemsSettingsScreen extends Screen {
     private static final int BASE_WIDTH = 480;
     private static final int BASE_HEIGHT = 250;
+    private static final double MIN_HEIGHT_OFFSET = -0.15D;
+    private static final double MAX_HEIGHT_OFFSET = 0.20D;
 
     private final Screen parent;
     private int px, py, pw, ph;
@@ -34,7 +36,7 @@ public final class DroppedItemsSettingsScreen extends Screen {
         py = (height - ph) / 2;
         clearWidgets();
 
-        double normalized = (ModSettings.getDroppedItemsHeightOffset() + 0.10D) / 0.20D;
+        double normalized = (ModSettings.getDroppedItemsHeightOffset() - MIN_HEIGHT_OFFSET)\n                / (MAX_HEIGHT_OFFSET - MIN_HEIGHT_OFFSET);
         addRenderableWidget(new HeightSlider(
                 px + u(24), py + u(104), pw - u(48), u(20), normalized));
 
@@ -62,13 +64,13 @@ public final class DroppedItemsSettingsScreen extends Screen {
 
         @Override
         protected void updateMessage() {
-            float offset = (float) Math.round((-0.10D + value * 0.20D) * 100.0D) / 100.0F;
+            float offset = (float) Math.round((MIN_HEIGHT_OFFSET + value * (MAX_HEIGHT_OFFSET - MIN_HEIGHT_OFFSET)) * 100.0D) / 100.0F;
             setMessage(Component.literal(String.format(Locale.ROOT, "Высота предметов: %+.2f", offset)));
         }
 
         @Override
         protected void applyValue() {
-            float offset = (float) (-0.10D + value * 0.20D);
+            float offset = (float) (MIN_HEIGHT_OFFSET + value * (MAX_HEIGHT_OFFSET - MIN_HEIGHT_OFFSET));
             ModSettings.setDroppedItemsHeightOffset(offset);
         }
     }
@@ -97,8 +99,8 @@ public final class DroppedItemsSettingsScreen extends Screen {
                 UiTheme.accent(), shadow);
         graphics.text(font, "Точная настройка положения лежащих предметов",
                 cardX + u(12), py + u(85), UiTheme.muted(), shadow);
-        String minimum = "−0,10";
-        String maximum = "+0,10";
+        String minimum = "−0,15";
+        String maximum = "+0,20";
         graphics.text(font, minimum, cardX + u(12), py + u(130), UiTheme.muted(), shadow);
         graphics.text(font, maximum, cardX + cardW - u(12) - font.width(maximum),
                 py + u(130), UiTheme.muted(), shadow);
