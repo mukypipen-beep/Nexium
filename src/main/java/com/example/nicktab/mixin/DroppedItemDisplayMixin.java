@@ -25,13 +25,21 @@ public abstract class DroppedItemDisplayMixin {
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void nexium$adjustDroppedItemRenderState(ItemEntity entity, ItemEntityRenderState state,
                                                       float partialTicks, CallbackInfo ci) {
+        int rarityMode = ModSettings.getDroppedItemsRarityMode();
         int rarityColor = switch (entity.getItem().getRarity()) {
             case COMMON -> 0;
-            case UNCOMMON -> 0xFFFF55;
-            case RARE -> 0x55FFFF;
-            case EPIC -> 0xFF55FF;
+            case UNCOMMON -> 0xFFFFFF55;
+            case RARE -> 0xFF55FFFF;
+            case EPIC -> 0xFFFF55FF;
         };
-        state.outlineColor = rarityColor != 0 && nexium$isVisible(entity) ? rarityColor : 0;
+        if (rarityMode == 0 || rarityColor == 0 || !nexium$isVisible(entity)) {
+            state.outlineColor = 0;
+        } else if (rarityMode == 1) {
+            state.outlineColor = rarityColor;
+        } else {
+            // A restrained, translucent rarity halo instead of a large visual effect.
+            state.outlineColor = (rarityColor & 0x00FFFFFF) | 0x99000000;
+        }
 
         if (!ModSettings.isDroppedItemsFlatEnabled()) {
             return;
