@@ -21,11 +21,6 @@ import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.awt.Toolkit;
-import java.awt.datatransfer.DataFlavor;
-import java.awt.datatransfer.Transferable;
-import java.awt.datatransfer.UnsupportedFlavorException;
-import java.io.File;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -120,28 +115,10 @@ public final class RecorderPlayerScreen extends Screen {
     }
 
     private void copyVideoToClipboard() {
-        if (!java.nio.file.Files.isRegularFile(video)) {
-            clipboardMessage = "Файл видео не найден";
-            return;
-        }
-        try {
-            File file = video.toAbsolutePath().normalize().toFile();
-            Transferable files = new Transferable() {
-                private final DataFlavor[] flavors = { DataFlavor.javaFileListFlavor };
-                @Override public DataFlavor[] getTransferDataFlavors() { return flavors.clone(); }
-                @Override public boolean isDataFlavorSupported(DataFlavor flavor) {
-                    return DataFlavor.javaFileListFlavor.equals(flavor);
-                }
-                @Override public Object getTransferData(DataFlavor flavor) throws UnsupportedFlavorException {
-                    if (!isDataFlavorSupported(flavor)) throw new UnsupportedFlavorException(flavor);
-                    return java.util.List.of(file);
-                }
-            };
-            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(files, null);
-            clipboardMessage = "Видео скопировано — можно вставить через Ctrl + V";
-        } catch (Exception error) {
-            clipboardMessage = "Не удалось скопировать видео: " + shortError(error);
-        }
+        boolean copied = ClipboardUtil.copyFile(video);
+        clipboardMessage = copied
+                ? "Видео скопировано — можно вставить через Ctrl + V"
+                : "Не удалось скопировать видео — см. журнал Nexium";
     }
 
     @Override
