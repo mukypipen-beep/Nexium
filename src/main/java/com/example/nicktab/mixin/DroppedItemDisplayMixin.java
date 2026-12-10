@@ -38,7 +38,9 @@ public abstract class DroppedItemDisplayMixin {
         }
 
         state.ageInTicks = 0.0F;
-        state.bobOffset = 0.0F;
+        // Keep each dropped entity on a stable depth layer while it is moving.
+        // Position-based layers changed every tick during falling and caused flicker.
+        state.bobOffset = nexium$getAntiZFightOffset(entity.getId());
         state.shadowRadius = 0.0F;
         state.shadowPieces.clear();
     }
@@ -85,7 +87,7 @@ public abstract class DroppedItemDisplayMixin {
         }
 
         // The overload without a model AABB uses vanilla's centered item bounds.
-        nexium$applyFlatTransform(poseStack, 0.5F, 0.5625F, nexium$getAntiZFightOffset(state));
+        nexium$applyFlatTransform(poseStack, 0.5F, 0.5625F);
     }
 
     @Inject(
@@ -108,30 +110,21 @@ public abstract class DroppedItemDisplayMixin {
         // lifted to the surface instead of being positioned using their old Y extent.
         float targetGroundOffsetY = (float) boundingBox.maxZ;
 
-        float antiZFightOffset = nexium$getAntiZFightOffset(state);
-
-        nexium$applyFlatTransform(poseStack, targetGroundOffsetY, -((float) boundingBox.minY) + 0.0625F, antiZFightOffset);
+        nexium$applyFlatTransform(poseStack, targetGroundOffsetY, -((float) boundingBox.minY) + 0.0625F);
     }
 
-    private static float nexium$getAntiZFightOffset(ItemClusterRenderState state) {
-        // Model bounds are shared by items of the same shape. Use each entity's
-        // world position instead, so touching dropped entities receive different layers.
-        long xBits = Double.doubleToLongBits(state.x);
-        long yBits = Double.doubleToLongBits(state.y);
-        long zBits = Double.doubleToLongBits(state.z);
-        long positionHash = xBits * 31L + yBits * 17L + zBits * 13L;
-        int layer = Math.floorMod(positionHash ^ (positionHash >>> 32), 12);
+    private static float nexium$getAntiZFightOffset(int entityId) {
+        int layer = Math.floorMod(entityId, 12);
         return layer * 0.0015F;
     }
 
     private static void nexium$applyFlatTransform(PoseStack poseStack,
                                                    float targetGroundOffsetY,
-                                                   float vanillaMinOffsetY,
-                                                   float antiZFightOffset) {
+                                                   float vanillaMinOffsetY) {
         float vanillaBob = 0.1F;
         poseStack.translate(0.0F,
                 targetGroundOffsetY - (vanillaMinOffsetY + vanillaBob) - 0.02F
-                        + ModSettings.getDroppedItemsHeightOffset() + antiZFightOffset,
+                        + ModSettings.getDroppedItemsHeightOffset(),
                 0.0F);
         poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
     }
