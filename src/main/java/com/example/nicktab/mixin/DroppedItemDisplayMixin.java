@@ -4,13 +4,14 @@ import com.example.nicktab.ModSettings;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.world.entity.item.ItemEntity;
 
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.entity.ItemEntityRenderer;
 import net.minecraft.client.renderer.entity.state.ItemClusterRenderState;
 import net.minecraft.client.renderer.entity.state.ItemEntityRenderState;
@@ -26,7 +27,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ItemEntityRenderer.class)
 public abstract class DroppedItemDisplayMixin {
-    private static final Map<ItemEntity, Integer> NEXIUM_RARITY_RAY_TICKS = new WeakHashMap<>();
+    private static final Map<ItemEntityRenderState, Integer> NEXIUM_RARITY_BEAM_COLORS = new WeakHashMap<>();
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void nexium$adjustDroppedItemRenderState(ItemEntity entity, ItemEntityRenderState state,
                                                       float partialTicks, CallbackInfo ci) {
@@ -39,12 +40,13 @@ public abstract class DroppedItemDisplayMixin {
         };
         if (rarityMode == 0 || rarityColor == 0 || !nexium$isVisible(entity)) {
             state.outlineColor = 0;
+            NEXIUM_RARITY_BEAM_COLORS.remove(state);
         } else if (rarityMode == 1) {
             state.outlineColor = rarityColor;
+            NEXIUM_RARITY_BEAM_COLORS.remove(state);
         } else {
-            // Ray mode uses a small particle beam from the item's center, not a soft outline.
             state.outlineColor = 0;
-            nexium$spawnRarityRay(entity, rarityColor);
+            NEXIUM_RARITY_BEAM_COLORS.put(state, rarityColor);
         }
 
         if (!ModSettings.isDroppedItemsFlatEnabled()) {
@@ -62,27 +64,62 @@ public abstract class DroppedItemDisplayMixin {
         state.shadowPieces.clear();
     }
 
-    private static void nexium$spawnRarityRay(ItemEntity entity, int argbColor) {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null) {
+    @Inject(
+        method = "submit(Lnet/minecraft/client/renderer/entity/state/ItemEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/CameraRenderState;)V",
+        at = @At("HEAD")
+    )
+    private void nexium$submitRarityBeam(ItemEntityRenderState state, PoseStack poseStack,
+                                          SubmitNodeCollector collector, Camera camera,
+                                          CallbackInfo ci) {
+        Integer argb = NEXIUM_RARITY_BEAM_COLORS.get(state);
+        if (argb == null) {
             return;
         }
 
-        int tick = entity.tickCount;
-        Integer lastTick = NEXIUM_RARITY_RAY_TICKS.get(entity);
-        if (lastTick != null && lastTick == tick) {
-            return;
-        }
-        NEXIUM_RARITY_RAY_TICKS.put(entity, tick);
+        poseStack.pushPose();
+        // ItemEntity's origin is at its feet; the beam starts at the dropped stack's center.
+        poseStack.translate(0.0D, 0.125D, 0.0D);
+        collector.submitCustomGeometry(poseStack, RenderTypes.lightning(),
+                (pose, vertices) -> nexium$writeBeamGeometry(pose, vertices, argb));
+        poseStack.popPose();
+    }
 
-        Vec3 center = entity.getBoundingBox().getCenter();
-        int rgb = argbColor & 0x00FFFFFF;
-        // A short, narrow trail of colored dust rises from the exact center of the item.
-        minecraft.level.addParticle(
-                new DustParticleOptions(rgb, 0.38F),
-                center.x, center.y, center.z,
-                0.0D, 0.028D, 0.0D
-        );
+    private static void nexium$writeBeamGeometry(PoseStack.Pose pose, VertexConsumer vertices, int argb) {
+        float red = ((argb >>> 16) & 0xFF);
+        float green = ((argb >>> 8) & 0xFF);
+        float blue = (argb & 0xFF);
+
+        // Two nested continuous square prisms: a soft outer body and a narrow bright core.
+        nexium$writeBeamPrism(pose, vertices, red, green, blue, 0.045F, 1.35F, 80, 0);
+        nexium$writeBeamPrism(pose, vertices, red, green, blue, 0.014F, 1.35F, 220, 0);
+    }
+
+    private static void nexium$writeBeamPrism(PoseStack.Pose pose, VertexConsumer vertices,
+                                                float red, float green, float blue,
+                                                float radius, float height,
+                                                int bottomAlpha, int topAlpha) {
+        float[][] corners = {
+                {-radius, -radius}, {radius, -radius},
+                {radius, radius}, {-radius, radius}
+        };
+
+        for (int side = 0; side < 4; side++) {
+            float[] a = corners[side];
+            float[] b = corners[(side + 1) % 4];
+
+            nexium$beamVertex(pose, vertices, a[0], 0.0F, a[1], red, green, blue, bottomAlpha);
+            nexium$beamVertex(pose, vertices, b[0], 0.0F, b[1], red, green, blue, bottomAlpha);
+            nexium$beamVertex(pose, vertices, b[0], height, b[1], red, green, blue, topAlpha);
+            nexium$beamVertex(pose, vertices, a[0], height, a[1], red, green, blue, topAlpha);
+        }
+    }
+
+    private static void nexium$beamVertex(PoseStack.Pose pose, VertexConsumer vertices,
+                                           float x, float y, float z,
+                                           float red, float green, float blue, int alpha) {
+        vertices.addVertex(pose, x, y, z)
+                .setColor((int) red, (int) green, (int) blue, alpha)
+                .setLight(0x00F000F0);
     }
 
     private static boolean nexium$isVisible(ItemEntity entity) {
