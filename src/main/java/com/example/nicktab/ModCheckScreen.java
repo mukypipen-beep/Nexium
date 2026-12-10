@@ -60,11 +60,8 @@ public final class ModCheckScreen extends Screen {
         graphics.text(font, "NEXIUM", px + 18, py + 17, UiTheme.accent(), shadow);
         graphics.text(font, "/  \u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u043C\u043E\u0434\u043E\u0432", px + 18 + font.width("NEXIUM") + 6, py + 17, UiTheme.muted(), shadow);
         graphics.fill(px + 12, py + 40, px + pw - 12, py + 41, UiTheme.sep());
-        graphics.text(font, "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u044E\u0442\u0441\u044F \u0442\u043E\u043B\u044C\u043A\u043E \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u044F \u043C\u043E\u0434\u043E\u0432 \u043D\u0430 \u044D\u0442\u043E\u043C \u043A\u043E\u043C\u043F\u044C\u044E\u0442\u0435\u0440\u0435. \u041D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u0435\u0442\u0441\u044F.",
-            px + 18, py + 48, UiTheme.muted(), shadow);
-
-        int y = py + 66;
-        int maxRows = Math.max(1, (ph - 66 - 36) / 14 - 1);
+        int y = py + 52;
+        int maxRows = Math.max(1, (ph - 104) / 14);
         if (hits.isEmpty()) {
             graphics.text(font, "\u0417\u0430\u043F\u0440\u0435\u0449\u0451\u043D\u043D\u044B\u0445 \u043C\u043E\u0434\u043E\u0432 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u043E.", px + 18, y, shadow ? 0xFF76D7A7 : 0xFF2E7D5B, shadow);
         } else {
