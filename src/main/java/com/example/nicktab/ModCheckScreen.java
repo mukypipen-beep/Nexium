@@ -26,8 +26,8 @@ public final class ModCheckScreen extends Screen {
     @Override
     protected void init() {
         // Keep the mod-check window compact instead of reusing the large rules/settings panel size.
-        pw = Math.min(360, Math.max(280, width - 24));
-        ph = Math.min(240, Math.max(210, height - 24));
+        pw = Math.min(360, Math.max(1, width - 24));
+        ph = Math.min(240, Math.max(1, height - 24));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         hits = ModScanner.scan();
