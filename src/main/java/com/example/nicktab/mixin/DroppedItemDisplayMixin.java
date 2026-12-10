@@ -78,8 +78,8 @@ public abstract class DroppedItemDisplayMixin {
         }
 
         poseStack.pushPose();
-        // ItemEntity's origin is at its feet; the beam starts at the dropped stack's center.
-        poseStack.translate(0.0D, 0.125D, 0.0D);
+        // ItemEntity's render origin is the ground-level center of the dropped stack.
+        // Keep the beam anchored there, without lifting its base above the ground.
         collector.submitCustomGeometry(poseStack, RenderTypes.lightning(),
                 (pose, vertices) -> nexium$writeBeamGeometry(pose, vertices, argb));
         poseStack.popPose();
@@ -91,8 +91,8 @@ public abstract class DroppedItemDisplayMixin {
         float blue = (argb & 0xFF);
 
         // Two nested continuous square prisms: a soft outer body and a narrow bright core.
-        nexium$writeBeamPrism(pose, vertices, red, green, blue, 0.045F, 1.35F, 80, 0);
-        nexium$writeBeamPrism(pose, vertices, red, green, blue, 0.014F, 1.35F, 220, 0);
+        nexium$writeBeamPrism(pose, vertices, red, green, blue, 0.0225F, 1.35F, 80, 0);
+        nexium$writeBeamPrism(pose, vertices, red, green, blue, 0.007F, 1.35F, 220, 0);
     }
 
     private static void nexium$writeBeamPrism(PoseStack.Pose pose, VertexConsumer vertices,
