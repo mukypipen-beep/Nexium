@@ -91,8 +91,8 @@ public abstract class DroppedItemDisplayMixin {
         float blue = (argb & 0xFF);
 
         // Two nested continuous square prisms: a soft outer body and a narrow bright core.
-        nexium$writeBeamPrism(pose, vertices, red, green, blue, 0.0225F, 1.35F, 80, 0);
-        nexium$writeBeamPrism(pose, vertices, red, green, blue, 0.007F, 1.35F, 220, 0);
+        nexium$writeBeamPrism(pose, vertices, red, green, blue, 0.0225F, 0.675F, 80, 0);
+        nexium$writeBeamPrism(pose, vertices, red, green, blue, 0.007F, 0.675F, 220, 0);
     }
 
     private static void nexium$writeBeamPrism(PoseStack.Pose pose, VertexConsumer vertices,
