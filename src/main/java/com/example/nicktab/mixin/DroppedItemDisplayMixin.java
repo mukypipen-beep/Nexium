@@ -41,7 +41,10 @@ public abstract class DroppedItemDisplayMixin {
         // Keep each dropped entity on a stable depth layer while it is moving.
         // Position-based layers changed every tick during falling and caused flicker.
         state.bobOffset = nexium$getAntiZFightOffset(entity.getId());
-        state.shadowRadius = 0.0F;
+        // A negative shadow radius is used as a render-state marker for beds.
+        // Their block model already has its legs along the vertical Y axis.
+        state.shadowRadius = entity.getItem().getItem() instanceof net.minecraft.world.item.BedItem
+                ? -1.0F : 0.0F;
         state.shadowPieces.clear();
     }
 
@@ -86,6 +89,12 @@ public abstract class DroppedItemDisplayMixin {
             return;
         }
 
+        // Beds keep their native block-model orientation so their legs point down.
+        if (nexium$isBed(state)) {
+            nexium$applyBedTransform(poseStack, 0.5F, 0.5625F);
+            return;
+        }
+
         // The overload without a model AABB uses vanilla's centered item bounds.
         nexium$applyFlatTransform(poseStack, 0.5F, 0.5625F);
     }
@@ -105,12 +114,36 @@ public abstract class DroppedItemDisplayMixin {
             return;
         }
 
+        if (nexium$isBed(state)) {
+            // Unlike flat sprites, a bed is a 3D block model: keep Y vertical
+            // and place its lowest model point against the ground.
+            float targetGroundOffsetY = -((float) boundingBox.minY);
+            nexium$applyBedTransform(poseStack, targetGroundOffsetY,
+                    targetGroundOffsetY + 0.0625F);
+            return;
+        }
+
         // After the 90-degree X rotation, model Z becomes the vertical axis.
         // Use the model's actual Z extent so slabs and custom-shaped items are
         // lifted to the surface instead of being positioned using their old Y extent.
         float targetGroundOffsetY = (float) boundingBox.maxZ;
 
         nexium$applyFlatTransform(poseStack, targetGroundOffsetY, -((float) boundingBox.minY) + 0.0625F);
+    }
+
+    private static boolean nexium$isBed(ItemClusterRenderState state) {
+        return state.shadowRadius < 0.0F;
+    }
+
+    private static void nexium$applyBedTransform(PoseStack poseStack,
+                                                   float targetGroundOffsetY,
+                                                   float vanillaMinOffsetY) {
+        float vanillaBob = 0.1F;
+        poseStack.translate(0.0F,
+                targetGroundOffsetY - (vanillaMinOffsetY + vanillaBob) - 0.02F
+                        + ModSettings.getDroppedItemsHeightOffset(),
+                0.0F);
+        // Intentionally no X rotation: the bed's Y axis must remain vertical.
     }
 
     private static float nexium$getAntiZFightOffset(int entityId) {
