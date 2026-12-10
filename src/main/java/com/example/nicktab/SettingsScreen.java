@@ -11,7 +11,7 @@ public final class SettingsScreen extends Screen {
     private int px, py, pw, ph;
 
     private int u(int value) {
-        return Math.max(1, (int) Math.round(value * (ph / 420.0)));
+        return Math.max(1, (int) Math.round(value * (ph / 372.0)));
     }
 
     public SettingsScreen(Screen parent) {
@@ -22,7 +22,7 @@ public final class SettingsScreen extends Screen {
     @Override
     protected void init() {
         pw = Math.min(460, Math.max(280, width - 24));
-        ph = Math.min(420, Math.max(220, height - 24));
+        ph = Math.min(372, Math.max(180, height - 24));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         rebuild();
@@ -50,7 +50,7 @@ public final class SettingsScreen extends Screen {
         int gap = 12;
         int bw = (pw - 40 - gap) / 2;
         addRenderableWidget(Button.builder(Component.literal(label), button -> action.run())
-                .bounds(px + 20 + (index % 2) * (bw + gap), py + u(342 + (index / 2) * 28), bw, u(20)).build());
+                .bounds(px + 20 + (index % 2) * (bw + gap), py + u(276 + (index / 2) * 28), bw, u(20)).build());
     }
 
     private void rebuild() {
@@ -61,20 +61,22 @@ public final class SettingsScreen extends Screen {
                 () -> ModSettings.setEvidenceServerEnabled(!ModSettings.isEvidenceServerEnabled()));
         toggle(0, py + u(112), "Доказательства (одиночка): " + onOff(ModSettings.isEvidenceSingleplayerEnabled()),
                 () -> ModSettings.setEvidenceSingleplayerEnabled(!ModSettings.isEvidenceSingleplayerEnabled()));
+        int gap = 12;
+        int bw = (pw - 40 - gap) / 2;
         addRenderableWidget(Button.builder(Component.literal("Предметы"),
                 button -> minecraft.gui.setScreen(new DroppedItemsSettingsScreen(this)))
-                .bounds(px + 20, py + u(162), pw - 40, u(20)).build());
-        toggle(0, py + u(222), "Тема: " + (RulesScreen.lightTheme ? "светлая" : "тёмная"), () -> {
+                .bounds(px + 20 + bw + gap, py + u(112), bw, u(20)).build());
+        toggle(0, py + u(166), "Тема: " + (RulesScreen.lightTheme ? "светлая" : "тёмная"), () -> {
             RulesScreen.lightTheme = !RulesScreen.lightTheme;
             ModSettings.setLightTheme(RulesScreen.lightTheme);
         });
-        toggle(1, py + u(222), "Цвет: " + ACCENT_NAMES[ModSettings.getAccent()],
+        toggle(1, py + u(166), "Цвет: " + ACCENT_NAMES[ModSettings.getAccent()],
                 () -> ModSettings.setAccent(ModSettings.getAccent() + 1));
-        toggle(0, py + u(250), "Рамка: " + ModSettings.getFrameColorName(),
+        toggle(0, py + u(194), "Рамка: " + ModSettings.getFrameColorName(),
                 () -> ModSettings.setFrameColor(ModSettings.getFrameColorIndex() + 1));
-        toggle(0, py + u(324), "Подсказки наказаний: " + onOff(ModSettings.isPunishmentHoverEnabled()),
+        toggle(0, py + u(248), "Подсказки наказаний: " + onOff(ModSettings.isPunishmentHoverEnabled()),
                 () -> ModSettings.setPunishmentHoverEnabled(!ModSettings.isPunishmentHoverEnabled()));
-        toggle(1, py + u(324), "Инфо над игроками: " + onOff(ModSettings.isPlayerInfoAboveNameEnabled()),
+        toggle(1, py + u(248), "Инфо над игроками: " + onOff(ModSettings.isPlayerInfoAboveNameEnabled()),
                 () -> ModSettings.setPlayerInfoAboveNameEnabled(!ModSettings.isPlayerInfoAboveNameEnabled()));
         tool(0, "Проверка модов", () -> minecraft.gui.setScreen(new ModCheckScreen(this)));
         tool(1, "Статистика наказаний", () -> minecraft.gui.setScreen(new StatisticsScreen(this)));
@@ -82,7 +84,7 @@ public final class SettingsScreen extends Screen {
         tool(3, "Дата вайпа", () -> minecraft.gui.setScreen(new WipeDateScreen(this)));
         addRenderableWidget(Button.builder(Component.literal("На главную"),
                 button -> NexiumTabs.open(this, NexiumTabs.HOME))
-                .bounds(px + 20, py + u(398), pw - 40, u(20)).build());
+                .bounds(px + 20, py + u(338), pw - 40, u(20)).build());
     }
 
     @Override
@@ -105,9 +107,8 @@ public final class SettingsScreen extends Screen {
         graphics.text(font, state, px + pw - 22 - font.width(state), py + u(52),
                 enabled ? 0xFF55DD77 : 0xFFFF7777, shadow);
         drawGroup(graphics, "ФУНКЦИИ", py + u(66), py + u(76), py + u(140), shadow);
-        drawGroup(graphics, "ПРЕДМЕТЫ", py + u(143), py + u(153), py + u(190), shadow);
-        drawGroup(graphics, "ВНЕШНИЙ ВИД", py + u(205), py + u(216), py + u(272), shadow);
-        drawGroup(graphics, "ИНСТРУМЕНТЫ", py + u(283), py + u(296), py + u(394), shadow);
+        drawGroup(graphics, "ВНЕШНИЙ ВИД", py + u(145), py + u(158), py + u(222), shadow);
+        drawGroup(graphics, "ИНСТРУМЕНТЫ", py + u(227), py + u(240), py + u(332), shadow);
         String footer = "Личные настройки сохраняются автоматически";
         graphics.text(font, footer, px + (pw - font.width(footer)) / 2, py + ph - u(10), UiTheme.muted(), shadow);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
