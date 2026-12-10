@@ -85,7 +85,7 @@ public abstract class DroppedItemDisplayMixin {
         }
 
         // The overload without a model AABB uses vanilla's centered item bounds.
-        nexium$applyFlatTransform(poseStack, 0.5F, 0.5625F, 0.0F);
+        nexium$applyFlatTransform(poseStack, 0.5F, 0.5625F, nexium$getAntiZFightOffset(state));
     }
 
     @Inject(
@@ -108,15 +108,20 @@ public abstract class DroppedItemDisplayMixin {
         // lifted to the surface instead of being positioned using their old Y extent.
         float targetGroundOffsetY = (float) boundingBox.maxZ;
 
-        // Give neighboring flat items stable sub-pixel height layers to prevent z-fighting.
-        long xBits = Double.doubleToLongBits(boundingBox.minX);
-        long zBits = Double.doubleToLongBits(boundingBox.minZ);
-        long positionHash = xBits * 31L + zBits * 17L
-                + Double.doubleToLongBits(boundingBox.minY) * 13L;
-        int layer = Math.floorMod(positionHash ^ (positionHash >>> 32), 12);
-        float antiZFightOffset = layer * 0.0015F;
+        float antiZFightOffset = nexium$getAntiZFightOffset(state);
 
         nexium$applyFlatTransform(poseStack, targetGroundOffsetY, -((float) boundingBox.minY) + 0.0625F, antiZFightOffset);
+    }
+
+    private static float nexium$getAntiZFightOffset(ItemClusterRenderState state) {
+        // Model bounds are shared by items of the same shape. Use each entity's
+        // world position instead, so touching dropped entities receive different layers.
+        long xBits = Double.doubleToLongBits(state.x);
+        long yBits = Double.doubleToLongBits(state.y);
+        long zBits = Double.doubleToLongBits(state.z);
+        long positionHash = xBits * 31L + yBits * 17L + zBits * 13L;
+        int layer = Math.floorMod(positionHash ^ (positionHash >>> 32), 12);
+        return layer * 0.0015F;
     }
 
     private static void nexium$applyFlatTransform(PoseStack poseStack,
