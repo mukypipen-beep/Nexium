@@ -6,6 +6,10 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 public final class StatisticsScreen extends Screen {
+    private static final String[] STAT_LABELS = {
+            "Муты", "Врем. баны", "Пост. баны", "Кики", "Предупр."
+    };
+
     private final Screen parent;
 
     private int px;
@@ -16,7 +20,7 @@ public final class StatisticsScreen extends Screen {
     private boolean confirmReset;
 
     private int u(int value) {
-        return Math.max(1, (int) Math.round(value * (ph / 330.0)));
+        return Math.max(1, (int) Math.round(value * (ph / 250.0)));
     }
 
     public StatisticsScreen(Screen parent) {
@@ -27,7 +31,7 @@ public final class StatisticsScreen extends Screen {
     @Override
     protected void init() {
         pw = Math.min(520, Math.max(280, width - 24));
-        ph = Math.min(330, Math.max(210, height - 24));
+        ph = Math.min(250, Math.max(220, height - 24));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         rebuild();
@@ -36,7 +40,7 @@ public final class StatisticsScreen extends Screen {
     private void rebuild() {
         clearWidgets();
 
-        int buttonY = py + ph - 30;
+        int buttonY = py + ph - u(30);
         int buttonWidth = (pw - 36) / 2;
 
         if (confirmReset) {
@@ -47,7 +51,7 @@ public final class StatisticsScreen extends Screen {
                         confirmReset = false;
                         rebuild();
                     }
-            ).bounds(px + 12, buttonY, buttonWidth, 20).build());
+            ).bounds(px + 12, buttonY, buttonWidth, u(20)).build());
 
             addRenderableWidget(Button.builder(
                     Component.literal("Отмена"),
@@ -55,7 +59,7 @@ public final class StatisticsScreen extends Screen {
                         confirmReset = false;
                         rebuild();
                     }
-            ).bounds(px + 24 + buttonWidth, buttonY, buttonWidth, 20).build());
+            ).bounds(px + 24 + buttonWidth, buttonY, buttonWidth, u(20)).build());
         } else {
             addRenderableWidget(Button.builder(
                     Component.literal("Сбросить общую статистику"),
@@ -63,12 +67,12 @@ public final class StatisticsScreen extends Screen {
                         confirmReset = true;
                         rebuild();
                     }
-            ).bounds(px + 12, buttonY, buttonWidth, 20).build());
+            ).bounds(px + 12, buttonY, buttonWidth, u(20)).build());
 
             addRenderableWidget(Button.builder(
                     Component.literal("Назад"),
                     button -> minecraft.gui.setScreen(parent)
-            ).bounds(px + 24 + buttonWidth, buttonY, buttonWidth, 20).build());
+            ).bounds(px + 24 + buttonWidth, buttonY, buttonWidth, u(20)).build());
         }
     }
 
@@ -99,40 +103,88 @@ public final class StatisticsScreen extends Screen {
                 px + 18 + font.width("NEXIUM") + 6,
                 py + u(17), UiTheme.muted(), shadow
         );
-
         graphics.fill(px + 12, py + u(40), px + pw - 12, py + u(41), UiTheme.sep());
 
         PunishmentStats.Snapshot s = PunishmentStats.getSnapshot();
+        int gap = 12;
+        int cardWidth = (pw - 40 - gap) / 2;
+        int cardY = py + u(50);
+        int cardHeight = u(140);
 
-        graphics.text(font, "СЕГОДНЯ", px + 20, py + u(50), UiTheme.accent(), shadow);
-        graphics.text(font, "Муты: " + s.todayMutes, px + 24, py + u(70), UiTheme.text(), shadow);
-        graphics.text(font, "Временные баны: " + s.todayTempBans, px + 24, py + u(87), UiTheme.text(), shadow);
-        graphics.text(font, "Постоянные баны: " + s.todayPermanentBans, px + 24, py + u(104), UiTheme.text(), shadow);
-        graphics.text(font, "Кики: " + s.todayKicks, px + 24, py + u(121), UiTheme.text(), shadow);
-        graphics.text(font, "Предупреждения: " + s.todayWarnings, px + 24, py + u(138), UiTheme.text(), shadow);
+        drawStatCard(graphics, px + 14, cardY, cardWidth, cardHeight,
+                "СЕГОДНЯ",
+                s.todayMutes, s.todayTempBans, s.todayPermanentBans,
+                s.todayKicks, s.todayWarnings, shadow);
 
-        graphics.text(font, "ЗА ВСЁ ВРЕМЯ", px + 20, py + u(160), UiTheme.accent(), shadow);
-        graphics.text(font, "Муты: " + s.totalMutes, px + 24, py + u(181), UiTheme.text(), shadow);
-        graphics.text(font, "Временные баны: " + s.totalTempBans, px + 24, py + u(198), UiTheme.text(), shadow);
-        graphics.text(font, "Постоянные баны: " + s.totalPermanentBans, px + 24, py + u(215), UiTheme.text(), shadow);
-        graphics.text(font, "Кики: " + s.totalKicks, px + 24, py + u(232), UiTheme.text(), shadow);
-        graphics.text(font, "Предупреждения: " + s.totalWarnings, px + 24, py + u(249), UiTheme.text(), shadow);
+        drawStatCard(graphics, px + 14 + cardWidth + gap, cardY, cardWidth, cardHeight,
+                "ЗА ВСЁ ВРЕМЯ",
+                s.totalMutes, s.totalTempBans, s.totalPermanentBans,
+                s.totalKicks, s.totalWarnings, shadow);
 
-        if (confirmReset) {
-            graphics.text(
-                    font,
-                    "Сбросится только статистика за всё время.",
-                    px + 20, py + ph - u(62), 0xFFFF7777, shadow
-            );
-        } else {
-            graphics.text(
-                    font,
-                    "Дневные показатели сбрасываются в полночь.",
-                    px + 20, py + ph - u(62), UiTheme.muted(), shadow
-            );
-        }
+        String footer = confirmReset
+                ? "Сбросится только статистика за всё время."
+                : "Дневные показатели сбрасываются в полночь.";
+        graphics.text(
+                font, footer,
+                px + (pw - font.width(footer)) / 2,
+                py + u(198),
+                confirmReset ? 0xFFFF7777 : UiTheme.muted(),
+                shadow
+        );
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    }
+
+    private void drawStatCard(
+            GuiGraphicsExtractor graphics,
+            int x,
+            int y,
+            int cardWidth,
+            int cardHeight,
+            String title,
+            long mutes,
+            long tempBans,
+            long permanentBans,
+            long kicks,
+            long warnings,
+            boolean shadow
+    ) {
+        UiTheme.drawCard(graphics, x, y, cardWidth, cardHeight, true);
+
+        long total = mutes + tempBans + permanentBans + kicks + warnings;
+        graphics.text(font, title, x + 10, y + u(9), UiTheme.accent(), shadow);
+        String totalText = Long.toString(total);
+        graphics.text(font, "Всего наказаний", x + 10, y + u(29), UiTheme.muted(), shadow);
+        graphics.text(
+                font, totalText,
+                x + cardWidth - 10 - font.width(totalText),
+                y + u(29), UiTheme.text(), shadow
+        );
+        graphics.fill(x + 8, y + u(47), x + cardWidth - 8, y + u(48), UiTheme.sep());
+
+        drawStatRow(graphics, x, y + u(57), cardWidth, STAT_LABELS[0], mutes, shadow);
+        drawStatRow(graphics, x, y + u(73), cardWidth, STAT_LABELS[1], tempBans, shadow);
+        drawStatRow(graphics, x, y + u(89), cardWidth, STAT_LABELS[2], permanentBans, shadow);
+        drawStatRow(graphics, x, y + u(105), cardWidth, STAT_LABELS[3], kicks, shadow);
+        drawStatRow(graphics, x, y + u(121), cardWidth, STAT_LABELS[4], warnings, shadow);
+    }
+
+    private void drawStatRow(
+            GuiGraphicsExtractor graphics,
+            int x,
+            int y,
+            int cardWidth,
+            String label,
+            long value,
+            boolean shadow
+    ) {
+        graphics.text(font, label, x + 10, y, UiTheme.text(), shadow);
+        String count = Long.toString(value);
+        graphics.text(
+                font, count,
+                x + cardWidth - 10 - font.width(count),
+                y, UiTheme.text(), shadow
+        );
     }
 
     @Override
