@@ -99,7 +99,7 @@ public final class ModSettings {
         return switch (droppedItemsRarityMode) {
             case 0 -> "ВЫКЛ";
             case 1 -> "КОНТУР";
-            default -> "МЯГКОЕ СИЯНИЕ";
+            default -> "ЛУЧ";
         };
     }
     public static void setDroppedItemsHeightOffset(float value) {
