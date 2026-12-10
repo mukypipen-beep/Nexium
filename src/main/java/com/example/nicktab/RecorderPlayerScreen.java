@@ -42,7 +42,7 @@ public final class RecorderPlayerScreen extends Screen {
     private int px, py, pw, ph, videoX, videoY, videoW, videoH, seekX, seekY, seekW;
     private static final int PLAYBACK_TEXTURE_COUNT = 3;
     // Use the source frame rate without an artificial playback-speed multiplier.
-    private static final double PLAYBACK_SPEED = 0.90;
+    private static final double PLAYBACK_SPEED = 1.05;
     private final DynamicTexture[] textures = new DynamicTexture[PLAYBACK_TEXTURE_COUNT];
     private final Identifier[] textureIds = new Identifier[PLAYBACK_TEXTURE_COUNT];
     private int activeTextureIndex = -1;
