@@ -10,8 +10,7 @@
         "ChatComponentMixin",
         "OfflineSuggestionColorMixin",
         "ScreenshotRecorderMixin",
-        "PlayerPingNameTagMixin",
-        "DroppedItemDisplayMixin"
+        "PlayerPingNameTagMixin"
     ],
     "injectors": {
         "defaultRequire": 1
