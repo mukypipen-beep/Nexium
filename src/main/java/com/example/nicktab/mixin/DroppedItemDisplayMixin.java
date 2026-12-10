@@ -24,9 +24,8 @@ public abstract class DroppedItemDisplayMixin {
             return;
         }
 
-        // Keep the item still and remove its ground shadow.
+        // Stop vertical animation, but preserve the per-entity offset that separates nearby items.
         state.ageInTicks = 0.0F;
-        state.bobOffset = 0.0F;
         state.shadowRadius = 0.0F;
         state.shadowPieces.clear();
     }
