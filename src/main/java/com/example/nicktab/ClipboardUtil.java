@@ -53,49 +53,125 @@ public final class ClipboardUtil {
         if (path == null || !Files.isRegularFile(path)) {
             return false;
         }
-        File file = path.toAbsolutePath().toFile();
-        Transferable transferable = new Transferable() {
-            @Override
-            public DataFlavor[] getTransferDataFlavors() {
-                return new DataFlavor[]{DataFlavor.javaFileListFlavor};
-            }
-
-            @Override
-            public boolean isDataFlavorSupported(DataFlavor flavor) {
-                return DataFlavor.javaFileListFlavor.equals(flavor);
-            }
-
-            @Override
-            public Object getTransferData(DataFlavor flavor)
-                    throws UnsupportedFlavorException, IOException {
-                if (!isDataFlavorSupported(flavor)) {
-                    throw new UnsupportedFlavorException(flavor);
-                }
-                return List.of(file);
-            }
-        };
         try {
-            Runnable setClipboard = () -> Toolkit.getDefaultToolkit().getSystemClipboard()
-                    .setContents(transferable, null);
-            if (EventQueue.isDispatchThread()) {
-                setClipboard.run();
+            if (isWindows()) {
+                copyWindowsFile(path.toAbsolutePath().normalize());
             } else {
-                AtomicReference<Throwable> failure = new AtomicReference<>();
-                EventQueue.invokeAndWait(() -> {
-                    try {
-                        setClipboard.run();
-                    } catch (Throwable error) {
-                        failure.set(error);
+                File file = path.toAbsolutePath().normalize().toFile();
+                Transferable transferable = new Transferable() {
+                    @Override
+                    public DataFlavor[] getTransferDataFlavors() {
+                        return new DataFlavor[]{DataFlavor.javaFileListFlavor};
                     }
-                });
-                if (failure.get() != null) {
-                    throw new IllegalStateException("AWT clipboard rejected the file", failure.get());
+
+                    @Override
+                    public boolean isDataFlavorSupported(DataFlavor flavor) {
+                        return DataFlavor.javaFileListFlavor.equals(flavor);
+                    }
+
+                    @Override
+                    public Object getTransferData(DataFlavor flavor)
+                            throws UnsupportedFlavorException, IOException {
+                        if (!isDataFlavorSupported(flavor)) {
+                            throw new UnsupportedFlavorException(flavor);
+                        }
+                        return List.of(file);
+                    }
+                };
+                Runnable setClipboard = () -> Toolkit.getDefaultToolkit().getSystemClipboard()
+                        .setContents(transferable, null);
+                if (EventQueue.isDispatchThread()) {
+                    setClipboard.run();
+                } else {
+                    AtomicReference<Throwable> failure = new AtomicReference<>();
+                    EventQueue.invokeAndWait(() -> {
+                        try {
+                            setClipboard.run();
+                        } catch (Throwable error) {
+                            failure.set(error);
+                        }
+                    });
+                    if (failure.get() != null) {
+                        throw new IllegalStateException("AWT clipboard rejected the file", failure.get());
+                    }
                 }
             }
             return true;
         } catch (Throwable error) {
             System.err.println("[Nexium] Could not copy file: " + error);
+            error.printStackTrace(System.err);
             return false;
+        }
+    }
+
+    /**
+     * Publishes a Windows CF_HDROP file list directly, without using AWT.
+     * This works in Minecraft's headless AWT configuration and supports Ctrl+V file paste.
+     */
+    private static void copyWindowsFile(Path path) throws Exception {
+        byte[] pathBytes = (path.toString() + "\0\0").getBytes(StandardCharsets.UTF_16LE);
+        ByteBuffer dropFiles = ByteBuffer.allocate(20 + pathBytes.length).order(ByteOrder.LITTLE_ENDIAN);
+        dropFiles.putInt(20); // DROPFILES.pFiles: offset of the file list.
+        dropFiles.putInt(0);  // pt.x
+        dropFiles.putInt(0);  // pt.y
+        dropFiles.putInt(0);  // fNC
+        dropFiles.putInt(1);  // fWide: UTF-16 file names.
+        dropFiles.put(pathBytes);
+        byte[] payload = dropFiles.array();
+
+        NativeLibrary user32 = NativeLibrary.getInstance("user32");
+        NativeLibrary kernel32 = NativeLibrary.getInstance("kernel32");
+        Function openClipboard = user32.getFunction("OpenClipboard");
+        Function emptyClipboard = user32.getFunction("EmptyClipboard");
+        Function setClipboardData = user32.getFunction("SetClipboardData");
+        Function closeClipboard = user32.getFunction("CloseClipboard");
+        Function globalAlloc = kernel32.getFunction("GlobalAlloc");
+        Function globalLock = kernel32.getFunction("GlobalLock");
+        Function globalUnlock = kernel32.getFunction("GlobalUnlock");
+        Function globalFree = kernel32.getFunction("GlobalFree");
+
+        boolean opened = false;
+        boolean transferred = false;
+        Pointer memory = Pointer.NULL;
+        try {
+            for (int attempt = 0; attempt < 20; attempt++) {
+                if (openClipboard.invokeInt(new Object[]{Pointer.NULL}) != 0) {
+                    opened = true;
+                    break;
+                }
+                Thread.sleep(50L);
+            }
+            if (!opened) {
+                throw new IllegalStateException("OpenClipboard failed (Win32 error " + Native.getLastError() + ")");
+            }
+            if (emptyClipboard.invokeInt(new Object[0]) == 0) {
+                throw new IllegalStateException("EmptyClipboard failed (Win32 error " + Native.getLastError() + ")");
+            }
+
+            memory = globalAlloc.invokePointer(new Object[]{GMEM_MOVEABLE, (long) payload.length});
+            if (memory == null || Pointer.nativeValue(memory) == 0L) {
+                throw new IllegalStateException("GlobalAlloc failed (Win32 error " + Native.getLastError() + ")");
+            }
+            Pointer locked = globalLock.invokePointer(new Object[]{memory});
+            if (locked == null || Pointer.nativeValue(locked) == 0L) {
+                throw new IllegalStateException("GlobalLock failed (Win32 error " + Native.getLastError() + ")");
+            }
+            locked.write(0L, payload, 0, payload.length);
+            globalUnlock.invokeInt(new Object[]{memory});
+
+            Pointer result = setClipboardData.invokePointer(new Object[]{15, memory}); // CF_HDROP
+            if (result == null || Pointer.nativeValue(result) == 0L) {
+                throw new IllegalStateException("SetClipboardData(CF_HDROP) failed (Win32 error "
+                        + Native.getLastError() + ")");
+            }
+            transferred = true; // Windows owns the HGLOBAL now.
+        } finally {
+            if (opened) {
+                closeClipboard.invokeInt(new Object[0]);
+            }
+            if (memory != null && Pointer.nativeValue(memory) != 0L && !transferred) {
+                globalFree.invokePointer(new Object[]{memory});
+            }
         }
     }
 
