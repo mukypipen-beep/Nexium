@@ -56,6 +56,16 @@ public abstract class DroppedItemDisplayMixin {
         state.shadowPieces.clear();
     }
 
+    private static int nexium$softenColor(int color) {
+        int red = (color >> 16) & 0xFF;
+        int green = (color >> 8) & 0xFF;
+        int blue = color & 0xFF;
+        red += (255 - red) * 35 / 100;
+        green += (255 - green) * 35 / 100;
+        blue += (255 - blue) * 35 / 100;
+        return (red << 16) | (green << 8) | blue;
+    }
+
     private static boolean nexium$isVisible(ItemEntity entity) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null) {
