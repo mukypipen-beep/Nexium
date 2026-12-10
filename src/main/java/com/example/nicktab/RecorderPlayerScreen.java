@@ -21,6 +21,11 @@ import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.awt.Toolkit;
+import java.awt.datatransfer.DataFlavor;
+import java.awt.datatransfer.Transferable;
+import java.awt.datatransfer.UnsupportedFlavorException;
+import java.io.File;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -48,6 +53,7 @@ public final class RecorderPlayerScreen extends Screen {
     private int activeTextureIndex = -1;
     private boolean textureReady;
     private String textureError = "";
+    private String clipboardMessage = "";
 
     /**
      * Decode a few frames from the latest completed recording in the background.
@@ -104,10 +110,38 @@ public final class RecorderPlayerScreen extends Screen {
         seekY = py + ph - 54;
         seekW = pw - 32;
         int buttonsY = py + ph - 34;
-        addRenderableWidget(Button.builder(Component.literal("Пауза / продолжить"), b -> playback.togglePaused())
-                .bounds(px + 16, buttonsY, 150, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Назад к записям"), b -> onClose())
-                .bounds(px + pw - 166, buttonsY, 150, 20).build());
+        int buttonWidth = Math.max(88, (pw - 48) / 3);
+        addRenderableWidget(Button.builder(Component.literal("Пауза"), b -> playback.togglePaused())
+                .bounds(px + 16, buttonsY, buttonWidth, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Копировать видео"), b -> copyVideoToClipboard())
+                .bounds(px + (pw - buttonWidth) / 2, buttonsY, buttonWidth, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Назад"), b -> onClose())
+                .bounds(px + pw - 16 - buttonWidth, buttonsY, buttonWidth, 20).build());
+    }
+
+    private void copyVideoToClipboard() {
+        if (!java.nio.file.Files.isRegularFile(video)) {
+            clipboardMessage = "Файл видео не найден";
+            return;
+        }
+        try {
+            File file = video.toAbsolutePath().normalize().toFile();
+            Transferable files = new Transferable() {
+                private final DataFlavor[] flavors = { DataFlavor.javaFileListFlavor };
+                @Override public DataFlavor[] getTransferDataFlavors() { return flavors.clone(); }
+                @Override public boolean isDataFlavorSupported(DataFlavor flavor) {
+                    return DataFlavor.javaFileListFlavor.equals(flavor);
+                }
+                @Override public Object getTransferData(DataFlavor flavor) throws UnsupportedFlavorException {
+                    if (!isDataFlavorSupported(flavor)) throw new UnsupportedFlavorException(flavor);
+                    return java.util.List.of(file);
+                }
+            };
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(files, null);
+            clipboardMessage = "Видео скопировано — можно вставить через Ctrl + V";
+        } catch (Exception error) {
+            clipboardMessage = "Не удалось скопировать видео: " + shortError(error);
+        }
     }
 
     @Override
@@ -141,7 +175,8 @@ public final class RecorderPlayerScreen extends Screen {
                     videoY + (videoH - font.lineHeight) / 2, 0xFFE6EAF2, shadow);
         }
 
-        graphics.text(font, playback.status(), px + 18, py + ph - 76, UiTheme.muted(), shadow);
+        graphics.text(font, clipboardMessage.isBlank() ? playback.status() : clipboardMessage,
+                px + 18, py + ph - 76, clipboardMessage.isBlank() ? UiTheme.muted() : UiTheme.accent(), shadow);
         graphics.fill(seekX, seekY, seekX + seekW, seekY + 5, 0xFF414A5A);
         long duration = playback.durationMillis();
         if (duration > 0L) {
