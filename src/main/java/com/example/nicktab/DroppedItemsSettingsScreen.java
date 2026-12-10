@@ -11,8 +11,8 @@ import java.util.Locale;
 public final class DroppedItemsSettingsScreen extends Screen {
     private static final int BASE_WIDTH = 240;
     private static final int BASE_HEIGHT = 250;
-    private static final double MIN_HEIGHT_OFFSET = -0.30D;
-    private static final double MAX_HEIGHT_OFFSET = 0.30D;
+    private static final double MIN_HEIGHT_OFFSET = -0.03D;
+    private static final double MAX_HEIGHT_OFFSET = 0.03D;
 
     private final Screen parent;
     private int px, py, pw, ph;
@@ -100,8 +100,8 @@ public final class DroppedItemsSettingsScreen extends Screen {
                 UiTheme.accent(), shadow);
         graphics.text(font, "Настройка положения предметов",
                 cardX + u(12), py + u(85), UiTheme.muted(), shadow);
-        String minimum = "−0,30";
-        String maximum = "+0,30";
+        String minimum = "−0,03";
+        String maximum = "+0,03";
         graphics.text(font, minimum, cardX + u(12), py + u(130), UiTheme.muted(), shadow);
         graphics.text(font, maximum, cardX + cardW - u(12) - font.width(maximum),
                 py + u(130), UiTheme.muted(), shadow);
