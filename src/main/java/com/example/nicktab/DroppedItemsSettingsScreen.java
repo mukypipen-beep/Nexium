@@ -9,7 +9,7 @@ import net.minecraft.network.chat.Component;
 import java.util.Locale;
 
 public final class DroppedItemsSettingsScreen extends Screen {
-    private static final int BASE_WIDTH = 480;
+    private static final int BASE_WIDTH = 240;
     private static final int BASE_HEIGHT = 250;
     private static final double MIN_HEIGHT_OFFSET = -0.15D;
     private static final double MAX_HEIGHT_OFFSET = 0.00D;
@@ -29,7 +29,7 @@ public final class DroppedItemsSettingsScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = Math.min(BASE_WIDTH, Math.max(260, width - 24));
+        pw = Math.min(BASE_WIDTH, Math.max(220, width - 24));
         ph = Math.min(BASE_HEIGHT, Math.max(190, height - 24));
         scale = Math.min(1.0D, ph / (double) BASE_HEIGHT);
         px = (width - pw) / 2;
@@ -98,7 +98,7 @@ public final class DroppedItemsSettingsScreen extends Screen {
         UiTheme.drawCard(graphics, cardX, py + u(58), cardW, u(88), true);
         graphics.text(font, "ВЫСОТА И ПОЛОЖЕНИЕ", cardX + u(12), py + u(69),
                 UiTheme.accent(), shadow);
-        graphics.text(font, "Точная настройка положения лежащих предметов",
+        graphics.text(font, "Настройка положения предметов",
                 cardX + u(12), py + u(85), UiTheme.muted(), shadow);
         String minimum = "−0,15";
         String maximum = "0,00";
