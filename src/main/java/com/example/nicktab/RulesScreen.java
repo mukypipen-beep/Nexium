@@ -148,6 +148,10 @@ public final class RulesScreen extends Screen {
     private List<NoteTarget> noteTargets = new ArrayList<>();
     private String openNoteKey;
     private EditBox noteEditBox;
+    private EditBox searchBox;
+    private String searchQuery = "";
+    private String highlightedRule = "";
+    private final List<SearchTarget> searchTargets = new ArrayList<>();
     private long copyNoticeUntil;
     private long rulesUpdatedUntil;
     private int modCategory;
@@ -159,6 +163,7 @@ public final class RulesScreen extends Screen {
     private record StyledLine(String text, int color, boolean gradient) { }
     private record CopyTarget(String text, int offsetY) { }
     private record NoteTarget(String key, int buttonOffsetY, int fieldOffsetY) { }
+    private record SearchTarget(int section, String rawRule, int offsetY) { }
 
     public RulesScreen(Screen parent) {
         this(parent, false);
@@ -200,7 +205,7 @@ public final class RulesScreen extends Screen {
         panelX = (width - panelWidth) / 2;
         panelY = (height - panelHeight) / 2;
         contentX = panelX + 24;
-        contentY = panelY + 100;
+        contentY = panelY + 122;
         contentWidth = Math.max(180, panelWidth - 96);
         contentBottom = panelY + panelHeight - 32;
         rebuildButtons();
@@ -209,10 +214,22 @@ public final class RulesScreen extends Screen {
     private void rebuildButtons() {
         clearWidgets();
         noteEditBox = null;
+        searchBox = null;
 
         addRenderableWidget(Button.builder(Component.literal("← Назад"),
                 button -> minecraft.gui.setScreen(parent))
                 .bounds(panelX + panelWidth - 82, panelY + 12, 68, 20).build());
+
+        searchBox = new EditBox(font, panelX + 14, panelY + 45, panelWidth - 28, 18, Component.literal("Поиск по правилам"));
+        searchBox.setMaxLength(100);
+        searchBox.setHint(Component.literal("Поиск по словам и фразам во всех правилах..."));
+        searchBox.setValue(searchQuery);
+        searchBox.setResponder(value -> {
+            searchQuery = value;
+            scrollOffset = 0;
+            scrollTarget = 0;
+        });
+        addRenderableWidget(searchBox);
 
         if (openNoteKey != null) {
             noteEditBox = new EditBox(font, contentX, contentY, Math.max(120, panelWidth - 130), 18,
@@ -240,7 +257,7 @@ public final class RulesScreen extends Screen {
                 scrollOffset = 0;
                 scrollTarget = 0;
                 rebuildButtons();
-            }).bounds(secX + i * (secW + secGap), panelY + 46, secW, 18).build());
+            }).bounds(secX + i * (secW + secGap), panelY + 69, secW, 18).build());
         }
     }
 
@@ -281,17 +298,17 @@ public final class RulesScreen extends Screen {
         
 
         int accent = themed(SECTION_COLORS[Math.min(selectedSection, SECTION_COLORS.length - 1)]);
-        graphics.fill(px + 12, py + 43, pr - 12, py + 66,
+        graphics.fill(px + 12, py + 66, pr - 12, py + 89,
                 light ? 0x18000000 : 0x44000000);
         int secW = (panelWidth - 28 - 3 * (SECTION_NAMES.length - 1)) / SECTION_NAMES.length;
-        graphics.fill(px + 14 + selectedSection * (secW + 3), py + 64,
-                px + 14 + selectedSection * (secW + 3) + secW, py + 66, accent);
+        graphics.fill(px + 14 + selectedSection * (secW + 3), py + 87,
+                px + 14 + selectedSection * (secW + 3) + secW, py + 89, accent);
 
         String sectionTitle = (selectedSection + 1) + ". " + SECTION_NAMES[selectedSection];
-        graphics.text(font, sectionTitle, contentX, py + 75, accent, !light);
-        graphics.fill(contentX - 10, py + 91, pr - 22, py + 92, sep);
-        graphics.fill(contentX - 10, py + 90,
-            contentX + font.width(sectionTitle) + 6, py + 92, accent);
+        graphics.text(font, searchQuery.isBlank() ? sectionTitle : ("Результаты поиска: " + searchQuery), contentX, py + 98, accent, !light);
+        graphics.fill(contentX - 10, py + 114, pr - 22, py + 115, sep);
+        graphics.fill(contentX - 10, py + 113,
+            contentX + font.width(searchQuery.isBlank() ? sectionTitle : ("Результаты поиска: " + searchQuery)) + 6, py + 115, accent);
 
         List<StyledLine> lines = wrappedLines();
         int viewportHeight = Math.max(1, contentBottom - contentY);
@@ -400,30 +417,33 @@ public final class RulesScreen extends Screen {
 
     private List<StyledLine> wrappedLines() {
         List<StyledLine> result = new ArrayList<>();
-        copyTargets.clear(); noteTargets.clear(); cardColors.clear(); modCategory = 0;
-        List<String> sectionRules = SECTIONS.get(selectedSection);
-        for (int ruleIndex = 0; ruleIndex < sectionRules.size(); ruleIndex++) {
-            String rawRule = sectionRules.get(ruleIndex);
-            if (rawRule == null || rawRule.isBlank()) {
-                result.add(new StyledLine("", TEXT_COLOR, false));
-                continue;
-            }
-
-            int copyOffsetY = totalContentHeight(result);
-            int cardStartIndex = result.size();
-            RuleParts parts = parseRule(rawRule);
-            if (parts.number() != null) {
-                int color = colorForRule(parts.number());
-                addWrapped(result, "[" + parts.number() + "] " + parts.title(), color, false);
-                if (!parts.description().isBlank()) {
-                    addWrapped(result, parts.description(), TEXT_COLOR, false);
+        copyTargets.clear(); noteTargets.clear(); cardColors.clear(); searchTargets.clear(); modCategory = 0;
+        String query = searchQuery == null ? "" : searchQuery.trim().toLowerCase(java.util.Locale.ROOT);
+        int firstSection = query.isEmpty() ? selectedSection : 0;
+        int lastSection = query.isEmpty() ? selectedSection + 1 : SECTIONS.size();
+        for (int section = firstSection; section < lastSection; section++) {
+            List<String> sectionRules = SECTIONS.get(section);
+            boolean sectionHasMatches = false;
+            int sectionStart = result.size();
+            for (int ruleIndex = 0; ruleIndex < sectionRules.size(); ruleIndex++) {
+                String rawRule = sectionRules.get(ruleIndex);
+                if (rawRule == null || rawRule.isBlank()) continue;
+                if (!query.isEmpty() && !rawRule.toLowerCase(java.util.Locale.ROOT).contains(query)) continue;
+                if (!query.isEmpty() && !sectionHasMatches) {
+                    addWrapped(result, SECTION_NAMES[section], SECTION_COLORS[Math.min(section, SECTION_COLORS.length - 1)], false);
+                    result.add(new StyledLine("", TEXT_COLOR, false));
+                    sectionHasMatches = true;
                 }
-                if (!parts.penalty().isBlank()) {
-                    addWrapped(result, "[Наказание: " + parts.penalty() + "]", PENALTY_START, true);
-                }
-            } else {
-                int color = modColor(rawRule);
-                if (rawRule.regionMatches(true, 0, "Наказание за", 0, "Наказание за".length())) {
+                int copyOffsetY = totalContentHeight(result);
+                int cardStartIndex = result.size();
+                RuleParts parts = parseRule(rawRule);
+                int ruleColor = rawRule.equals(highlightedRule) ? ModSettings.accentA()
+                    : (parts.number() != null ? colorForRule(parts.number()) : modColor(rawRule));
+                if (parts.number() != null) {
+                    addWrapped(result, "[" + parts.number() + "] " + parts.title(), ruleColor, false);
+                    if (!parts.description().isBlank()) addWrapped(result, parts.description(), TEXT_COLOR, false);
+                    if (!parts.penalty().isBlank()) addWrapped(result, "[Наказание: " + parts.penalty() + "]", PENALTY_START, true);
+                } else if (rawRule.regionMatches(true, 0, "Наказание за", 0, "Наказание за".length())) {
                     int colon = rawRule.indexOf(':');
                     String punishment = colon >= 0 ? rawRule.substring(colon + 1).trim() : rawRule;
                     addWrapped(result, "[Наказание: " + punishment + "]", PENALTY_START, true);
@@ -434,21 +454,26 @@ public final class RulesScreen extends Screen {
                         int marker = indexOfIgnoreCase(rawRule, "Наказание:");
                         if (marker >= 0) heading = rawRule.substring(0, marker).trim();
                     }
-                    addWrapped(result, heading, color, false);
+                    addWrapped(result, heading, ruleColor, false);
                     if (!penalty.isBlank()) addWrapped(result, "[Наказание: " + penalty + "]", PENALTY_START, true);
                 }
+                copyTargets.add(new CopyTarget(rawRule, copyOffsetY));
+                String noteKey = noteKey(section, ruleIndex, rawRule);
+                int fieldOffsetY = totalContentHeight(result) + 3;
+                noteTargets.add(new NoteTarget(noteKey, copyOffsetY, fieldOffsetY));
+                cardColors.add(result.size() > cardStartIndex ? result.get(cardStartIndex).color() : TEXT_COLOR);
+                if (!query.isEmpty()) searchTargets.add(new SearchTarget(section, rawRule, copyOffsetY));
+                if (noteKey.equals(openNoteKey)) {
+                    result.add(new StyledLine("", TEXT_COLOR, false));
+                    result.add(new StyledLine("", TEXT_COLOR, false));
+                    result.add(new StyledLine("", TEXT_COLOR, false));
+                }
+                result.add(new StyledLine("", TEXT_COLOR, false));
             }
-            copyTargets.add(new CopyTarget(rawRule, copyOffsetY));
-            String noteKey = noteKey(selectedSection, ruleIndex, rawRule);
-            int fieldOffsetY = totalContentHeight(result) + 3;
-            noteTargets.add(new NoteTarget(noteKey, copyOffsetY, fieldOffsetY));
-            cardColors.add(result.size() > cardStartIndex ? result.get(cardStartIndex).color() : TEXT_COLOR);
-            if (noteKey.equals(openNoteKey)) {
-                result.add(new StyledLine("", TEXT_COLOR, false));
-                result.add(new StyledLine("", TEXT_COLOR, false));
-                result.add(new StyledLine("", TEXT_COLOR, false));
-            }
-            result.add(new StyledLine("", TEXT_COLOR, false));
+            if (!query.isEmpty() && sectionHasMatches) result.add(new StyledLine("", TEXT_COLOR, false));
+        }
+        if (!query.isEmpty() && searchTargets.isEmpty()) {
+            addWrapped(result, "Ничего не найдено. Попробуйте изменить запрос.", MUTED_COLOR, false);
         }
         return result;
     }
@@ -688,6 +713,25 @@ public final class RulesScreen extends Screen {
         double mouseX = event.x();
         double mouseY = event.y();
         if (event.button() == 0) {
+            if (!searchQuery.isBlank()) {
+                for (SearchTarget target : searchTargets) {
+                    int top = contentY - scrollOffset + target.offsetY() - 5;
+                    int bottom = top + 54;
+                    if (mouseX >= contentX - 10 && mouseX <= panelX + panelWidth - 22
+                        && mouseY >= top && mouseY <= bottom
+                        && mouseY >= contentY - 6 && mouseY <= contentBottom) {
+                        selectedSection = target.section();
+                        ModSettings.setLastSection(selectedSection);
+                        highlightedRule = target.rawRule();
+                        searchQuery = "";
+                        scrollOffset = 0;
+                        scrollTarget = 0;
+                        openNoteKey = null;
+                        rebuildButtons();
+                        return true;
+                    }
+                }
+            }
             int noteButtonX = panelX + panelWidth - 70;
             for (NoteTarget target : noteTargets) {
                 int buttonY = contentY - scrollOffset + target.buttonOffsetY() - 3;
@@ -726,7 +770,7 @@ public final class RulesScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (noteEditBox != null && noteEditBox.isFocused()) {
+        if ((noteEditBox != null && noteEditBox.isFocused()) || (searchBox != null && searchBox.isFocused())) {
             return super.keyPressed(event);
         }
         // Tab = next section, Shift+Tab = previous section
