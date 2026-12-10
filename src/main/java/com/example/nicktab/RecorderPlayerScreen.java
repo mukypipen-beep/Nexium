@@ -41,6 +41,8 @@ public final class RecorderPlayerScreen extends Screen {
     private final VideoPlayback playback;
     private int px, py, pw, ph, videoX, videoY, videoW, videoH, seekX, seekY, seekW;
     private static final int PLAYBACK_TEXTURE_COUNT = 3;
+    // Slightly faster playback; recording and encoded video remain unchanged.
+    private static final double PLAYBACK_SPEED = 1.06;
     private final DynamicTexture[] textures = new DynamicTexture[PLAYBACK_TEXTURE_COUNT];
     private final Identifier[] textureIds = new Identifier[PLAYBACK_TEXTURE_COUNT];
     private int activeTextureIndex = -1;
@@ -409,7 +411,7 @@ public final class RecorderPlayerScreen extends Screen {
         private long targetFrameLocked(long now) {
             if (playbackStartNanos == 0L) return Long.MIN_VALUE;
             long elapsed = Math.max(0L, now - playbackStartNanos - accumulatedPauseNanos);
-            return playbackStartFrame + (long) Math.floor(elapsed * fps / 1_000_000_000.0);
+            return playbackStartFrame + (long) Math.floor(elapsed * fps * PLAYBACK_SPEED / 1_000_000_000.0);
         }
 
         private void resetClockAndFrames() {
