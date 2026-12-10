@@ -3,12 +3,17 @@ package com.example.nicktab.mixin;
 import com.example.nicktab.ModSettings;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.ItemEntityRenderer;
 import net.minecraft.client.renderer.entity.state.ItemClusterRenderState;
 import net.minecraft.client.renderer.entity.state.ItemEntityRenderState;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.ClipContext;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.item.ItemEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -20,12 +25,14 @@ public abstract class DroppedItemDisplayMixin {
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void nexium$adjustDroppedItemRenderState(ItemEntity entity, ItemEntityRenderState state,
                                                       float partialTicks, CallbackInfo ci) {
-        state.outlineColor = switch (entity.getItem().getRarity()) {
-            case COMMON -> 0xFFFFFF;
+        // Common items are not outlined. Other rarities are outlined only when visible.
+        int rarityColor = switch (entity.getItem().getRarity()) {
+            case COMMON -> 0;
             case UNCOMMON -> 0xFFFF55;
             case RARE -> 0x55FFFF;
             case EPIC -> 0xFF55FF;
         };
+        state.outlineColor = rarityColor != 0 && nexium$isVisible(entity) ? rarityColor : 0;
 
         if (!ModSettings.isDroppedItemsFlatEnabled()) {
             return;
@@ -35,6 +42,33 @@ public abstract class DroppedItemDisplayMixin {
         state.ageInTicks = 0.0F;
         state.shadowRadius = 0.0F;
         state.shadowPieces.clear();
+    }
+
+    private static boolean nexium$isVisible(ItemEntity entity) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null) {
+            return false;
+        }
+
+        Camera camera = minecraft.gameRenderer.mainCamera();
+        if (camera == null || !camera.isInitialized()) {
+            return false;
+        }
+
+        AABB bounds = entity.getBoundingBox();
+        if (!camera.getCullFrustum().isVisible(bounds)) {
+            return false;
+        }
+
+        Vec3 cameraPosition = camera.position();
+        Vec3 itemCenter = bounds.getCenter();
+        return entity.level().clip(new ClipContext(
+                cameraPosition,
+                itemCenter,
+                ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE,
+                entity
+        )).getType() == HitResult.Type.MISS;
     }
 
     @Inject(
