@@ -69,7 +69,7 @@ public abstract class DroppedItemDisplayMixin {
         at = @At("HEAD")
     )
     private void nexium$submitRarityBeam(ItemEntityRenderState state, PoseStack poseStack,
-                                          SubmitNodeCollector collector, Camera camera,
+                                          SubmitNodeCollector collector, CameraRenderState camera,
                                           CallbackInfo ci) {
         Integer argb = NEXIUM_RARITY_BEAM_COLORS.get(state);
         if (argb == null) {
