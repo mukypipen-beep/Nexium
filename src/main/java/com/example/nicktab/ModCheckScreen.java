@@ -25,17 +25,18 @@ public final class ModCheckScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = ModSettings.panelWidth(width);
-        ph = ModSettings.panelHeight(height);
+        // Keep the mod-check window compact instead of reusing the large rules/settings panel size.
+        pw = Math.min(360, Math.max(280, width - 24));
+        ph = Math.min(240, Math.max(210, height - 24));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         hits = ModScanner.scan();
         clearWidgets();
         addRenderableWidget(Button.builder(Component.literal("\u041D\u0430\u0437\u0430\u0434"), button -> minecraft.gui.setScreen(parent))
-            .bounds(px + 16, py + ph - 30, 90, 18).build());
+            .bounds(px + 12, py + ph - 28, 72, 18).build());
         addRenderableWidget(Button.builder(Component.literal("\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u0437\u0430\u043D\u043E\u0432\u043E"), button -> {
             hits = ModScanner.scan();
-        }).bounds(px + pw - 16 - 140, py + ph - 30, 140, 18).build());
+        }).bounds(px + pw - 12 - 122, py + ph - 28, 122, 18).build());
     }
 
     private String fit(String value, int maxWidth) {
@@ -63,7 +64,7 @@ public final class ModCheckScreen extends Screen {
             px + 18, py + 48, UiTheme.muted(), shadow);
 
         int y = py + 66;
-        int maxRows = Math.max(1, (ph - 66 - 40) / 14 - 1);
+        int maxRows = Math.max(1, (ph - 66 - 36) / 14 - 1);
         if (hits.isEmpty()) {
             graphics.text(font, "\u0417\u0430\u043F\u0440\u0435\u0449\u0451\u043D\u043D\u044B\u0445 \u043C\u043E\u0434\u043E\u0432 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u043E.", px + 18, y, shadow ? 0xFF76D7A7 : 0xFF2E7D5B, shadow);
         } else {
