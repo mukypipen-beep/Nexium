@@ -81,8 +81,9 @@ public final class RecorderPlayerScreen extends Screen {
         super(Component.literal("Nexium — Видеозапись"));
         this.parent = parent;
         this.video = video;
-        int maxWidth = Math.max(640, Minecraft.getInstance().getWindow().getWidth());
-        int maxHeight = Math.max(360, Minecraft.getInstance().getWindow().getHeight());
+        // Keep the GUI decode/upload workload bounded; the source recording remains untouched.
+        int maxWidth = 1280;
+        int maxHeight = 720;
         this.playback = new VideoPlayback(video, maxWidth, maxHeight);
         this.playback.start();
     }
@@ -461,8 +462,8 @@ public final class RecorderPlayerScreen extends Screen {
                 if (seek > 0L) args.add("-ss", String.format(java.util.Locale.ROOT, "%.3f", seek / 1000.0));
                 String outputRate = String.format(java.util.Locale.ROOT, "%.3f", fps);
                 args.add("-i", video.toAbsolutePath().toString(), "-map", "0:v:0", "-an", "-sn", "-dn",
-                        "-vf", "fps=fps=" + outputRate + ":round=near,scale=" + width + ":" + height + ":flags=bilinear,setpts=N/(" + outputRate + "*TB)",
-                        "-fps_mode", "cfr", "-r", outputRate, "-c:v", "rawvideo", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1");
+                        "-vf", "fps=fps=" + outputRate + ":round=near,scale=" + width + ":" + height + ":flags=bilinear",
+                        "-fps_mode", "passthrough", "-c:v", "rawvideo", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1");
                 Process active = new ProcessBuilder(args.values()).start();
                 process = active;
                 ByteArrayOutputStream diagnostics = new ByteArrayOutputStream();
