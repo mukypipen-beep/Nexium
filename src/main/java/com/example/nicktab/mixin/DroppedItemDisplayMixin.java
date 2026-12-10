@@ -1,5 +1,6 @@
 package com.example.nicktab.mixin;
 
+import com.example.nicktab.ModSettings;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -17,11 +18,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ItemEntityRenderer.class)
 public abstract class DroppedItemDisplayMixin {
     @Inject(method = "extractRenderState", at = @At("TAIL"))
-    private void nexium$stopDroppedItemMotion(ItemEntity entity, ItemEntityRenderState state,
-                                               float partialTicks, CallbackInfo ci) {
-        // Keep the dropped item still: the vanilla spin and bob both use these values.
+    private void nexium$adjustDroppedItemRenderState(ItemEntity entity, ItemEntityRenderState state,
+                                                      float partialTicks, CallbackInfo ci) {
+        if (!ModSettings.isDroppedItemsFlatEnabled()) {
+            return;
+        }
+
+        // Keep the item still and remove its ground shadow.
         state.ageInTicks = 0.0F;
         state.bobOffset = 0.0F;
+        state.shadowRadius = 0.0F;
+        state.shadowPieces.clear();
     }
 
     @Inject(
@@ -35,14 +42,14 @@ public abstract class DroppedItemDisplayMixin {
                                                    RandomSource random,
                                                    AABB boundingBox,
                                                    CallbackInfo ci) {
-        // ItemEntityRenderer has already applied its vanilla vertical offset here.
-        // Replace that offset with the one required after rotating the item plane onto the ground.
+        if (!ModSettings.isDroppedItemsFlatEnabled()) {
+            return;
+        }
+
         float vanillaMinOffsetY = -((float) boundingBox.minY) + 0.0625F;
         float vanillaBob = 0.1F;
         float targetGroundOffsetY = -((float) boundingBox.minZ);
         poseStack.translate(0.0F, targetGroundOffsetY - (vanillaMinOffsetY + vanillaBob), 0.0F);
-
-        // Rotate the item model itself, not the camera.
         poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
     }
 }
