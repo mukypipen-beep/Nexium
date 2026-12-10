@@ -455,8 +455,8 @@ public final class RecorderPlayerScreen extends Screen {
                 if (seek > 0L) args.add("-ss", String.format(java.util.Locale.ROOT, "%.3f", seek / 1000.0));
                 String outputRate = String.format(java.util.Locale.ROOT, "%.3f", fps);
                 args.add("-i", video.toAbsolutePath().toString(), "-map", "0:v:0", "-an", "-sn", "-dn",
-                        "-vf", "fps=fps=" + outputRate + ",scale=" + width + ":" + height + ":flags=bilinear", "-fps_mode", "passthrough",
-                        "-c:v", "rawvideo", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1");
+                        "-vf", "fps=fps=" + outputRate + ":round=near,scale=" + width + ":" + height + ":flags=bilinear,setpts=N/(" + outputRate + "*TB)",
+                        "-fps_mode", "cfr", "-r", outputRate, "-c:v", "rawvideo", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1");
                 Process active = new ProcessBuilder(args.values()).start();
                 process = active;
                 ByteArrayOutputStream diagnostics = new ByteArrayOutputStream();
