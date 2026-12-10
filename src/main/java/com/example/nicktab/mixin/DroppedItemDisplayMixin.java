@@ -93,6 +93,47 @@ public abstract class DroppedItemDisplayMixin {
         // Two nested continuous square prisms: a soft outer body and a narrow bright core.
         nexium$writeBeamPrism(pose, vertices, red, green, blue, 0.0225F, 0.675F, 80, 0);
         nexium$writeBeamPrism(pose, vertices, red, green, blue, 0.007F, 0.675F, 220, 0);
+
+        // A small colored sphere sits on the ground at the beam's origin.
+        nexium$writeBeamOriginSphere(pose, vertices, red, green, blue, 0.045F, 220);
+    }
+
+    private static void nexium$writeBeamOriginSphere(PoseStack.Pose pose, VertexConsumer vertices,
+                                                       float red, float green, float blue,
+                                                       float radius, int alpha) {
+        final int latitudeSegments = 8;
+        final int longitudeSegments = 12;
+        final float centerY = radius;
+
+        for (int latitude = 0; latitude < latitudeSegments; latitude++) {
+            double lowerPhi = -Math.PI / 2.0D + Math.PI * latitude / latitudeSegments;
+            double upperPhi = -Math.PI / 2.0D + Math.PI * (latitude + 1) / latitudeSegments;
+
+            for (int longitude = 0; longitude < longitudeSegments; longitude++) {
+                double theta0 = 2.0D * Math.PI * longitude / longitudeSegments;
+                double theta1 = 2.0D * Math.PI * (longitude + 1) / longitudeSegments;
+
+                nexium$beamSphereVertex(pose, vertices, radius, centerY, lowerPhi, theta0,
+                        red, green, blue, alpha);
+                nexium$beamSphereVertex(pose, vertices, radius, centerY, lowerPhi, theta1,
+                        red, green, blue, alpha);
+                nexium$beamSphereVertex(pose, vertices, radius, centerY, upperPhi, theta1,
+                        red, green, blue, alpha);
+                nexium$beamSphereVertex(pose, vertices, radius, centerY, upperPhi, theta0,
+                        red, green, blue, alpha);
+            }
+        }
+    }
+
+    private static void nexium$beamSphereVertex(PoseStack.Pose pose, VertexConsumer vertices,
+                                                  float radius, float centerY,
+                                                  double latitude, double longitude,
+                                                  float red, float green, float blue, int alpha) {
+        float horizontalRadius = (float) (Math.cos(latitude) * radius);
+        float x = (float) (Math.cos(longitude) * horizontalRadius);
+        float y = centerY + (float) (Math.sin(latitude) * radius);
+        float z = (float) (Math.sin(longitude) * horizontalRadius);
+        nexium$beamVertex(pose, vertices, x, y, z, red, green, blue, alpha);
     }
 
     private static void nexium$writeBeamPrism(PoseStack.Pose pose, VertexConsumer vertices,
