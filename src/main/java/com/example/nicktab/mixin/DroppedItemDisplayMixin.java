@@ -37,8 +37,8 @@ public abstract class DroppedItemDisplayMixin {
         } else if (rarityMode == 1) {
             state.outlineColor = rarityColor;
         } else {
-            // A restrained, translucent rarity halo instead of a large visual effect.
-            state.outlineColor = (rarityColor & 0x00FFFFFF) | 0x99000000;
+            // Keep the outline compact and soften its rarity color for a restrained glow look.
+            state.outlineColor = nexium$softenColor(rarityColor);
         }
 
         if (!ModSettings.isDroppedItemsFlatEnabled()) {
