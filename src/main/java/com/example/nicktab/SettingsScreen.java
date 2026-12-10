@@ -65,13 +65,13 @@ public final class SettingsScreen extends Screen {
                 () -> ModSettings.setDroppedItemsFlatEnabled(!ModSettings.isDroppedItemsFlatEnabled()));
         toggle(0, py + u(140), "↓ Ниже", () -> ModSettings.adjustDroppedItemsHeightOffset(-0.01F));
         toggle(1, py + u(140), "Выше ↑", () -> ModSettings.adjustDroppedItemsHeightOffset(0.01F));
-        toggle(0, py + u(166), "Тема: " + (RulesScreen.lightTheme ? "светлая" : "тёмная"), () -> {
+        toggle(0, py + u(180), "Тема: " + (RulesScreen.lightTheme ? "светлая" : "тёмная"), () -> {
             RulesScreen.lightTheme = !RulesScreen.lightTheme;
             ModSettings.setLightTheme(RulesScreen.lightTheme);
         });
-        toggle(1, py + u(166), "Цвет: " + ACCENT_NAMES[ModSettings.getAccent()],
+        toggle(1, py + u(180), "Цвет: " + ACCENT_NAMES[ModSettings.getAccent()],
                 () -> ModSettings.setAccent(ModSettings.getAccent() + 1));
-        toggle(0, py + u(194), "Рамка: " + ModSettings.getFrameColorName(),
+        toggle(0, py + u(208), "Рамка: " + ModSettings.getFrameColorName(),
                 () -> ModSettings.setFrameColor(ModSettings.getFrameColorIndex() + 1));
         toggle(0, py + u(248), "Подсказки наказаний: " + onOff(ModSettings.isPunishmentHoverEnabled()),
                 () -> ModSettings.setPunishmentHoverEnabled(!ModSettings.isPunishmentHoverEnabled()));
@@ -108,8 +108,8 @@ public final class SettingsScreen extends Screen {
         graphics.text(font, state, px + pw - 22 - font.width(state), py + u(52),
                 enabled ? 0xFF55DD77 : 0xFFFF7777, shadow);
         drawGroup(graphics, "ФУНКЦИИ", py + u(66), py + u(76), py + u(140), shadow);
-        drawGroup(graphics, "ВНЕШНИЙ ВИД", py + u(145), py + u(158), py + u(222), shadow);
-        drawGroup(graphics, "ИНСТРУМЕНТЫ", py + u(227), py + u(240), py + u(332), shadow);
+        drawGroup(graphics, "ВНЕШНИЙ ВИД", py + u(163), py + u(174), py + u(230), shadow);
+        drawGroup(graphics, "ИНСТРУМЕНТЫ", py + u(241), py + u(254), py + u(332), shadow);
         String footer = "Личные настройки сохраняются автоматически";
         graphics.text(font, footer, px + (pw - font.width(footer)) / 2, py + ph - u(10), UiTheme.muted(), shadow);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
