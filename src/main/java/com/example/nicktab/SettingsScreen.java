@@ -50,7 +50,7 @@ public final class SettingsScreen extends Screen {
         int gap = 12;
         int bw = (pw - 40 - gap) / 2;
         addRenderableWidget(Button.builder(Component.literal(label), button -> action.run())
-                .bounds(px + 20 + (index % 2) * (bw + gap), py + u(352 + (index / 2) * 28), bw, u(20)).build());
+                .bounds(px + 20 + (index % 2) * (bw + gap), py + u(342 + (index / 2) * 28), bw, u(20)).build());
     }
 
     private void rebuild() {
@@ -83,7 +83,7 @@ public final class SettingsScreen extends Screen {
         tool(3, "Дата вайпа", () -> minecraft.gui.setScreen(new WipeDateScreen(this)));
         addRenderableWidget(Button.builder(Component.literal("На главную"),
                 button -> NexiumTabs.open(this, NexiumTabs.HOME))
-                .bounds(px + 20, py + u(406), pw - 40, u(20)).build());
+                .bounds(px + 20, py + u(398), pw - 40, u(20)).build());
     }
 
     @Override
@@ -108,7 +108,7 @@ public final class SettingsScreen extends Screen {
         drawGroup(graphics, "ФУНКЦИИ", py + u(66), py + u(76), py + u(140), shadow);
         drawGroup(graphics, "ПРЕДМЕТЫ", py + u(143), py + u(153), py + u(190), shadow);
         drawGroup(graphics, "ВНЕШНИЙ ВИД", py + u(205), py + u(216), py + u(272), shadow);
-        drawGroup(graphics, "ИНСТРУМЕНТЫ", py + u(283), py + u(296), py + u(386), shadow);
+        drawGroup(graphics, "ИНСТРУМЕНТЫ", py + u(283), py + u(296), py + u(394), shadow);
         String footer = "Личные настройки сохраняются автоматически";
         graphics.text(font, footer, px + (pw - font.width(footer)) / 2, py + ph - u(10), UiTheme.muted(), shadow);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
