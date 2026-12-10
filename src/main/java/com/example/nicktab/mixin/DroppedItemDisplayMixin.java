@@ -88,7 +88,7 @@ public abstract class DroppedItemDisplayMixin {
         float vanillaMinOffsetY = -((float) boundingBox.minY) + 0.0625F;
         float vanillaBob = 0.1F;
         float targetGroundOffsetY = -((float) boundingBox.minY);
-        poseStack.translate(0.0F, targetGroundOffsetY - (vanillaMinOffsetY + vanillaBob) - 0.02F, 0.0F);
+        poseStack.translate(0.0F, targetGroundOffsetY - (vanillaMinOffsetY + vanillaBob) - 0.04F, 0.0F);
         poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
     }
 }
