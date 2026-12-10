@@ -61,6 +61,8 @@ public final class SettingsScreen extends Screen {
                 () -> ModSettings.setEvidenceServerEnabled(!ModSettings.isEvidenceServerEnabled()));
         toggle(0, py + u(112), "Доказательства (одиночка): " + onOff(ModSettings.isEvidenceSingleplayerEnabled()),
                 () -> ModSettings.setEvidenceSingleplayerEnabled(!ModSettings.isEvidenceSingleplayerEnabled()));
+        toggle(1, py + u(112), "Предметы плашмя: " + onOff(ModSettings.isDroppedItemsFlatEnabled()),
+                () -> ModSettings.setDroppedItemsFlatEnabled(!ModSettings.isDroppedItemsFlatEnabled()));
         toggle(0, py + u(166), "Тема: " + (RulesScreen.lightTheme ? "светлая" : "тёмная"), () -> {
             RulesScreen.lightTheme = !RulesScreen.lightTheme;
             ModSettings.setLightTheme(RulesScreen.lightTheme);
