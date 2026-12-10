@@ -391,8 +391,7 @@ public final class RecorderPlayerScreen extends Screen {
                     playbackStartFrame = first.number;
                     accumulatedPauseNanos = 0L;
                 }
-                long elapsed = Math.max(0L, now - playbackStartNanos - accumulatedPauseNanos);
-                long targetFrame = playbackStartFrame + (long) Math.floor(elapsed * fps / 1_000_000_000.0);
+                long targetFrame = targetFrameLocked(now);
                 Frame selected = null;
                 Frame candidate;
                 while ((candidate = decodedFramesQueue.peek()) != null && candidate.number <= targetFrame) {
@@ -403,6 +402,13 @@ public final class RecorderPlayerScreen extends Screen {
                 if (selected != null) positionMillis = (long) (selected.number * 1000.0 / fps);
                 return selected;
             }
+        }
+
+        /** Must be called while holding control. */
+        private long targetFrameLocked(long now) {
+            if (playbackStartNanos == 0L) return Long.MIN_VALUE;
+            long elapsed = Math.max(0L, now - playbackStartNanos - accumulatedPauseNanos);
+            return playbackStartFrame + (long) Math.floor(elapsed * fps / 1_000_000_000.0);
         }
 
         private void resetClockAndFrames() {
@@ -478,7 +484,18 @@ public final class RecorderPlayerScreen extends Screen {
                         frame.number = frameNumber++;
                         boolean queued = false;
                         while (!stopped && process == active && !queued) {
-                            queued = decodedFramesQueue.offer(frame, 100L, TimeUnit.MILLISECONDS);
+                            synchronized (control) {
+                                long now = paused ? pausedAtNanos : System.nanoTime();
+                                long targetFrame = targetFrameLocked(now);
+                                Frame stale;
+                                while ((stale = decodedFramesQueue.peek()) != null
+                                        && stale.number <= targetFrame) {
+                                    decodedFramesQueue.poll();
+                                    availableFrames.offer(stale);
+                                }
+                                queued = decodedFramesQueue.offer(frame);
+                                if (!queued && !stopped && process == active) control.wait(10L);
+                            }
                         }
                         if (!queued) {
                             availableFrames.offer(frame);
