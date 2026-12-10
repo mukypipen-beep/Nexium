@@ -10,7 +10,7 @@ import java.util.Locale;
 
 public final class DroppedItemsSettingsScreen extends Screen {
     private static final int BASE_WIDTH = 240;
-    private static final int BASE_HEIGHT = 250;
+    private static final int BASE_HEIGHT = 280;
     private static final double MIN_HEIGHT_OFFSET = -0.03D;
     private static final double MAX_HEIGHT_OFFSET = 0.03D;
 
@@ -47,6 +47,13 @@ public final class DroppedItemsSettingsScreen extends Screen {
                     ModSettings.setDroppedItemsFlatEnabled(!ModSettings.isDroppedItemsFlatEnabled());
                     button.setMessage(Component.literal("Предметы плашмя: " + stateText()));
                 }).bounds(px + u(24), py + u(174), pw - u(48), u(20)).build());
+
+        addRenderableWidget(Button.builder(
+                Component.literal("Редкость предметов: " + ModSettings.getDroppedItemsRarityModeName()),
+                button -> {
+                    ModSettings.cycleDroppedItemsRarityMode();
+                    button.setMessage(Component.literal("Редкость предметов: " + ModSettings.getDroppedItemsRarityModeName()));
+                }).bounds(px + u(24), py + u(204), pw - u(48), u(20)).build());
 
         addRenderableWidget(Button.builder(Component.literal("Назад"),
                 button -> minecraft.gui.setScreen(parent))
@@ -106,12 +113,17 @@ public final class DroppedItemsSettingsScreen extends Screen {
         graphics.text(font, maximum, cardX + cardW - u(12) - font.width(maximum),
                 py + u(130), UiTheme.muted(), shadow);
 
-        UiTheme.drawCard(graphics, cardX, py + u(156), cardW, u(50), true);
+        UiTheme.drawCard(graphics, cardX, py + u(156), cardW, u(76), true);
         graphics.text(font, "РЕЖИМ ОТОБРАЖЕНИЯ", cardX + u(12), py + u(163),
                 UiTheme.accent(), shadow);
         String status = ModSettings.isDroppedItemsFlatEnabled() ? "ВКЛЮЧЕНО" : "ВЫКЛЮЧЕНО";
         graphics.text(font, status, cardX + cardW - u(12) - font.width(status),
                 py + u(163), ModSettings.isDroppedItemsFlatEnabled() ? 0xFF55DD77 : UiTheme.muted(), shadow);
+        graphics.text(font, "РЕДКОСТЬ", cardX + u(12), py + u(185),
+                UiTheme.accent(), shadow);
+        String rarity = ModSettings.getDroppedItemsRarityModeName();
+        graphics.text(font, rarity, cardX + cardW - u(12) - font.width(rarity),
+                py + u(185), UiTheme.text(), shadow);
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
