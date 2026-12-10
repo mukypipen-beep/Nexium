@@ -93,7 +93,7 @@ public final class ModSettings {
     public static void setDroppedItemsFlatEnabled(boolean value) { droppedItemsFlatEnabled = value; save(); }
     public static float getDroppedItemsHeightOffset() { return droppedItemsHeightOffset; }
     public static void setDroppedItemsHeightOffset(float value) {
-        droppedItemsHeightOffset = Math.max(-0.15F, Math.min(0.20F,
+        droppedItemsHeightOffset = Math.max(-0.15F, Math.min(0.00F,
                 Math.round(value * 100.0F) / 100.0F));
         save();
     }
@@ -259,7 +259,7 @@ public final class ModSettings {
             playerInfoAboveNameEnabled = readBool(props, "player_info_above_name_enabled", true);
             punishmentHoverEnabled = readBool(props, "punishment_hover_enabled", true);
             droppedItemsFlatEnabled = readBool(props, "dropped_items_flat_enabled", true);
-            try { droppedItemsHeightOffset = Math.max(-0.10F, Math.min(0.10F, Float.parseFloat(props.getProperty("dropped_items_height_offset", "0.0").trim()))); } catch (NumberFormatException ignored) { droppedItemsHeightOffset = 0.0F; }
+            try { droppedItemsHeightOffset = Math.max(-0.15F, Math.min(0.00F, Float.parseFloat(props.getProperty("dropped_items_height_offset", "0.0").trim()))); } catch (NumberFormatException ignored) { droppedItemsHeightOffset = 0.0F; }
             recorderSystemAudio = readBool(props, "recorder_system_audio", true);
             recorderMicrophone = readBool(props, "recorder_microphone", false);
             lightTheme = "true".equalsIgnoreCase(props.getProperty("light_theme", "false").trim());
