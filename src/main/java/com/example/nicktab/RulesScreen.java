@@ -714,10 +714,13 @@ public final class RulesScreen extends Screen {
         double mouseY = event.y();
         if (event.button() == 0) {
             if (!searchQuery.isBlank()) {
-                for (SearchTarget target : searchTargets) {
+                for (int i = 0; i < searchTargets.size(); i++) {
+                    SearchTarget target = searchTargets.get(i);
                     int top = contentY - scrollOffset + target.offsetY() - 5;
-                    int bottom = top + 54;
-                    if (mouseX >= contentX - 10 && mouseX <= panelX + panelWidth - 22
+                    int endOffset = i + 1 < searchTargets.size()
+                        ? searchTargets.get(i + 1).offsetY() - 10 : totalContentHeight(wrappedLines()) - 10;
+                    int bottom = contentY - scrollOffset + endOffset;
+                    if (mouseX >= contentX - 10 && mouseX < panelX + panelWidth - 74
                         && mouseY >= top && mouseY <= bottom
                         && mouseY >= contentY - 6 && mouseY <= contentBottom) {
                         selectedSection = target.section();
