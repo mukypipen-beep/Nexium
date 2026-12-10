@@ -6,7 +6,6 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.ItemEntityRenderer;
 import net.minecraft.client.renderer.entity.state.ItemClusterRenderState;
 import net.minecraft.client.renderer.entity.state.ItemEntityRenderState;
-import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -39,7 +38,7 @@ public abstract class DroppedItemDisplayMixin {
         // ItemEntityRenderer has already applied its vanilla vertical offset here.
         // Replace that offset with the one required after rotating the item plane onto the ground.
         float vanillaMinOffsetY = -((float) boundingBox.minY) + 0.0625F;
-        float vanillaBob = Mth.sin((double) (state.ageInTicks / 10.0F + state.bobOffset)) * 0.1F + 0.1F;
+        float vanillaBob = 0.1F;
         float targetGroundOffsetY = -((float) boundingBox.minZ);
         poseStack.translate(0.0F, targetGroundOffsetY - (vanillaMinOffsetY + vanillaBob), 0.0F);
 
