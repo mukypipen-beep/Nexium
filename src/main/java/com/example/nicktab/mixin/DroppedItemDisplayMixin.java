@@ -85,7 +85,7 @@ public abstract class DroppedItemDisplayMixin {
         }
 
         // The overload without a model AABB uses vanilla's centered item bounds.
-        nexium$applyFlatTransform(poseStack, 0.5F, 0.0F);
+        nexium$applyFlatTransform(poseStack, 0.5F, 0.5625F, 0.0F);
     }
 
     @Inject(
@@ -116,13 +116,13 @@ public abstract class DroppedItemDisplayMixin {
         int layer = Math.floorMod(positionHash ^ (positionHash >>> 32), 12);
         float antiZFightOffset = layer * 0.0015F;
 
-        nexium$applyFlatTransform(poseStack, targetGroundOffsetY, antiZFightOffset);
+        nexium$applyFlatTransform(poseStack, targetGroundOffsetY, -((float) boundingBox.minY) + 0.0625F, antiZFightOffset);
     }
 
     private static void nexium$applyFlatTransform(PoseStack poseStack,
                                                    float targetGroundOffsetY,
+                                                   float vanillaMinOffsetY,
                                                    float antiZFightOffset) {
-        float vanillaMinOffsetY = 0.5625F;
         float vanillaBob = 0.1F;
         poseStack.translate(0.0F,
                 targetGroundOffsetY - (vanillaMinOffsetY + vanillaBob) - 0.02F
