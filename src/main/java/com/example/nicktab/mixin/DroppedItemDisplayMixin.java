@@ -71,6 +71,24 @@ public abstract class DroppedItemDisplayMixin {
     }
 
     @Inject(
+        method = "submitMultipleFromCount(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/client/renderer/entity/state/ItemClusterRenderState;Lnet/minecraft/util/RandomSource;)V",
+        at = @At("HEAD")
+    )
+    private static void nexium$layDroppedItemFlatDefault(PoseStack poseStack,
+                                                          SubmitNodeCollector submitNodeCollector,
+                                                          int lightCoords,
+                                                          ItemClusterRenderState state,
+                                                          RandomSource random,
+                                                          CallbackInfo ci) {
+        if (!ModSettings.isDroppedItemsFlatEnabled()) {
+            return;
+        }
+
+        // The overload without a model AABB uses vanilla's centered item bounds.
+        nexium$applyFlatTransform(poseStack, 0.5F, 0.0F);
+    }
+
+    @Inject(
         method = "submitMultipleFromCount(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/client/renderer/entity/state/ItemClusterRenderState;Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/phys/AABB;)V",
         at = @At("HEAD")
     )
@@ -85,9 +103,10 @@ public abstract class DroppedItemDisplayMixin {
             return;
         }
 
-        float vanillaMinOffsetY = -((float) boundingBox.minY) + 0.0625F;
-        float vanillaBob = 0.1F;
-        float targetGroundOffsetY = -((float) boundingBox.minY);
+        // After the 90-degree X rotation, model Z becomes the vertical axis.
+        // Use the model's actual Z extent so slabs and custom-shaped items are
+        // lifted to the surface instead of being positioned using their old Y extent.
+        float targetGroundOffsetY = (float) boundingBox.maxZ;
 
         // Give neighboring flat items stable sub-pixel height layers to prevent z-fighting.
         long xBits = Double.doubleToLongBits(boundingBox.minX);
@@ -97,6 +116,14 @@ public abstract class DroppedItemDisplayMixin {
         int layer = Math.floorMod(positionHash ^ (positionHash >>> 32), 12);
         float antiZFightOffset = layer * 0.0015F;
 
+        nexium$applyFlatTransform(poseStack, targetGroundOffsetY, antiZFightOffset);
+    }
+
+    private static void nexium$applyFlatTransform(PoseStack poseStack,
+                                                   float targetGroundOffsetY,
+                                                   float antiZFightOffset) {
+        float vanillaMinOffsetY = 0.5625F;
+        float vanillaBob = 0.1F;
         poseStack.translate(0.0F,
                 targetGroundOffsetY - (vanillaMinOffsetY + vanillaBob) - 0.02F
                         + ModSettings.getDroppedItemsHeightOffset() + antiZFightOffset,
