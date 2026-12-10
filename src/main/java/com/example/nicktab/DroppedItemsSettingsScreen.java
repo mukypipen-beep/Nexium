@@ -27,11 +27,9 @@ public final class DroppedItemsSettingsScreen extends Screen {
 
     @Override
     protected void init() {
-        scale = Math.min(1.0D, Math.min((width - 24.0D) / BASE_WIDTH,
-                (height - 24.0D) / BASE_HEIGHT));
-        scale = Math.max(0.76D, scale);
-        pw = Math.min(BASE_WIDTH, Math.max(300, width - 24));
-        ph = Math.min(BASE_HEIGHT, Math.max(210, height - 24));
+        pw = Math.min(BASE_WIDTH, Math.max(260, width - 24));
+        ph = Math.min(BASE_HEIGHT, Math.max(190, height - 24));
+        scale = Math.min(1.0D, ph / (double) BASE_HEIGHT);
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         clearWidgets();
@@ -45,7 +43,7 @@ public final class DroppedItemsSettingsScreen extends Screen {
                 button -> {
                     ModSettings.setDroppedItemsFlatEnabled(!ModSettings.isDroppedItemsFlatEnabled());
                     button.setMessage(Component.literal("Предметы плашмя: " + stateText()));
-                }).bounds(px + u(24), py + u(174), pw - u(48), u(22)).build());
+                }).bounds(px + u(24), py + u(174), pw - u(48), u(20)).build());
 
         addRenderableWidget(Button.builder(Component.literal("Назад"),
                 button -> minecraft.gui.setScreen(parent))
@@ -108,11 +106,9 @@ public final class DroppedItemsSettingsScreen extends Screen {
         UiTheme.drawCard(graphics, cardX, py + u(156), cardW, u(50), true);
         graphics.text(font, "РЕЖИМ ОТОБРАЖЕНИЯ", cardX + u(12), py + u(163),
                 UiTheme.accent(), shadow);
-        String status = ModSettings.isDroppedItemsFlatEnabled()
-                ? "Предметы отображаются плашмя"
-                : "Стандартное отображение предметов";
-        graphics.text(font, status, cardX + u(12), py + u(187),
-                ModSettings.isDroppedItemsFlatEnabled() ? 0xFF55DD77 : UiTheme.muted(), shadow);
+        String status = ModSettings.isDroppedItemsFlatEnabled() ? "ВКЛЮЧЕНО" : "ВЫКЛЮЧЕНО";
+        graphics.text(font, status, cardX + cardW - u(12) - font.width(status),
+                py + u(163), ModSettings.isDroppedItemsFlatEnabled() ? 0xFF55DD77 : UiTheme.muted(), shadow);
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
