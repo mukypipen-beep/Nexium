@@ -20,6 +20,13 @@ public abstract class DroppedItemDisplayMixin {
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void nexium$adjustDroppedItemRenderState(ItemEntity entity, ItemEntityRenderState state,
                                                       float partialTicks, CallbackInfo ci) {
+        state.outlineColor = switch (entity.getItem().getRarity()) {
+            case COMMON -> 0xFFFFFF;
+            case UNCOMMON -> 0xFFFF55;
+            case RARE -> 0x55FFFF;
+            case EPIC -> 0xFF55FF;
+        };
+
         if (!ModSettings.isDroppedItemsFlatEnabled()) {
             return;
         }
