@@ -66,7 +66,7 @@ public abstract class DroppedItemDisplayMixin {
     }
 
     @Inject(
-        method = "submit(Lnet/minecraft/client/renderer/entity/state/ItemEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/CameraRenderState;)V",
+        method = "submit(Lnet/minecraft/client/renderer/entity/state/ItemEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
         at = @At("HEAD")
     )
     private void nexium$submitRarityBeam(ItemEntityRenderState state, PoseStack poseStack,
