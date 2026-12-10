@@ -36,7 +36,8 @@ public final class DroppedItemsSettingsScreen extends Screen {
         py = (height - ph) / 2;
         clearWidgets();
 
-        double normalized = (ModSettings.getDroppedItemsHeightOffset() - MIN_HEIGHT_OFFSET)\n                / (MAX_HEIGHT_OFFSET - MIN_HEIGHT_OFFSET);
+        double normalized = (ModSettings.getDroppedItemsHeightOffset() - MIN_HEIGHT_OFFSET)
+                / (MAX_HEIGHT_OFFSET - MIN_HEIGHT_OFFSET);
         addRenderableWidget(new HeightSlider(
                 px + u(24), py + u(104), pw - u(48), u(20), normalized));
 
