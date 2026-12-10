@@ -61,10 +61,9 @@ public final class SettingsScreen extends Screen {
                 () -> ModSettings.setEvidenceServerEnabled(!ModSettings.isEvidenceServerEnabled()));
         toggle(0, py + u(112), "Доказательства (одиночка): " + onOff(ModSettings.isEvidenceSingleplayerEnabled()),
                 () -> ModSettings.setEvidenceSingleplayerEnabled(!ModSettings.isEvidenceSingleplayerEnabled()));
-        toggle(1, py + u(112), "Предметы плашмя: " + onOff(ModSettings.isDroppedItemsFlatEnabled()),
-                () -> ModSettings.setDroppedItemsFlatEnabled(!ModSettings.isDroppedItemsFlatEnabled()));
-        toggle(0, py + u(140), "↓ Ниже", () -> ModSettings.adjustDroppedItemsHeightOffset(-0.01F));
-        toggle(1, py + u(140), "Выше ↑", () -> ModSettings.adjustDroppedItemsHeightOffset(0.01F));
+        addRenderableWidget(Button.builder(Component.literal("Предметы"),
+                button -> minecraft.gui.setScreen(new DroppedItemsSettingsScreen(this)))
+                .bounds(px + 20, py + u(162), pw - 40, u(20)).build());
         toggle(0, py + u(222), "Тема: " + (RulesScreen.lightTheme ? "светлая" : "тёмная"), () -> {
             RulesScreen.lightTheme = !RulesScreen.lightTheme;
             ModSettings.setLightTheme(RulesScreen.lightTheme);
