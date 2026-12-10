@@ -42,7 +42,7 @@ public final class RecorderPlayerScreen extends Screen {
     private int px, py, pw, ph, videoX, videoY, videoW, videoH, seekX, seekY, seekW;
     private static final int PLAYBACK_TEXTURE_COUNT = 3;
     // Use the source frame rate without an artificial playback-speed multiplier.
-    private static final double PLAYBACK_SPEED = 1.05;
+    private static final double PLAYBACK_SPEED = 1.00;
     private final DynamicTexture[] textures = new DynamicTexture[PLAYBACK_TEXTURE_COUNT];
     private final Identifier[] textureIds = new Identifier[PLAYBACK_TEXTURE_COUNT];
     private int activeTextureIndex = -1;
@@ -432,7 +432,9 @@ public final class RecorderPlayerScreen extends Screen {
                 double fit = Math.min(1.0, Math.min((double) maxWidth / info.width, (double) maxHeight / info.height));
                 width = Math.max(2, ((int) Math.floor(info.width * fit)) & ~1);
                 height = Math.max(2, ((int) Math.floor(info.height * fit)) & ~1);
-                fps = info.fps > 0.0 && Double.isFinite(info.fps) ? Math.min(60.0, info.fps) : 30.0;
+                int recordedFps = RecorderService.recordingFps(video);
+                fps = recordedFps > 0 ? recordedFps
+                        : (info.fps > 0.0 && Double.isFinite(info.fps) ? Math.min(60.0, info.fps) : 30.0);
                 durationMillis = RecorderService.durationMillis(video) > 0L
                         ? RecorderService.durationMillis(video) : info.durationMillis;
                 int frameBytes = Math.multiplyExact(Math.multiplyExact(width, height), 4);
