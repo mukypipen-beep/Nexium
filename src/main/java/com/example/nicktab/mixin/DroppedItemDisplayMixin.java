@@ -101,8 +101,8 @@ public abstract class DroppedItemDisplayMixin {
     private static void nexium$writeBeamOriginSphere(PoseStack.Pose pose, VertexConsumer vertices,
                                                        float red, float green, float blue,
                                                        float radius, int alpha) {
-        final int latitudeSegments = 8;
-        final int longitudeSegments = 12;
+        final int latitudeSegments = 16;
+        final int longitudeSegments = 24;
         final float centerY = radius;
 
         for (int latitude = 0; latitude < latitudeSegments; latitude++) {
@@ -113,6 +113,8 @@ public abstract class DroppedItemDisplayMixin {
                 double theta0 = 2.0D * Math.PI * longitude / longitudeSegments;
                 double theta1 = 2.0D * Math.PI * (longitude + 1) / longitudeSegments;
 
+                // Emit both windings for every surface patch. This prevents back-face
+                // culling from making the camera-facing half of the sphere disappear.
                 nexium$beamSphereVertex(pose, vertices, radius, centerY, lowerPhi, theta0,
                         red, green, blue, alpha);
                 nexium$beamSphereVertex(pose, vertices, radius, centerY, lowerPhi, theta1,
@@ -120,6 +122,16 @@ public abstract class DroppedItemDisplayMixin {
                 nexium$beamSphereVertex(pose, vertices, radius, centerY, upperPhi, theta1,
                         red, green, blue, alpha);
                 nexium$beamSphereVertex(pose, vertices, radius, centerY, upperPhi, theta0,
+                        red, green, blue, alpha);
+
+                // Same quad with reversed winding for the opposite viewing side.
+                nexium$beamSphereVertex(pose, vertices, radius, centerY, upperPhi, theta0,
+                        red, green, blue, alpha);
+                nexium$beamSphereVertex(pose, vertices, radius, centerY, upperPhi, theta1,
+                        red, green, blue, alpha);
+                nexium$beamSphereVertex(pose, vertices, radius, centerY, lowerPhi, theta1,
+                        red, green, blue, alpha);
+                nexium$beamSphereVertex(pose, vertices, radius, centerY, lowerPhi, theta0,
                         red, green, blue, alpha);
             }
         }
