@@ -9,6 +9,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.client.Camera;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import com.mojang.blaze3d.vertex.VertexConsumer;
