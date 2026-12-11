@@ -400,6 +400,7 @@ public final class PlayerDetailsScreen extends Screen {
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         ScreenTransition.draw(graphics, width, height);
+        ScreenTransition.draw(graphics, width, height);
     }
 
     @Override
