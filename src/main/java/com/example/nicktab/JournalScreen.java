@@ -232,6 +232,7 @@ public final class JournalScreen extends Screen {
                 UiTheme.text(), shadow);
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        ScreenTransition.draw(graphics, width, height);
     }
 
     @Override
