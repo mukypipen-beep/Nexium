@@ -5,18 +5,23 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public final class HomeScreen extends Screen {
     private final Screen parent;
-    private int menuX, menuW, panelX, panelY, panelW, panelH;
+    private int panelX, panelY, panelW, panelH;
     private int rowTop, rowHeight;
+    private int animationTicks;
+    private final List<Button> navButtons = new ArrayList<>();
 
     private static final int[] TABS = {
         NexiumTabs.RULES, NexiumTabs.JOURNAL, NexiumTabs.SCREENSHOTS,
-        NexiumTabs.MODS, NexiumTabs.SETTINGS, NexiumTabs.RECORDINGS
+        NexiumTabs.SETTINGS, NexiumTabs.RECORDINGS
     };
     private static final String[] TITLES = {
         "Правила", "Журнал наказаний", "Скриншоты",
-        "Проверка модов", "Настройки", "Записи экрана"
+        "Настройки", "Записи экрана"
     };
 
     public HomeScreen(Screen parent) {
@@ -27,36 +32,48 @@ public final class HomeScreen extends Screen {
     @Override
     protected void init() {
         clearWidgets();
-        menuW = Math.min(190, Math.max(142, width / 4));
-        menuX = width - menuW;
-        rowTop = 54;
-        rowHeight = Math.max(30, Math.min(38, (height - 78) / TABS.length));
+        navButtons.clear();
 
-        int contentRight = Math.max(110, menuX - 18);
-        panelW = Math.min(440, Math.max(110, contentRight - 24));
-        panelH = Math.min(190, Math.max(110, height - 24));
-        panelX = Math.max(8, (contentRight - panelW) / 2);
-        panelY = (height - panelH) / 2;
+        panelW = Math.min(184, Math.max(166, width / 5));
+        rowHeight = 36;
+        rowTop = 52;
+        panelH = rowTop + TABS.length * rowHeight + 12;
+        panelY = Math.max(8, (height - panelH) / 2);
 
-        int buttonW = Math.max(1, menuW - 16);
+        // Start just outside the left edge; tick() eases the drawer into view.
+        panelX = -panelW - 8;
+        animationTicks = 0;
+
         for (int i = 0; i < TABS.length; i++) {
             final int tab = TABS[i];
-            int y = rowTop + i * rowHeight;
-            if (y + rowHeight - 2 > height - 8) break;
-            addRenderableWidget(Button.builder(Component.literal(TITLES[i]),
+            int y = panelY + rowTop + i * rowHeight;
+            Button button = Button.builder(Component.literal(TITLES[i]),
                     b -> NexiumTabs.open(this, tab))
-                    .bounds(menuX + 8, y, buttonW, Math.min(30, rowHeight - 3)).build());
+                    .bounds(panelX + 8, y, panelW - 16, 29)
+                    .build();
+            navButtons.add(button);
+            addRenderableWidget(button);
+        }
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (animationTicks < 12) animationTicks++;
+        float t = Math.min(1.0f, animationTicks / 12.0f);
+        float eased = 1.0f - (float) Math.pow(1.0f - t, 3.0f);
+        panelX = Math.round((-panelW - 8) + (panelW + 8) * eased);
+        for (Button button : navButtons) {
+            button.setX(panelX + 8);
         }
     }
 
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(0, 0, width, height, UiTheme.surface());
+        // Intentionally leave the game world untouched behind the navigation drawer.
     }
 
     private void drawSectionIcon(GuiGraphicsExtractor g, int type, int x, int y, int color) {
-        // Each icon is drawn from simple shapes so it works with Minecraft's built-in font.
         switch (type) {
             case 0 -> { // rules: document
                 g.fill(x + 3, y + 1, x + 14, y + 16, color);
@@ -78,14 +95,7 @@ public final class HomeScreen extends Screen {
                 g.fill(x + 8, y + 7, x + 13, y + 12, color);
                 g.fill(x + 11, y + 5, x + 13, y + 7, color);
             }
-            case 3 -> { // mods: four connected blocks
-                g.fill(x + 2, y + 2, x + 8, y + 8, color);
-                g.fill(x + 10, y + 2, x + 16, y + 8, color);
-                g.fill(x + 2, y + 10, x + 8, y + 16, color);
-                g.fill(x + 10, y + 10, x + 16, y + 16, color);
-                g.fill(x + 7, y + 7, x + 11, y + 11, UiTheme.surfaceCard());
-            }
-            case 4 -> { // settings: sliders
+            case 3 -> { // settings: sliders
                 g.fill(x + 2, y + 4, x + 16, y + 6, color);
                 g.fill(x + 2, y + 9, x + 16, y + 11, color);
                 g.fill(x + 2, y + 14, x + 16, y + 16, color);
@@ -103,23 +113,17 @@ public final class HomeScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         boolean shadow = !UiTheme.light();
-        UiTheme.drawPanel(graphics, panelX, panelY, panelW, panelH);
-        graphics.text(font, "NEXIUM", panelX + 16, panelY + 20, UiTheme.accent(), shadow);
-        graphics.text(font, "Рабочая панель модератора", panelX + 16, panelY + 39,
-                UiTheme.text(), shadow);
-        graphics.text(font, "Выберите нужный раздел в меню справа",
-                panelX + 16, panelY + 61, UiTheme.muted(), shadow);
 
-        graphics.fill(menuX, 0, width, height, UiTheme.surfaceRaised());
-        graphics.fill(menuX, 0, menuX + 1, height, UiTheme.sep());
-        graphics.text(font, "РАЗДЕЛЫ", menuX + 12, 20, UiTheme.accent(), shadow);
-        graphics.fill(menuX + 10, 39, width - 10, 40, UiTheme.sep());
+        // A compact, full-height-free drawer on the left; no center card or screen overlay.
+        UiTheme.drawPanel(graphics, panelX, panelY, panelW, panelH);
+        graphics.text(font, "NEXIUM", panelX + 16, panelY + 17, UiTheme.accent(), shadow);
+        graphics.text(font, "РАЗДЕЛЫ", panelX + 16, panelY + 34, UiTheme.muted(), shadow);
+        graphics.fill(panelX + 10, panelY + 44, panelX + panelW - 10, panelY + 45, UiTheme.sep());
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         for (int i = 0; i < TABS.length; i++) {
-            int y = rowTop + i * rowHeight;
-            if (y + rowHeight > height - 4) break;
-            drawSectionIcon(graphics, i, menuX + 16, y + 5, UiTheme.accent());
+            int y = panelY + rowTop + i * rowHeight;
+            drawSectionIcon(graphics, i, panelX + 16, y + 6, UiTheme.accent());
         }
     }
 
