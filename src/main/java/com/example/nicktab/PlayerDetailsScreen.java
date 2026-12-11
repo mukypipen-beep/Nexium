@@ -46,8 +46,8 @@ public final class PlayerDetailsScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = Math.min(320, Math.max(1, width - 24));
-        ph = Math.min(350, Math.max(1, height - 24));
+        pw = Math.min(520, Math.max(1, width - 32));
+        ph = Math.min(420, Math.max(1, height - 24));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
 
