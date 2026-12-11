@@ -2,7 +2,7 @@ package com.example.nicktab;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
-/** Shared minimal visual system for every Nexium menu. */
+/** Shared visual language for Nexium workspaces and tools. */
 final class UiTheme {
     private UiTheme() {
     }
@@ -37,43 +37,50 @@ final class UiTheme {
     }
 
     static int surface() {
-        return light() ? 0xFFF7F8FB : 0xFF171D27;
+        return light() ? 0xFFF7F8FB : 0xFF111720;
     }
 
     static int surfaceRaised() {
-        return light() ? 0xFFEEF1F6 : 0xFF1D2531;
+        return light() ? 0xFFEEF1F6 : 0xFF171F2B;
     }
 
-    /** Flat panel, one-pixel outline and a short accent rail. */
+    static int surfaceCard() {
+        return light() ? 0xFFFFFFFF : 0xFF1A2330;
+    }
+
+    /** Floating workspace frame used by all internal tools. */
     static void drawPanel(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         if (w < 1 || h < 1) return;
 
         int right = x + w;
         int bottom = y + h;
         boolean isLight = light();
-        int outline = blend(ModSettings.getFrameColor(), isLight ? 0xFFD5DBE5 : 0xFF303A49, 0.68f);
-        int panel = isLight ? 0xFFF7F8FB : 0xFF171D27;
-        int header = isLight ? 0xFFF1F3F7 : 0xFF1B222D;
+        int outline = blend(ModSettings.getFrameColor(), isLight ? 0xFFD9E0EA : 0xFF344153, 0.78f);
+        int panel = isLight ? 0xFFF8FAFD : 0xFF151D28;
+        int header = isLight ? 0xFFFFFFFF : 0xFF1B2634;
 
-        g.fill(x - 4, y - 4, right + 4, bottom + 4, isLight ? 0x16000000 : 0x42000000);
-        g.fill(x - 1, y - 1, right + 1, bottom + 1, outline);
+        g.fill(x - 5, y - 5, right + 5, bottom + 5, isLight ? 0x16000000 : 0x52000000);
         g.fill(x, y, right, bottom, panel);
-        g.fill(x + 1, y + 1, right - 1, Math.min(bottom - 1, y + 43), header);
-        g.fill(x + 1, y + 42, right - 1, y + 43, outline);
-        g.fill(x + 1, y + 1, Math.min(right - 1, x + 34), y + 3, accent());
+        g.fill(x, y, right, Math.min(bottom, y + 42), header);
+        g.fill(x, y + 41, right, y + 42, outline);
+        g.fill(x, y, x + 3, Math.min(bottom, y + 42), accent());
+        g.fill(x, y, right, y + 1, outline);
+        g.fill(x, bottom - 1, right, bottom, outline);
+        g.fill(x, y, x + 1, bottom, outline);
+        g.fill(right - 1, y, right, bottom, outline);
     }
 
-    /** Quiet inset surface used for cards and grouped settings. */
+    /** Raised content card with a compact accent marker. */
     static void drawCard(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean highlighted) {
         if (w < 1 || h < 1) return;
-        int fill = light() ? 0xFFF0F2F6 : 0xFF1D2531;
-        int edge = light() ? 0xFFDCE1E9 : 0xFF303A49;
+        int fill = surfaceCard();
+        int edge = light() ? 0xFFE1E6EE : 0xFF2B3747;
         g.fill(x, y, x + w, y + h, fill);
         g.fill(x, y, x + w, y + 1, edge);
         g.fill(x, y + h - 1, x + w, y + h, edge);
         g.fill(x, y, x + 1, y + h, edge);
         g.fill(x + w - 1, y, x + w, y + h, edge);
-        if (highlighted) g.fill(x, y, x + 2, y + h, accent());
+        if (highlighted) g.fill(x, y, x + 3, y + h, accent());
     }
 
     static void drawDivider(GuiGraphicsExtractor g, int x, int y, int width) {
