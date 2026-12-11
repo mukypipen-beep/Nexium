@@ -9,10 +9,13 @@ public final class ScreenTransition {
     private static final int MAX_ALPHA = 104;
     private static long startedAt;
     private static boolean active;
+    private static Screen currentScreen;
 
     private ScreenTransition() {}
 
-    public static void start(Screen from, Screen to) {
+    public static void start(Screen to) {
+        Screen from = currentScreen;
+        currentScreen = to;
         active = !(from instanceof HomeScreen) && !(to instanceof HomeScreen);
         startedAt = System.nanoTime();
     }
