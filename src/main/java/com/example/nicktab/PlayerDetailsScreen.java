@@ -361,7 +361,7 @@ public final class PlayerDetailsScreen extends Screen {
                 px + 18 + font.width("NEXIUM") + 6,
                 py + 17, UiTheme.muted(), shadow);
 
-        graphics.fill(px + 12, py + 40, px + pw - 12, py + 41, UiTheme.sep());
+        
 
         UiTheme.drawCard(graphics, px + 12, py + 48, pw - 24, ph - 92, false);
         int x = px + 20;
