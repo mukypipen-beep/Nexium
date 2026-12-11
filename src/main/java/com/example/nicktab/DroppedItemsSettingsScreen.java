@@ -98,7 +98,7 @@ public final class DroppedItemsSettingsScreen extends Screen {
         graphics.text(font, "NEXIUM", px + u(20), py + u(19), UiTheme.accent(), shadow);
         graphics.text(font, "/ Предметы", px + u(20) + font.width("NEXIUM") + u(7),
                 py + u(19), UiTheme.muted(), shadow);
-        graphics.fill(px + u(14), py + u(44), px + pw - u(14), py + u(45), UiTheme.sep());
+        
 
         int cardX = px + u(16);
         int cardW = pw - u(32);
