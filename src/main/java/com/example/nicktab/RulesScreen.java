@@ -151,6 +151,7 @@ public final class RulesScreen extends Screen {
     private EditBox searchBox;
     private String searchQuery = "";
     private String highlightedRule = "";
+    private String pendingSearchJumpRule;
     private final List<SearchTarget> searchTargets = new ArrayList<>();
     private long copyNoticeUntil;
     private long rulesUpdatedUntil;
@@ -314,6 +315,17 @@ public final class RulesScreen extends Screen {
         int viewportHeight = Math.max(1, contentBottom - contentY);
         int totalHeight = totalContentHeight(lines);
         int maxScroll = Math.max(0, totalHeight - viewportHeight);
+        if (pendingSearchJumpRule != null) {
+            for (CopyTarget target : copyTargets) {
+                if (target.text().equals(pendingSearchJumpRule)) {
+                    int destination = Math.max(0, Math.min(maxScroll, target.offsetY() - 4));
+                    scrollOffset = destination;
+                    scrollTarget = destination;
+                    break;
+                }
+            }
+            pendingSearchJumpRule = null;
+        }
         scrollTarget = Math.max(0, Math.min(scrollTarget, maxScroll));
         int scrollDiff = scrollTarget - scrollOffset;
         scrollOffset += Math.abs(scrollDiff) <= 1 ? scrollDiff : Math.round(scrollDiff * 0.3f);
@@ -726,6 +738,7 @@ public final class RulesScreen extends Screen {
                         selectedSection = target.section();
                         ModSettings.setLastSection(selectedSection);
                         highlightedRule = target.rawRule();
+                        pendingSearchJumpRule = target.rawRule();
                         searchQuery = "";
                         scrollOffset = 0;
                         scrollTarget = 0;
