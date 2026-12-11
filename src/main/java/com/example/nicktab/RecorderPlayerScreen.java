@@ -166,6 +166,7 @@ public final class RecorderPlayerScreen extends Screen {
                 + RecorderService.formatDuration(duration);
         graphics.text(font, time, px + pw - font.width(time) - 18, py + ph - 76, UiTheme.muted(), shadow);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        ScreenTransition.draw(graphics, width, height);
     }
 
     private void uploadNewestFrame() {
