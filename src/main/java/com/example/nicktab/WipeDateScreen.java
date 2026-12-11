@@ -31,8 +31,8 @@ public final class WipeDateScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = Math.min(520, Math.max(280, width - 24));
-        ph = Math.min(220, Math.max(170, height - 20));
+        pw = Math.min(520, Math.max(1, width - 24));
+        ph = Math.min(220, Math.max(1, height - 20));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         clearWidgets();
@@ -80,7 +80,7 @@ public final class WipeDateScreen extends Screen {
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
                                   float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(0, 0, width, height, 0xA9000000);
+        graphics.fill(0, 0, width, height, 0x88000000);
     }
 
     @Override
