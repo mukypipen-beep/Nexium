@@ -138,6 +138,7 @@ public final class DiscordWebhookScreen extends Screen {
         }
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        ScreenTransition.draw(graphics, width, height);
     }
 
     @Override
