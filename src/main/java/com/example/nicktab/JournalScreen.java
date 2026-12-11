@@ -176,8 +176,7 @@ public final class JournalScreen extends Screen {
 
         String brand = "NEXIUM";
         String section = "/ Журнал наказаний";
-        int titleWidth = font.width(brand) + 6 + font.width(section);
-        int titleX = px + (pw - titleWidth) / 2;
+        int titleX = px + 9;
         int titleY = py + (20 - font.lineHeight) / 2;
         graphics.text(font, brand, titleX, titleY, UiTheme.accent(), shadow);
         graphics.text(font, section, titleX + font.width(brand) + 6,
