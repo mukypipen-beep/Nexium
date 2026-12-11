@@ -50,7 +50,7 @@ public final class ModCheckScreen extends Screen {
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(0, 0, width, height, 0xA9000000);
+        graphics.fill(0, 0, width, height, 0x88000000);
     }
 
     @Override
@@ -59,7 +59,7 @@ public final class ModCheckScreen extends Screen {
         boolean shadow = !UiTheme.light();
         graphics.text(font, "NEXIUM", px + 18, py + 17, UiTheme.accent(), shadow);
         graphics.text(font, "/  \u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u043C\u043E\u0434\u043E\u0432", px + 18 + font.width("NEXIUM") + 6, py + 17, UiTheme.muted(), shadow);
-        graphics.fill(px + 12, py + 40, px + pw - 12, py + 41, UiTheme.sep());
+        
         int y = py + 52;
         int maxRows = Math.max(1, (ph - 104) / 14);
         if (hits.isEmpty()) {
