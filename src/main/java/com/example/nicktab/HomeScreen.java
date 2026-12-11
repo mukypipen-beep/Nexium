@@ -36,8 +36,8 @@ public final class HomeScreen extends Screen {
 
         panelW = Math.min(172, Math.max(158, width / 5));
         rowHeight = 29;
-        rowTop = 30;
-        panelH = rowTop + (TABS.length - 1) * rowHeight + 24 + 5;
+        rowTop = 22;
+        panelH = rowTop + (TABS.length - 1) * rowHeight + 24 + 3;
         panelY = Math.max(8, (height - panelH) / 2);
 
         // Start just outside the left edge; tick() eases the drawer into view.
@@ -64,7 +64,7 @@ public final class HomeScreen extends Screen {
         float eased = 1.0f - (float) Math.pow(1.0f - t, 3.0f);
         panelX = Math.round((width + 8) + ((width - panelW - 8) - (width + 8)) * eased);
         for (Button button : navButtons) {
-            button.setX(panelX + 8);
+            button.setX(panelX + 7);
         }
     }
 
@@ -80,7 +80,7 @@ public final class HomeScreen extends Screen {
 
         // Keep the framed header, but use the same flat surface as the other workspaces below it.
         int right = panelX + panelW;
-        int headerBottom = panelY + 22;
+        int headerBottom = panelY + 16;
         int outline = UiTheme.blend(ModSettings.getFrameColor(),
                 UiTheme.light() ? 0xFFD9E0EA : 0xFF344153, 0.78f);
         int header = UiTheme.light() ? 0xFFFFFFFF : 0xFF1B2634;
@@ -97,7 +97,7 @@ public final class HomeScreen extends Screen {
         graphics.fill(panelX, headerBottom - 1, right, headerBottom, UiTheme.sep());
         graphics.fill(panelX, panelY, panelX + 3, headerBottom, UiTheme.accent());
 
-        graphics.text(font, "NEXIUM", panelX + 12, panelY + 8, UiTheme.accent(), shadow);
+        graphics.text(font, "NEXIUM", panelX + 12, panelY + 4, UiTheme.accent(), shadow);
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         ScreenTransition.draw(graphics, width, height);
