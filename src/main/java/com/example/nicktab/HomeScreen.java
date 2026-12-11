@@ -7,14 +7,8 @@ import net.minecraft.network.chat.Component;
 
 public final class HomeScreen extends Screen {
     private final Screen parent;
-    private int railWidth;
-    private int contentX;
-    private int contentWidth;
-    private int cardTop;
-    private int cardWidth;
-    private int cardHeight;
-    private int columns;
-    private int gap;
+    private int panelX, panelY, panelW, panelH;
+    private int cardX, cardY, cardW, cardH, gap, columns;
 
     private static final int[] TABS = {
         NexiumTabs.RULES, NexiumTabs.JOURNAL, NexiumTabs.SCREENSHOTS,
@@ -25,12 +19,9 @@ public final class HomeScreen extends Screen {
         "Проверка модов", "Настройки", "Записи экрана"
     };
     private static final String[] DESCRIPTIONS = {
-        "Поиск по правилам и быстрый доступ к пунктам",
-        "История наказаний и поиск игроков",
-        "Просмотр, сортировка и обработка доказательств",
-        "Инструменты проверки клиентских модификаций",
-        "Параметры интерфейса и функции Nexium",
-        "Запись игрового процесса и просмотр видео"
+        "Поиск и разделы правил", "История наказаний игроков",
+        "Просмотр и обработка доказательств", "Сканирование клиентских модов",
+        "Параметры и инструменты Nexium", "Запись и просмотр видео"
     };
     private static final String[] ICONS = {"Р", "Ж", "С", "М", "Н", "В"};
 
@@ -42,29 +33,26 @@ public final class HomeScreen extends Screen {
     @Override
     protected void init() {
         clearWidgets();
-        railWidth = 56;
-        contentX = railWidth + 24;
-        contentWidth = Math.max(1, width - contentX - 24);
-        gap = 12;
-        columns = contentWidth >= 500 ? 2 : 1;
-        cardWidth = Math.max(1, (contentWidth - gap * (columns - 1)) / columns);
-        cardTop = 92;
-        int availableHeight = Math.max(72, height - cardTop - 34);
-        cardHeight = Math.max(72, Math.min(108, (availableHeight - gap * 2) / 3));
+        panelW = Math.min(520, Math.max(1, width - 24));
+        panelH = Math.min(340, Math.max(1, height - 20));
+        panelX = (width - panelW) / 2;
+        panelY = (height - panelH) / 2;
+        gap = 8;
+        columns = panelW >= 400 ? 2 : 1;
+        cardW = Math.max(1, (panelW - 36 - gap * (columns - 1)) / columns);
+        cardH = Math.min(72, Math.max(48, (panelH - 116 - gap * 2) / 3));
+        cardX = panelX + 14;
+        cardY = panelY + 62;
 
         for (int i = 0; i < TABS.length; i++) {
             final int tab = TABS[i];
             int row = i / columns;
             int col = i % columns;
-            int x = contentX + col * (cardWidth + gap);
-            int y = cardTop + row * (cardHeight + gap);
-            addRenderableWidget(Button.builder(Component.literal("Открыть раздел"),
+            int x = cardX + col * (cardW + gap);
+            int y = cardY + row * (cardH + gap);
+            addRenderableWidget(Button.builder(Component.literal("Открыть  →"),
                     b -> NexiumTabs.open(this, tab))
-                    .bounds(x + 12, y + cardHeight - 27, cardWidth - 24, 20).build());
-
-            addRenderableWidget(Button.builder(Component.literal(ICONS[i]),
-                    b -> NexiumTabs.open(this, tab))
-                    .bounds(13, 76 + i * 43, 30, 30).build());
+                    .bounds(x + 10, y + cardH - 23, cardW - 20, 18).build());
         }
     }
 
@@ -72,41 +60,33 @@ public final class HomeScreen extends Screen {
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
         graphics.fill(0, 0, width, height, UiTheme.surface());
-        graphics.fill(0, 0, railWidth, height, UiTheme.surfaceRaised());
-        UiTheme.drawDivider(graphics, railWidth - 1, 0, height);
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        boolean shadow = false;
-        graphics.text(font, "NEXIUM", contentX, 24, UiTheme.accent(), shadow);
-        graphics.text(font, "Рабочее пространство", contentX, 46, UiTheme.text(), shadow);
-        graphics.text(font, "Выберите инструмент для работы", contentX, 64, UiTheme.muted(), shadow);
-
-        graphics.text(font, "N", 19, 24, UiTheme.accent(), shadow);
-        graphics.text(font, "NEXIUM", 10, 49, UiTheme.muted(), shadow);
-        UiTheme.drawDivider(graphics, 12, 65, railWidth - 24);
+        UiTheme.drawPanel(graphics, panelX, panelY, panelW, panelH);
+        boolean shadow = !UiTheme.light();
+        graphics.text(font, "NEXIUM", panelX + 16, panelY + 15, UiTheme.accent(), shadow);
+        graphics.text(font, "Рабочая панель модератора", panelX + 16, panelY + 32, UiTheme.muted(), shadow);
 
         for (int i = 0; i < TABS.length; i++) {
             int row = i / columns;
             int col = i % columns;
-            int x = contentX + col * (cardWidth + gap);
-            int y = cardTop + row * (cardHeight + gap);
-            UiTheme.drawCard(graphics, x, y, cardWidth, cardHeight, false);
-            graphics.fill(x + 12, y + 12, x + 36, y + 36, UiTheme.surface());
+            int x = cardX + col * (cardW + gap);
+            int y = cardY + row * (cardH + gap);
+            boolean unchanged = TABS[i] == NexiumTabs.RULES
+                    || TABS[i] == NexiumTabs.SCREENSHOTS
+                    || TABS[i] == NexiumTabs.RECORDINGS;
+            UiTheme.drawCard(graphics, x, y, cardW, cardH, false);
+            graphics.fill(x + 9, y + 9, x + 31, y + 31, UiTheme.surfaceRaised());
             graphics.text(font, ICONS[i], x + 20 - font.width(ICONS[i]) / 2,
-                    y + 19, UiTheme.accent(), shadow);
-            graphics.text(font, TITLES[i], x + 44, y + 13, UiTheme.text(), shadow);
-            String description = DESCRIPTIONS[i];
-            int maxDescriptionWidth = Math.max(30, cardWidth - 58);
-            while (font.width(description) > maxDescriptionWidth && description.length() > 4) {
-                description = description.substring(0, description.length() - 4) + "…";
-            }
-            graphics.text(font, description, x + 44, y + 30, UiTheme.muted(), shadow);
+                    y + 16, UiTheme.accent(), shadow);
+            graphics.text(font, TITLES[i], x + 38, y + 9, UiTheme.text(), shadow);
+            graphics.text(font, DESCRIPTIONS[i], x + 38, y + 25, UiTheme.muted(), shadow);
         }
-
-        String footer = "MODERATION WORKSPACE";
-        graphics.text(font, footer, contentX, height - 18, UiTheme.muted(), shadow);
+        String footer = "NEXIUM  •  MODERATION TOOLS";
+        graphics.text(font, footer, panelX + (panelW - font.width(footer)) / 2,
+                panelY + panelH - 17, UiTheme.muted(), shadow);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
