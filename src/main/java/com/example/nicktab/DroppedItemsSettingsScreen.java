@@ -126,6 +126,7 @@ public final class DroppedItemsSettingsScreen extends Screen {
                 py + u(185), UiTheme.text(), shadow);
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        ScreenTransition.draw(graphics, width, height);
     }
 
     @Override
