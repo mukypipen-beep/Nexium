@@ -191,8 +191,14 @@ public final class ScreenshotEditorScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         updateImageBounds();
 
+        int toolbarBottom = toolbarHeight + 8;
+        graphics.fill(0, 0, width, toolbarBottom, UiTheme.surface());
+        UiTheme.drawDivider(graphics, 0, toolbarBottom, width);
+        graphics.fill(0, height - 50, width, height, UiTheme.surface());
+        UiTheme.drawDivider(graphics, 0, height - 50, width);
+
         graphics.fill(imageX - 2, imageY - 2, imageX + imageDrawWidth + 2,
-            imageY + imageDrawHeight + 2, 0xFF707784);
+            imageY + imageDrawHeight + 2, UiTheme.sep());
 
         graphics.enableScissor(imageX, imageY, imageX + imageDrawWidth, imageY + imageDrawHeight);
         blitScaled(graphics, texture, imageX, imageY, imageDrawWidth, imageDrawHeight,
@@ -214,10 +220,10 @@ public final class ScreenshotEditorScreen extends Screen {
         };
         String info = "Инструмент: " + toolName + " | Цвет: " + (colorIndex + 1)
             + " | Толщина: " + SIZES[sizeIndex] + " px";
-        graphics.text(font, info, 10, height - 43, 0xFFFFFFFF, true);
+        graphics.text(font, info, 10, height - 43, UiTheme.text(), false);
 
         if (!status.isEmpty()) {
-            graphics.text(font, status, 10, toolbarHeight + 4, 0xFFFFFF55, true);
+            graphics.text(font, status, 10, toolbarHeight + 4, UiTheme.accent(), false);
         }
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
