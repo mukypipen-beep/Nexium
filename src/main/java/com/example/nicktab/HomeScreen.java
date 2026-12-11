@@ -37,7 +37,7 @@ public final class HomeScreen extends Screen {
         panelW = Math.min(172, Math.max(158, width / 5));
         rowHeight = 29;
         rowTop = 30;
-        panelH = rowTop + TABS.length * rowHeight + 8;
+        panelH = rowTop + (TABS.length - 1) * rowHeight + 24 + 5;
         panelY = Math.max(8, (height - panelH) / 2);
 
         // Start just outside the left edge; tick() eases the drawer into view.
@@ -78,10 +78,26 @@ public final class HomeScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         boolean shadow = !UiTheme.light();
 
-        // Compact right-side drawer; the game world remains visible behind it.
-        UiTheme.drawPanel(graphics, panelX, panelY, panelW, panelH);
+        // Keep the framed header, but use the same flat surface as the other workspaces below it.
+        int right = panelX + panelW;
+        int headerBottom = panelY + 22;
+        int outline = UiTheme.blend(ModSettings.getFrameColor(),
+                UiTheme.light() ? 0xFFD9E0EA : 0xFF344153, 0.78f);
+        int header = UiTheme.light() ? 0xFFFFFFFF : 0xFF1B2634;
+        int shadowColor = UiTheme.light() ? 0x16000000 : 0x52000000;
+
+        graphics.fill(panelX - 5, panelY - 5, right + 5, panelY + panelH + 5, shadowColor);
+        graphics.fill(panelX, panelY, right, headerBottom, header);
+        graphics.fill(panelX, headerBottom, right, panelY + panelH, UiTheme.surface());
+
+        // Frame only the title strip; no side or bottom frame around the buttons.
+        graphics.fill(panelX, panelY, right, panelY + 1, outline);
+        graphics.fill(panelX, panelY, panelX + 1, headerBottom, outline);
+        graphics.fill(right - 1, panelY, right, headerBottom, outline);
+        graphics.fill(panelX, headerBottom - 1, right, headerBottom, UiTheme.sep());
+        graphics.fill(panelX, panelY, panelX + 3, headerBottom, UiTheme.accent());
+
         graphics.text(font, "NEXIUM", panelX + 12, panelY + 8, UiTheme.accent(), shadow);
-        graphics.fill(panelX + 8, panelY + 21, panelX + panelW - 8, panelY + 22, UiTheme.sep());
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
