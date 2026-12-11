@@ -29,8 +29,8 @@ public final class DroppedItemsSettingsScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = Math.min(BASE_WIDTH, Math.max(220, width - 24));
-        ph = Math.min(BASE_HEIGHT, Math.max(190, height - 24));
+        pw = Math.min(BASE_WIDTH, Math.max(1, width - 24));
+        ph = Math.min(BASE_HEIGHT, Math.max(1, height - 24));
         scale = Math.min(1.0D, ph / (double) BASE_HEIGHT);
         px = (width - pw) / 2;
         py = (height - ph) / 2;
@@ -87,7 +87,7 @@ public final class DroppedItemsSettingsScreen extends Screen {
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
                                   float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(0, 0, width, height, 0xA9000000);
+        graphics.fill(0, 0, width, height, 0x88000000);
     }
 
     @Override
