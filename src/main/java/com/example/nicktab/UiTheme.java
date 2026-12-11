@@ -51,7 +51,7 @@ final class UiTheme {
         int right = x + w;
         int bottom = y + h;
         boolean isLight = light();
-        int outline = isLight ? 0xFFD5DBE5 : 0xFF303A49;
+        int outline = blend(ModSettings.getFrameColor(), isLight ? 0xFFD5DBE5 : 0xFF303A49, 0.68f);
         int panel = isLight ? 0xFFF7F8FB : 0xFF171D27;
         int header = isLight ? 0xFFF1F3F7 : 0xFF1B222D;
 
