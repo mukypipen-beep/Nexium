@@ -150,7 +150,7 @@ public final class RecorderScreen extends Screen {
         boolean shadow = !UiTheme.light();
         graphics.text(font, "NEXIUM", px + 18, py + 17, UiTheme.accent(), shadow);
         if (pw >= 510) graphics.text(font, "/ Записи экрана", px + 18 + font.width("NEXIUM") + 6, py + 17, UiTheme.muted(), shadow);
-        graphics.fill(px + 12, py + 40, px + pw - 12, py + 41, UiTheme.sep());
+        
 
         String state = switch (RecorderService.state()) {
             case INSTALLING -> RecorderService.message();
