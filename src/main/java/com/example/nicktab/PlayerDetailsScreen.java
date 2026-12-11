@@ -47,7 +47,7 @@ public final class PlayerDetailsScreen extends Screen {
     @Override
     protected void init() {
         pw = Math.min(320, Math.max(1, width - 24));
-        ph = Math.min(350, Math.max(200, height - 24));
+        ph = Math.min(350, Math.max(1, height - 24));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
 
@@ -347,7 +347,7 @@ public final class PlayerDetailsScreen extends Screen {
     public void extractBackground(GuiGraphicsExtractor graphics,
                                    int mouseX, int mouseY, float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(0, 0, width, height, 0xA9000000);
+        graphics.fill(0, 0, width, height, 0x88000000);
     }
 
     @Override
