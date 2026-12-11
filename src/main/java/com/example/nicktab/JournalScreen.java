@@ -174,9 +174,14 @@ public final class JournalScreen extends Screen {
         drawJournalFrame(graphics);
         boolean shadow = !UiTheme.light();
 
-        graphics.text(font, "NEXIUM", px + 16, py + 5, UiTheme.accent(), shadow);
-        graphics.text(font, "/ Журнал наказаний",
-                px + 16 + font.width("NEXIUM") + 6, py + 5, UiTheme.muted(), shadow);
+        String brand = "NEXIUM";
+        String section = "/ Журнал наказаний";
+        int titleWidth = font.width(brand) + 6 + font.width(section);
+        int titleX = px + (pw - titleWidth) / 2;
+        int titleY = py + (20 - font.lineHeight) / 2;
+        graphics.text(font, brand, titleX, titleY, UiTheme.accent(), shadow);
+        graphics.text(font, section, titleX + font.width(brand) + 6,
+                titleY, UiTheme.muted(), shadow);
         
 
         graphics.text(font, "Фильтр: " + filterName(), filterX(),
