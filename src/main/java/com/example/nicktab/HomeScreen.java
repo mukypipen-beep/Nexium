@@ -9,10 +9,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class HomeScreen extends Screen {
+    private static final long ANIMATION_DURATION_NANOS = 320_000_000L;
+
     private final Screen parent;
     private int panelX, panelY, panelW, panelH;
     private int rowTop, rowHeight;
-    private int animationTicks;
+    private long animationStartedAt;
+    private boolean closing;
+    private int pendingTab = -1;
     private final List<Button> navButtons = new ArrayList<>();
 
     private static final int[] TABS = {
@@ -40,15 +44,16 @@ public final class HomeScreen extends Screen {
         panelH = rowTop + (TABS.length - 1) * rowHeight + 24 + 3;
         panelY = Math.max(8, (height - panelH) / 2);
 
-        // Start just outside the left edge; tick() eases the drawer into view.
+        closing = false;
+        pendingTab = -1;
+        animationStartedAt = System.nanoTime();
         panelX = width + 8;
-        animationTicks = 0;
 
         for (int i = 0; i < TABS.length; i++) {
             final int tab = TABS[i];
             int y = panelY + rowTop + i * rowHeight;
             Button button = Button.builder(Component.literal(TITLES[i]),
-                    b -> NexiumTabs.open(this, tab))
+                    b -> beginClose(tab))
                     .bounds(panelX + 7, y, panelW - 14, 24)
                     .build();
             navButtons.add(button);
@@ -56,16 +61,59 @@ public final class HomeScreen extends Screen {
         }
     }
 
-    @Override
-    public void tick() {
-        super.tick();
-        if (animationTicks < 8) animationTicks++;
-        float t = Math.min(1.0f, animationTicks / 8.0f);
-        float eased = 1.0f - (float) Math.pow(1.0f - t, 3.0f);
-        panelX = Math.round((width + 8) + ((width - panelW - 8) - (width + 8)) * eased);
+    private float animationProgress() {
+        long elapsed = Math.max(0L, System.nanoTime() - animationStartedAt);
+        return Math.min(1.0f, elapsed / (float) ANIMATION_DURATION_NANOS);
+    }
+
+    private void updatePanelPosition() {
+        float t = animationProgress();
+        float eased;
+        int shownX = width - panelW - 8;
+        int hiddenX = width + 8;
+
+        if (closing) {
+            // Ease into motion on exit, reversing the opening trajectory smoothly.
+            eased = t * t * (3.0f - 2.0f * t);
+            panelX = Math.round(shownX + (hiddenX - shownX) * eased);
+        } else {
+            // Smooth ease-out, evaluated every rendered frame rather than every tick.
+            eased = 1.0f - (float) Math.pow(1.0f - t, 3.0f);
+            panelX = Math.round(hiddenX + (shownX - hiddenX) * eased);
+        }
+
         for (Button button : navButtons) {
             button.setX(panelX + 7);
         }
+    }
+
+    private void beginClose(int tab) {
+        if (closing) return;
+        closing = true;
+        pendingTab = tab;
+        animationStartedAt = System.nanoTime();
+        updatePanelPosition();
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        updatePanelPosition();
+
+        if (closing && animationProgress() >= 1.0f) {
+            if (pendingTab >= 0) {
+                NexiumTabs.open(this, pendingTab);
+            } else {
+                minecraft.gui.setScreen(parent);
+            }
+        }
+    }
+
+    @Override
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event,
+                                boolean doubleClick) {
+        if (closing) return true;
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
@@ -73,12 +121,11 @@ public final class HomeScreen extends Screen {
         // Intentionally leave the game world untouched behind the navigation drawer.
     }
 
-
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        updatePanelPosition();
         boolean shadow = !UiTheme.light();
 
-        // Keep the framed header, but use the same flat surface as the other workspaces below it.
         int right = panelX + panelW;
         int headerBottom = panelY + 16;
         int outline = UiTheme.blend(ModSettings.getFrameColor(),
@@ -90,7 +137,6 @@ public final class HomeScreen extends Screen {
         graphics.fill(panelX, panelY, right, headerBottom, header);
         graphics.fill(panelX, headerBottom, right, panelY + panelH, UiTheme.surface());
 
-        // Frame only the title strip; no side or bottom frame around the buttons.
         graphics.fill(panelX, panelY, right, panelY + 1, outline);
         graphics.fill(panelX, panelY, panelX + 1, headerBottom, outline);
         graphics.fill(right - 1, panelY, right, headerBottom, outline);
@@ -100,12 +146,11 @@ public final class HomeScreen extends Screen {
         graphics.text(font, "NEXIUM", panelX + 12, panelY + 4, UiTheme.accent(), shadow);
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        ScreenTransition.draw(graphics, width, height);
     }
 
     @Override
     public void onClose() {
-        minecraft.gui.setScreen(parent);
+        beginClose(-1);
     }
 
     @Override
