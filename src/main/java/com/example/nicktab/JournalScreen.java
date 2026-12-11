@@ -37,14 +37,14 @@ public final class JournalScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = Math.min(420, Math.max(1, width - 24));
-        ph = Math.min(250, Math.max(1, height - 20));
+        pw = Math.min(380, Math.max(1, width - 24));
+        ph = Math.min(270, Math.max(1, height - 20));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
-        listTop = py + 88;
+        listTop = py + 112;
         listBottom = py + ph - 43;
         scrollbarX = px + pw - 22;
-        searchWidth = Math.min(160, Math.max(48, pw - 280));
+        searchWidth = Math.max(48, pw - 28);
 
         searchBox = new EditBox(font, px + 14, py + 48, searchWidth, 18,
                 Component.literal("Search journal"));
@@ -59,11 +59,11 @@ public final class JournalScreen extends Screen {
     }
 
     private int filterX() {
-        return px + 14 + searchWidth + 8;
+        return px + 14;
     }
 
     private int sortX() {
-        return filterX() + font.width("Фильтр: ДРУГОЕ") + 8;
+        return px + 14;
     }
 
     private String query() {
@@ -157,9 +157,9 @@ public final class JournalScreen extends Screen {
         
 
         graphics.text(font, "Фильтр: " + filterName(), filterX(),
-                py + 53, UiTheme.accent(), shadow);
+                py + 76, UiTheme.accent(), shadow);
         graphics.text(font, "Сорт.: " + (oldestFirst ? "старые" : "новые"),
-                sortX(), py + 53, UiTheme.muted(), shadow);
+                sortX(), py + 94, UiTheme.muted(), shadow);
 
         UiTheme.drawCard(graphics, px + 12, listTop - 3, pw - 24,
                 listBottom - listTop + 4, false);
@@ -222,10 +222,10 @@ public final class JournalScreen extends Screen {
         graphics.text(font, "Записей: " + filteredCount,
                 px + 16, py + ph - 31, UiTheme.muted(), shadow);
 
-        graphics.text(font, "Обновить", px + pw - 202, py + ph - 31,
+        graphics.text(font, "Обновить", px + pw - 112, py + ph - 31,
                 UiTheme.accent(), shadow);
         graphics.text(font, confirmClear ? "Подтвердить очистку" : "Очистить",
-                px + pw - 126, py + ph - 31,
+                px + pw - 58, py + ph - 31,
                 confirmClear ? 0xFFFF7777 : UiTheme.muted(), shadow);
 
         graphics.text(font, "На главную", px + 16, py + ph - 14,
@@ -240,14 +240,14 @@ public final class JournalScreen extends Screen {
         double mouseY = event.y();
         int button = event.button();
         if (button == 0) {
-            if (mouseY >= py + 43 && mouseY <= py + 65
+            if (mouseY >= py + 66 && mouseY <= py + 84
                     && mouseX >= filterX() && mouseX < filterX() + font.width("Фильтр: ДРУГОЕ") + 4) {
                 filter = (filter + 1) % 4;
                 scrollOffset = 0;
                 refreshRows();
                 return true;
             }
-            if (mouseY >= py + 43 && mouseY <= py + 65
+            if (mouseY >= py + 84 && mouseY <= py + 102
                     && mouseX >= sortX() && mouseX < sortX() + font.width("Сорт.: старые") + 4) {
                 oldestFirst = !oldestFirst;
                 scrollOffset = 0;
@@ -275,11 +275,11 @@ public final class JournalScreen extends Screen {
                 }
             }
             if (mouseY >= py + ph - 37 && mouseY <= py + ph - 20) {
-                if (mouseX >= px + pw - 210 && mouseX < px + pw - 132) {
+                if (mouseX >= px + pw - 118 && mouseX < px + pw - 64) {
                     refreshFromDisk();
                     return true;
                 }
-                if (mouseX >= px + pw - 132 && mouseX < px + pw - 12) {
+                if (mouseX >= px + pw - 64 && mouseX < px + pw - 8) {
                     if (confirmClear) {
                         PunishLog.clear();
                         scrollOffset = 0;
