@@ -276,9 +276,8 @@ public final class PlayerDetailsScreen extends Screen {
     }
 
     private int deleteGlyphX() {
-        // Keep the delete cross to the right of the scrollbar, with a small inset
-        // from the panel edge so it does not sit against the border.
-        return px + pw - 18 - font.width("×");
+        // Place delete crosses in the scrollbar's former position.
+        return px + pw - 32;
     }
 
     private int deleteHitLeft() {
@@ -319,7 +318,7 @@ public final class PlayerDetailsScreen extends Screen {
         graphics.disableScissor();
 
         if (maxScroll > 0 && viewportHeight > 0) {
-            int trackX = px + pw - 32;
+            int trackX = px + pw - 18 - font.width("×");
             int trackHeight = viewportHeight;
             int thumbHeight = Math.max(18,
                     trackHeight * viewportHeight / Math.max(viewportHeight, contentHeight));
