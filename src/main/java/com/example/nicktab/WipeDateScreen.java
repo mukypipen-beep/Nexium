@@ -31,8 +31,8 @@ public final class WipeDateScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = Math.min(620, Math.max(1, width - 32));
-        ph = Math.min(280, Math.max(1, height - 24));
+        pw = Math.min(460, Math.max(1, width - 24));
+        ph = Math.min(210, Math.max(1, height - 20));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         clearWidgets();
