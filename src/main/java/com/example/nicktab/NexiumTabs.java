@@ -37,7 +37,7 @@ final class NexiumTabs {
         Screen next = switch (selected) {
             case HOME -> home;
             case SETTINGS -> new SettingsScreen(home);
-            case MODS -> new ModCheckScreen(new SettingsScreen(home));
+            case MODS -> new ModCheckScreen(home);
             case RULES -> new RulesScreen(home, true);
             case JOURNAL -> new JournalScreen(home);
             case SCREENSHOTS -> new ScreenshotsScreen(home);
