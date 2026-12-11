@@ -103,7 +103,6 @@ public final class StatisticsScreen extends Screen {
                 px + 18 + font.width("NEXIUM") + 6,
                 py + u(17), UiTheme.muted(), shadow
         );
-        graphics.fill(px + 12, py + u(40), px + pw - 12, py + u(41), UiTheme.sep());
 
         PunishmentStats.Snapshot s = PunishmentStats.getSnapshot();
         int gap = 12;
