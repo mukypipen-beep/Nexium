@@ -37,8 +37,8 @@ public final class JournalScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = Math.min(430, Math.max(280, width - 24));
-        ph = Math.min(310, Math.max(210, height - 16));
+        pw = Math.min(430, Math.max(1, width - 24));
+        ph = Math.min(310, Math.max(1, height - 16));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         listTop = py + 88;
@@ -142,7 +142,7 @@ public final class JournalScreen extends Screen {
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX,
                                   int mouseY, float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(0, 0, width, height, 0xA9000000);
+        graphics.fill(0, 0, width, height, 0x88000000);
     }
 
     @Override
