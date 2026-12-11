@@ -132,6 +132,7 @@ public final class StatisticsScreen extends Screen {
         );
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        ScreenTransition.draw(graphics, width, height);
     }
 
     private void drawStatCard(
