@@ -9,14 +9,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class HomeScreen extends Screen {
-    private static final long ANIMATION_DURATION_NANOS = 320_000_000L;
-
     private final Screen parent;
     private int panelX, panelY, panelW, panelH;
     private int rowTop, rowHeight;
-    private long animationStartedAt;
-    private boolean closing;
-    private int pendingTab = -1;
     private final List<Button> navButtons = new ArrayList<>();
 
     private static final int[] TABS = {
@@ -43,17 +38,13 @@ public final class HomeScreen extends Screen {
         rowTop = 22;
         panelH = rowTop + (TABS.length - 1) * rowHeight + 24 + 3;
         panelY = Math.max(8, (height - panelH) / 2);
-
-        closing = false;
-        pendingTab = -1;
-        animationStartedAt = System.nanoTime();
-        panelX = width + 8;
+        panelX = width - panelW - 8;
 
         for (int i = 0; i < TABS.length; i++) {
             final int tab = TABS[i];
             int y = panelY + rowTop + i * rowHeight;
             Button button = Button.builder(Component.literal(TITLES[i]),
-                    b -> beginClose(tab))
+                    b -> NexiumTabs.open(this, tab))
                     .bounds(panelX + 7, y, panelW - 14, 24)
                     .build();
             navButtons.add(button);
@@ -61,69 +52,13 @@ public final class HomeScreen extends Screen {
         }
     }
 
-    private float animationProgress() {
-        long elapsed = Math.max(0L, System.nanoTime() - animationStartedAt);
-        return Math.min(1.0f, elapsed / (float) ANIMATION_DURATION_NANOS);
-    }
-
-    private void updatePanelPosition() {
-        float t = animationProgress();
-        float eased;
-        int shownX = width - panelW - 8;
-        int hiddenX = width + 8;
-
-        if (closing) {
-            // Ease into motion on exit, reversing the opening trajectory smoothly.
-            eased = t * t * (3.0f - 2.0f * t);
-            panelX = Math.round(shownX + (hiddenX - shownX) * eased);
-        } else {
-            // Smooth ease-out, evaluated every rendered frame rather than every tick.
-            eased = 1.0f - (float) Math.pow(1.0f - t, 3.0f);
-            panelX = Math.round(hiddenX + (shownX - hiddenX) * eased);
-        }
-
-        for (Button button : navButtons) {
-            button.setX(panelX + 7);
-        }
-    }
-
-    private void beginClose(int tab) {
-        if (closing) return;
-        closing = true;
-        pendingTab = tab;
-        animationStartedAt = System.nanoTime();
-        updatePanelPosition();
-    }
-
-    @Override
-    public void tick() {
-        super.tick();
-        updatePanelPosition();
-
-        if (closing && animationProgress() >= 1.0f) {
-            if (pendingTab >= 0) {
-                NexiumTabs.open(this, pendingTab);
-            } else {
-                minecraft.gui.setScreen(parent);
-            }
-        }
-    }
-
-    @Override
-    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event,
-                                boolean doubleClick) {
-        if (closing) return true;
-        return super.mouseClicked(event, doubleClick);
-    }
-
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        // Intentionally leave the game world untouched behind the navigation drawer.
+        // The main menu opens and closes without a dimming overlay.
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        updatePanelPosition();
         boolean shadow = !UiTheme.light();
 
         int right = panelX + panelW;
@@ -150,7 +85,7 @@ public final class HomeScreen extends Screen {
 
     @Override
     public void onClose() {
-        beginClose(-1);
+        minecraft.gui.setScreen(parent);
     }
 
     @Override
