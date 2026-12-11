@@ -151,10 +151,10 @@ public final class JournalScreen extends Screen {
         UiTheme.drawPanel(graphics, px, py, pw, ph);
         boolean shadow = !UiTheme.light();
 
-        graphics.text(font, "NEXIUM", px + 16, py + 13, UiTheme.accent(), shadow);
+        graphics.text(font, "NEXIUM", px + 16, py + 17, UiTheme.accent(), shadow);
         graphics.text(font, "/ Журнал наказаний",
-                px + 16 + font.width("NEXIUM") + 6, py + 13, UiTheme.muted(), shadow);
-        graphics.fill(px + 10, py + 34, px + pw - 10, py + 35, UiTheme.sep());
+                px + 16 + font.width("NEXIUM") + 6, py + 17, UiTheme.muted(), shadow);
+        
 
         graphics.text(font, "Фильтр: " + filterName(), filterX(),
                 py + 53, UiTheme.accent(), shadow);
