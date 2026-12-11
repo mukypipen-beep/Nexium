@@ -227,6 +227,7 @@ public final class ScreenshotEditorScreen extends Screen {
         }
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        ScreenTransition.draw(graphics, width, height);
     }
 
     private void drawMark(GuiGraphicsExtractor graphics, Mark mark) {
