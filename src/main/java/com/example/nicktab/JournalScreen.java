@@ -38,15 +38,15 @@ public final class JournalScreen extends Screen {
     @Override
     protected void init() {
         pw = Math.min(300, Math.max(280, width - 24));
-        ph = Math.min(270, Math.max(1, height - 20));
+        ph = Math.min(230, Math.max(1, height - 20));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
-        listTop = py + 76;
-        listBottom = py + ph - 43;
+        listTop = py + 64;
+        listBottom = py + ph - 35;
         scrollbarX = px + pw - 22;
         searchWidth = 92;
 
-        searchBox = new EditBox(font, px + 14, py + 44, searchWidth, 18,
+        searchBox = new EditBox(font, px + 14, py + 34, searchWidth, 18,
                 Component.literal("Search journal"));
         searchBox.setMaxLength(64);
         searchBox.setHint(Component.literal("Ник или причина"));
@@ -151,15 +151,15 @@ public final class JournalScreen extends Screen {
         UiTheme.drawPanel(graphics, px, py, pw, ph);
         boolean shadow = !UiTheme.light();
 
-        graphics.text(font, "NEXIUM", px + 16, py + 17, UiTheme.accent(), shadow);
+        graphics.text(font, "NEXIUM", px + 16, py + 8, UiTheme.accent(), shadow);
         graphics.text(font, "/ Журнал наказаний",
-                px + 16 + font.width("NEXIUM") + 6, py + 17, UiTheme.muted(), shadow);
+                px + 16 + font.width("NEXIUM") + 6, py + 8, UiTheme.muted(), shadow);
         
 
         graphics.text(font, "Фильтр: " + filterName(), filterX(),
-                py + 49, UiTheme.accent(), shadow);
+                py + 39, UiTheme.accent(), shadow);
         graphics.text(font, "Сорт.: " + (oldestFirst ? "старые" : "новые"),
-                sortX(), py + 49, UiTheme.muted(), shadow);
+                sortX(), py + 39, UiTheme.muted(), shadow);
 
         UiTheme.drawCard(graphics, px + 12, listTop - 3, pw - 24,
                 listBottom - listTop + 4, false);
@@ -228,8 +228,6 @@ public final class JournalScreen extends Screen {
                 px + pw - 58, py + ph - 31,
                 confirmClear ? 0xFFFF7777 : UiTheme.muted(), shadow);
 
-        graphics.text(font, "На главную", px + 16, py + ph - 14,
-                UiTheme.text(), shadow);
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         ScreenTransition.draw(graphics, width, height);
@@ -291,11 +289,6 @@ public final class JournalScreen extends Screen {
                     }
                     return true;
                 }
-            }
-            if (mouseY >= py + ph - 20 && mouseY <= py + ph
-                    && mouseX >= px + 10 && mouseX < px + 110) {
-                NexiumTabs.open(this, NexiumTabs.HOME);
-                return true;
             }
         }
         return super.mouseClicked(event, doubleClick);
