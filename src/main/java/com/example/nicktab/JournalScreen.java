@@ -38,15 +38,15 @@ public final class JournalScreen extends Screen {
     @Override
     protected void init() {
         pw = Math.min(300, Math.max(280, width - 24));
-        ph = Math.min(230, Math.max(1, height - 20));
+        ph = Math.min(210, Math.max(1, height - 20));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
-        listTop = py + 64;
-        listBottom = py + ph - 35;
+        listTop = py + 54;
+        listBottom = py + ph - 30;
         scrollbarX = px + pw - 22;
         searchWidth = 92;
 
-        searchBox = new EditBox(font, px + 14, py + 34, searchWidth, 18,
+        searchBox = new EditBox(font, px + 14, py + 26, searchWidth, 18,
                 Component.literal("Search journal"));
         searchBox.setMaxLength(64);
         searchBox.setHint(Component.literal("Ник или причина"));
@@ -138,6 +138,29 @@ public final class JournalScreen extends Screen {
         refreshRows();
     }
 
+
+    private void drawJournalFrame(GuiGraphicsExtractor graphics) {
+        int right = px + pw;
+        int bottom = py + ph;
+        boolean light = UiTheme.light();
+        int outline = UiTheme.blend(ModSettings.getFrameColor(),
+                light ? 0xFFD9E0EA : 0xFF344153, 0.78f);
+        int panel = light ? 0xFFF8FAFD : 0xFF151D28;
+        int header = light ? 0xFFFFFFFF : 0xFF1B2634;
+        int headerBottom = py + 20;
+
+        graphics.fill(px - 5, py - 5, right + 5, bottom + 5,
+                light ? 0x16000000 : 0x52000000);
+        graphics.fill(px, py, right, bottom, panel);
+        graphics.fill(px, py, right, headerBottom, header);
+        graphics.fill(px, py, right, py + 1, outline);
+        graphics.fill(px, py, px + 1, bottom, outline);
+        graphics.fill(right - 1, py, right, bottom, outline);
+        graphics.fill(px, bottom - 1, right, bottom, outline);
+        graphics.fill(px, py, px + 3, headerBottom, UiTheme.accent());
+        graphics.fill(px + 1, headerBottom - 1, right - 1, headerBottom, outline);
+    }
+
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX,
                                   int mouseY, float partialTick) {
@@ -148,18 +171,18 @@ public final class JournalScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX,
                                    int mouseY, float partialTick) {
-        UiTheme.drawPanel(graphics, px, py, pw, ph);
+        drawJournalFrame(graphics);
         boolean shadow = !UiTheme.light();
 
-        graphics.text(font, "NEXIUM", px + 16, py + 8, UiTheme.accent(), shadow);
+        graphics.text(font, "NEXIUM", px + 16, py + 5, UiTheme.accent(), shadow);
         graphics.text(font, "/ Журнал наказаний",
-                px + 16 + font.width("NEXIUM") + 6, py + 8, UiTheme.muted(), shadow);
+                px + 16 + font.width("NEXIUM") + 6, py + 5, UiTheme.muted(), shadow);
         
 
         graphics.text(font, "Фильтр: " + filterName(), filterX(),
-                py + 39, UiTheme.accent(), shadow);
+                py + 32, UiTheme.accent(), shadow);
         graphics.text(font, "Сорт.: " + (oldestFirst ? "старые" : "новые"),
-                sortX(), py + 39, UiTheme.muted(), shadow);
+                sortX(), py + 32, UiTheme.muted(), shadow);
 
         UiTheme.drawCard(graphics, px + 12, listTop - 3, pw - 24,
                 listBottom - listTop + 4, false);
@@ -220,12 +243,12 @@ public final class JournalScreen extends Screen {
         }
 
         graphics.text(font, "Записей: " + filteredCount,
-                px + 16, py + ph - 31, UiTheme.muted(), shadow);
+                px + 16, py + ph - 15, UiTheme.muted(), shadow);
 
-        graphics.text(font, "Обновить", px + pw - 112, py + ph - 31,
+        graphics.text(font, "Обновить", px + pw - 112, py + ph - 15,
                 UiTheme.accent(), shadow);
         graphics.text(font, confirmClear ? "Подтвердить" : "Очистить",
-                px + pw - 58, py + ph - 31,
+                px + pw - 58, py + ph - 15,
                 confirmClear ? 0xFFFF7777 : UiTheme.muted(), shadow);
 
 
@@ -273,7 +296,7 @@ public final class JournalScreen extends Screen {
                     return true;
                 }
             }
-            if (mouseY >= py + ph - 37 && mouseY <= py + ph - 20) {
+            if (mouseY >= py + ph - 21 && mouseY <= py + ph - 4) {
                 if (mouseX >= px + pw - 118 && mouseX < px + pw - 64) {
                     refreshFromDisk();
                     return true;
