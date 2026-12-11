@@ -37,8 +37,8 @@ public final class JournalScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = Math.min(560, Math.max(1, width - 24));
-        ph = Math.min(340, Math.max(1, height - 20));
+        pw = Math.min(420, Math.max(1, width - 24));
+        ph = Math.min(250, Math.max(1, height - 20));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         listTop = py + 88;
