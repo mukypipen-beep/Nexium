@@ -270,46 +270,25 @@ public final class RulesScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        int px = panelX, py = panelY, pr = panelX + panelWidth, pb = panelY + panelHeight;
+        int px = panelX, py = panelY, pr = panelX + panelWidth;
         boolean light = lightTheme;
+        UiTheme.drawPanel(graphics, px, py, panelWidth, panelHeight);
 
-        // soft shadow
-        for (int i = 6; i >= 1; i--) {
-            graphics.fill(px - i, py - i, pr + i, pb + i, (0x0C * (7 - i)) << 24);
-        }
-        // border + vertical gradient background
-        graphics.fill(px - 2, py - 2, pr + 2, pb + 2, ModSettings.getFrameColor());
-        for (int row = 0; row < panelHeight; row += 2) {
-            float t = (float) row / panelHeight;
-            graphics.fill(px, py + row, pr, Math.min(pb, py + row + 2),
-                light ? blend(0xFFF6F8FC, 0xFFDDE3F0, t) : blend(0xF01C2433, 0xF010131D, t));
-        }
-        // top accent bar (gold -> purple)
-        for (int x = px; x < pr; x += 2) {
-            float t = (float) (x - px) / panelWidth;
-            graphics.fill(x, py, Math.min(pr, x + 2), py + 3, blend(ModSettings.accentA(), ModSettings.accentB(), t));
-        }
-
-        int sep = light ? 0xFFB8C0D0 : 0xFF2E3748;
-
-        // header
-        graphics.text(font, "NEXIUM", px + 18, py + 17, light ? blend(ModSettings.accentA(), 0xFF000000, 0.5f) : ModSettings.accentA(), !light);
-        
-        graphics.fill(px + 12, py + 40, pr - 12, py + 41, sep);
-        
+        graphics.text(font, "NEXIUM", px + 20, py + 17, UiTheme.accent(), false);
+        graphics.text(font, "/ Правила сервера", px + 20 + font.width("NEXIUM") + 8,
+                py + 17, UiTheme.muted(), false);
 
         int accent = themed(SECTION_COLORS[Math.min(selectedSection, SECTION_COLORS.length - 1)]);
         graphics.fill(px + 12, py + 66, pr - 12, py + 89,
-                light ? 0x18000000 : 0x44000000);
+                light ? 0xFFEDEFF4 : 0xFF202936);
         int secW = (panelWidth - 28 - 3 * (SECTION_NAMES.length - 1)) / SECTION_NAMES.length;
-        graphics.fill(px + 14 + selectedSection * (secW + 3), py + 87,
-                px + 14 + selectedSection * (secW + 3) + secW, py + 89, accent);
+        graphics.fill(px + 14 + selectedSection * (secW + 3), py + 86,
+                px + 14 + selectedSection * (secW + 3) + secW, py + 88, accent);
 
         String sectionTitle = (selectedSection + 1) + ". " + SECTION_NAMES[selectedSection];
-        graphics.text(font, searchQuery.isBlank() ? sectionTitle : ("Результаты поиска: " + searchQuery), contentX, py + 98, accent, !light);
-        graphics.fill(contentX - 10, py + 114, pr - 22, py + 115, sep);
-        graphics.fill(contentX - 10, py + 113,
-            contentX + font.width(searchQuery.isBlank() ? sectionTitle : ("Результаты поиска: " + searchQuery)) + 6, py + 115, accent);
+        String heading = searchQuery.isBlank() ? sectionTitle : ("Результаты поиска: " + searchQuery);
+        graphics.text(font, heading, contentX, py + 101, accent, false);
+        UiTheme.drawDivider(graphics, contentX - 10, py + 114, pr - 22 - (contentX - 10));
 
         List<StyledLine> lines = wrappedLines();
         int viewportHeight = Math.max(1, contentBottom - contentY);
