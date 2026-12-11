@@ -234,6 +234,7 @@ public final class RecorderScreen extends Screen {
             graphics.text(font, notice, px + (pw - font.width(notice)) / 2, py + ph - 50, UiTheme.accent(), shadow);
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        ScreenTransition.draw(graphics, width, height);
     }
 
     private void updateLiveState() {
