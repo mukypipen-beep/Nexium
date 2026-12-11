@@ -59,8 +59,8 @@ public final class HomeScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
-        if (animationTicks < 12) animationTicks++;
-        float t = Math.min(1.0f, animationTicks / 12.0f);
+        if (animationTicks < 8) animationTicks++;
+        float t = Math.min(1.0f, animationTicks / 8.0f);
         float eased = 1.0f - (float) Math.pow(1.0f - t, 3.0f);
         panelX = Math.round((width + 8) + ((width - panelW - 8) - (width + 8)) * eased);
         for (Button button : navButtons) {
