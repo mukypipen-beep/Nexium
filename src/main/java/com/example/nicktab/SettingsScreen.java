@@ -132,6 +132,7 @@ public final class SettingsScreen extends Screen {
         graphics.text(font, state, px + pw - 14 - font.width(state), py + 15,
                 ModSettings.isEnabled() ? 0xFF55C98A : 0xFFE06B72, shadow);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        ScreenTransition.draw(graphics, width, height);
     }
 
     @Override
