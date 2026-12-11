@@ -115,12 +115,12 @@ public final class HomeScreen extends Screen {
         graphics.text(font, "РАЗДЕЛЫ", menuX + 12, 20, UiTheme.accent(), shadow);
         graphics.fill(menuX + 10, 39, width - 10, 40, UiTheme.sep());
 
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         for (int i = 0; i < TABS.length; i++) {
             int y = rowTop + i * rowHeight;
             if (y + rowHeight > height - 4) break;
             drawSectionIcon(graphics, i, menuX + 16, y + 5, UiTheme.accent());
         }
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
     @Override
