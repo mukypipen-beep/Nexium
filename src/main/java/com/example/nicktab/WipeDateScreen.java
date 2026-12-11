@@ -100,6 +100,7 @@ public final class WipeDateScreen extends Screen {
                     status.startsWith("Невер") ? 0xFFFF7777 : UiTheme.accent(), shadow);
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        ScreenTransition.draw(graphics, width, height);
     }
 
     @Override
