@@ -100,6 +100,7 @@ public final class HomeScreen extends Screen {
         graphics.text(font, "NEXIUM", panelX + 12, panelY + 8, UiTheme.accent(), shadow);
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        ScreenTransition.draw(graphics, width, height);
     }
 
     @Override
