@@ -31,61 +31,72 @@ public final class SettingsScreen extends Screen {
     private static String onOff(boolean value) { return value ? "ВКЛ" : "ВЫКЛ"; }
 
     private void addToggle(int x, int y, int w, String label, Runnable action) {
+        int safeW = Math.max(1, Math.min(w, px + pw - 12 - x));
         addRenderableWidget(Button.builder(Component.literal(label), button -> {
             action.run();
             rebuild();
-        }).bounds(x, y, w, 18).build());
+        }).bounds(x, y, safeW, 18).build());
     }
 
     private void addTool(int x, int y, int w, String label, Runnable action) {
+        int safeW = Math.max(1, Math.min(w, px + pw - 12 - x));
         addRenderableWidget(Button.builder(Component.literal(label), button -> action.run())
-                .bounds(x, y, w, 18).build());
+                .bounds(x, y, safeW, 18).build());
     }
 
     private void rebuild() {
         clearWidgets();
-        int inner = 8;
+        int inset = 10;
         int featureY = py + 94;
-        addToggle(leftX + inner, featureY, colWidth - 16,
+        int controlW = colWidth - inset * 2;
+
+        addToggle(leftX + inset, featureY, controlW,
                 "ENG в чате · " + onOff(ModSettings.isEnglishOnChat()),
                 () -> ModSettings.setEnglishOnChat(!ModSettings.isEnglishOnChat()));
-        addToggle(leftX + inner, featureY + 22, colWidth - 16,
+        addToggle(leftX + inset, featureY + 22, controlW,
                 "Доказательства: сервер · " + onOff(ModSettings.isEvidenceServerEnabled()),
                 () -> ModSettings.setEvidenceServerEnabled(!ModSettings.isEvidenceServerEnabled()));
-        addToggle(leftX + inner, featureY + 44, colWidth - 16,
+        addToggle(leftX + inset, featureY + 44, controlW,
                 "Доказательства: одиночка · " + onOff(ModSettings.isEvidenceSingleplayerEnabled()),
                 () -> ModSettings.setEvidenceSingleplayerEnabled(!ModSettings.isEvidenceSingleplayerEnabled()));
-        addToggle(leftX + inner, featureY + 66, colWidth - 16,
+        addToggle(leftX + inset, featureY + 66, controlW,
                 "Подсказки наказаний · " + onOff(ModSettings.isPunishmentHoverEnabled()),
                 () -> ModSettings.setPunishmentHoverEnabled(!ModSettings.isPunishmentHoverEnabled()));
-        addToggle(leftX + inner, featureY + 88, colWidth - 16,
+        addToggle(leftX + inset, featureY + 88, controlW,
                 "Инфо над игроками · " + onOff(ModSettings.isPlayerInfoAboveNameEnabled()),
                 () -> ModSettings.setPlayerInfoAboveNameEnabled(!ModSettings.isPlayerInfoAboveNameEnabled()));
 
         int appearanceY = py + 94;
-        addToggle(rightX + inner, appearanceY, colWidth - 16,
+        addToggle(rightX + inset, appearanceY, controlW,
                 "Тема · " + (RulesScreen.lightTheme ? "Светлая" : "Тёмная"), () -> {
                     RulesScreen.lightTheme = !RulesScreen.lightTheme;
                     ModSettings.setLightTheme(RulesScreen.lightTheme);
                 });
-        addToggle(rightX + inner, appearanceY + 22, colWidth - 16,
+        addToggle(rightX + inset, appearanceY + 22, controlW,
                 "Акцент · " + ACCENT_NAMES[ModSettings.getAccent()],
                 () -> ModSettings.setAccent(ModSettings.getAccent() + 1));
-        addToggle(rightX + inner, appearanceY + 44, colWidth - 16,
+        addToggle(rightX + inset, appearanceY + 44, controlW,
                 "Рамка · " + ModSettings.getFrameColorName(),
                 () -> ModSettings.setFrameColor(ModSettings.getFrameColorIndex() + 1));
-        addTool(rightX + inner, appearanceY + 66, colWidth - 16,
+        addTool(rightX + inset, appearanceY + 66, controlW,
                 "Настроить предметы", () -> minecraft.gui.setScreen(new DroppedItemsSettingsScreen(this)));
 
-        int toolsY = py + 224;
-        int toolW = Math.max(1, (pw - 40) / 3);
-        addTool(px + 12, toolsY + 20, toolW, "Проверка модов",
+        int toolsY = py + 216;
+        int innerX = px + 20;
+        int innerW = Math.max(1, pw - 40);
+        int toolGap = 8;
+        int toolW = Math.max(1, (innerW - toolGap * 2) / 3);
+        int x1 = innerX;
+        int x2 = innerX + toolW + toolGap;
+        int x3 = innerX + (toolW + toolGap) * 2;
+
+        addTool(x1, toolsY + 20, toolW, "Проверка модов",
                 () -> minecraft.gui.setScreen(new ModCheckScreen(this)));
-        addTool(px + 16 + toolW, toolsY + 20, toolW, "Статистика",
+        addTool(x2, toolsY + 20, toolW, "Статистика",
                 () -> minecraft.gui.setScreen(new StatisticsScreen(this)));
-        addTool(px + 20 + toolW * 2, toolsY + 20, toolW, "Discord",
+        addTool(x3, toolsY + 20, toolW, "Discord",
                 () -> minecraft.gui.setScreen(new DiscordWebhookScreen(this)));
-        addTool(px + 12, toolsY + 42, toolW, "Дата вайпа",
+        addTool(x1, toolsY + 43, toolW, "Дата вайпа",
                 () -> minecraft.gui.setScreen(new WipeDateScreen(this)));
 
         addRenderableWidget(Button.builder(Component.literal("← На главную"),
@@ -114,7 +125,7 @@ public final class SettingsScreen extends Screen {
         graphics.text(font, "ВНЕШНИЙ ВИД", rightX + 8, cardY + 8, UiTheme.accent(), shadow);
 
         int toolsY = py + 216;
-        UiTheme.drawCard(graphics, px + 12, toolsY, pw - 24, 66, false);
+        UiTheme.drawCard(graphics, px + 12, toolsY, pw - 24, 70, false);
         graphics.text(font, "ДОПОЛНИТЕЛЬНО", px + 20, toolsY + 7, UiTheme.accent(), shadow);
 
         String state = ModSettings.isEnabled() ? "АКТИВЕН" : "ОТКЛЮЧЁН";
