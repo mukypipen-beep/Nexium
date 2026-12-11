@@ -91,7 +91,7 @@ public final class WipeDateScreen extends Screen {
         graphics.text(font, "NEXIUM", px + 18, py + 17, UiTheme.accent(), shadow);
         graphics.text(font, "/  Дата вайпа", px + 18 + font.width("NEXIUM") + 6,
                 py + 17, UiTheme.muted(), shadow);
-        graphics.fill(px + 12, py + 40, px + pw - 12, py + 41, UiTheme.sep());
+        
         graphics.text(font, "Начало вайпа (МСК):", px + 18, py + u(58), UiTheme.text(), shadow);
         graphics.text(font, "Формат: ДД.ММ.ГГГГ ЧЧ:ММ", px + 18, py + u(73),
                 UiTheme.muted(), shadow);
