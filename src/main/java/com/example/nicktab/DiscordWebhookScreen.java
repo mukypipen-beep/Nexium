@@ -124,7 +124,7 @@ public final class DiscordWebhookScreen extends Screen {
         graphics.text(font, "/  Discord webhook",
                 px + 18 + font.width("NEXIUM") + 6,
                 py + 17, UiTheme.muted(), shadow);
-        graphics.fill(px + 12, py + 40, px + pw - 12, py + 41, UiTheme.sep());
+        
 
         graphics.text(font, "Вставь webhook нужного Discord-канала:",
                 px + 18, py + u(57), UiTheme.text(), shadow);
