@@ -34,10 +34,10 @@ public final class HomeScreen extends Screen {
         clearWidgets();
         navButtons.clear();
 
-        panelW = Math.min(184, Math.max(166, width / 5));
-        rowHeight = 36;
-        rowTop = 42;
-        panelH = rowTop + TABS.length * rowHeight + 10;
+        panelW = Math.min(172, Math.max(158, width / 5));
+        rowHeight = 29;
+        rowTop = 30;
+        panelH = rowTop + TABS.length * rowHeight + 8;
         panelY = Math.max(8, (height - panelH) / 2);
 
         // Start just outside the left edge; tick() eases the drawer into view.
@@ -49,7 +49,7 @@ public final class HomeScreen extends Screen {
             int y = panelY + rowTop + i * rowHeight;
             Button button = Button.builder(Component.literal(TITLES[i]),
                     b -> NexiumTabs.open(this, tab))
-                    .bounds(panelX + 8, y, panelW - 16, 29)
+                    .bounds(panelX + 7, y, panelW - 14, 24)
                     .build();
             navButtons.add(button);
             addRenderableWidget(button);
@@ -73,63 +73,6 @@ public final class HomeScreen extends Screen {
         // Intentionally leave the game world untouched behind the navigation drawer.
     }
 
-    private void drawSectionIcon(GuiGraphicsExtractor g, int type, int x, int y, int color) {
-        int ink = UiTheme.surfaceCard();
-        int hi = UiTheme.text();
-        switch (type) {
-            case 0 -> {
-                g.fill(x + 3, y + 1, x + 15, y + 18, color);
-                g.fill(x + 11, y + 1, x + 15, y + 5, UiTheme.sep());
-                g.fill(x + 6, y + 6, x + 12, y + 7, ink);
-                g.fill(x + 6, y + 9, x + 13, y + 10, ink);
-                g.fill(x + 6, y + 12, x + 11, y + 13, ink);
-                g.fill(x + 6, y + 15, x + 10, y + 16, ink);
-                g.fill(x + 2, y + 4, x + 3, y + 17, hi);
-            }
-            case 1 -> {
-                g.fill(x + 1, y + 4, x + 9, y + 17, color);
-                g.fill(x + 9, y + 4, x + 17, y + 17, color);
-                g.fill(x + 8, y + 4, x + 10, y + 18, hi);
-                g.fill(x + 3, y + 7, x + 7, y + 8, ink);
-                g.fill(x + 3, y + 10, x + 7, y + 11, ink);
-                g.fill(x + 11, y + 7, x + 15, y + 8, ink);
-                g.fill(x + 11, y + 10, x + 15, y + 11, ink);
-                g.fill(x + 3, y + 14, x + 7, y + 15, ink);
-                g.fill(x + 11, y + 14, x + 15, y + 15, ink);
-                g.fill(x + 2, y + 2, x + 7, y + 4, hi);
-                g.fill(x + 11, y + 2, x + 16, y + 4, hi);
-            }
-            case 2 -> {
-                g.fill(x + 1, y + 2, x + 18, y + 17, color);
-                g.fill(x + 3, y + 4, x + 16, y + 15, ink);
-                g.fill(x + 12, y + 5, x + 15, y + 8, hi);
-                g.fill(x + 4, y + 12, x + 8, y + 8, color);
-                g.fill(x + 7, y + 12, x + 11, y + 9, color);
-                g.fill(x + 10, y + 12, x + 15, y + 7, color);
-                g.fill(x + 3, y + 14, x + 16, y + 15, hi);
-                g.fill(x + 5, y + 1, x + 14, y + 2, hi);
-            }
-            case 3 -> {
-                g.fill(x + 2, y + 4, x + 18, y + 6, color);
-                g.fill(x + 2, y + 9, x + 18, y + 11, color);
-                g.fill(x + 2, y + 14, x + 18, y + 16, color);
-                g.fill(x + 6, y + 2, x + 9, y + 8, hi);
-                g.fill(x + 13, y + 7, x + 16, y + 13, hi);
-                g.fill(x + 4, y + 12, x + 7, y + 18, hi);
-                g.fill(x + 7, y + 4, x + 8, y + 6, ink);
-                g.fill(x + 14, y + 9, x + 15, y + 11, ink);
-                g.fill(x + 5, y + 14, x + 6, y + 16, ink);
-            }
-            default -> {
-                g.fill(x + 1, y + 5, x + 12, y + 16, color);
-                g.fill(x + 12, y + 7, x + 18, y + 14, color);
-                g.fill(x + 4, y + 2, x + 9, y + 5, hi);
-                g.fill(x + 4, y + 8, x + 9, y + 13, ink);
-                g.fill(x + 6, y + 9, x + 8, y + 12, hi);
-                g.fill(x + 15, y + 9, x + 17, y + 11, hi);
-            }
-        }
-    }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
@@ -137,14 +80,10 @@ public final class HomeScreen extends Screen {
 
         // Compact right-side drawer; the game world remains visible behind it.
         UiTheme.drawPanel(graphics, panelX, panelY, panelW, panelH);
-        graphics.text(font, "NEXIUM", panelX + 16, panelY + 13, UiTheme.accent(), shadow);
-        graphics.fill(panelX + 10, panelY + 29, panelX + panelW - 10, panelY + 30, UiTheme.sep());
+        graphics.text(font, "NEXIUM", panelX + 12, panelY + 8, UiTheme.accent(), shadow);
+        graphics.fill(panelX + 8, panelY + 21, panelX + panelW - 8, panelY + 22, UiTheme.sep());
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        for (int i = 0; i < TABS.length; i++) {
-            int y = panelY + rowTop + i * rowHeight;
-            drawSectionIcon(graphics, i, panelX + 16, y + 6, UiTheme.accent());
-        }
     }
 
     @Override
