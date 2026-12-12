@@ -144,7 +144,12 @@ public final class ModSettings {
     public static void setPunishmentHoverEnabled(boolean value) { punishmentHoverEnabled = value; save(); }
 
     public static boolean isChatRuleTooltipEnabled() { return chatRuleTooltipEnabled; }
-    public static void setChatRuleTooltipEnabled(boolean value) { chatRuleTooltipEnabled = value; save(); }
+    public static void setChatRuleTooltipEnabled(boolean value) {
+        chatRuleTooltipEnabled = value;
+        save();
+        // Update hover components already attached to visible chat messages immediately.
+        ChatPunishmentTooltip.refreshTooltips();
+    }
 
     public static boolean isEvidenceEnabled() { return evidenceServerEnabled || evidenceSingleplayerEnabled; }
     public static void setEvidenceEnabled(boolean value) {
