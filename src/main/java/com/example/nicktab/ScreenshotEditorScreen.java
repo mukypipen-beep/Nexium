@@ -35,6 +35,7 @@ public final class ScreenshotEditorScreen extends Screen {
         "Красный", "Зелёный", "Жёлтый", "Синий", "Белый", "Чёрный"
     };
     private static final int[] SIZES = {2, 4, 7, 10};
+    private static final double BRUSH_POINT_MIN_DISTANCE = 2.5;
 
     private static final class Point {
         final double x;
@@ -286,20 +287,34 @@ public final class ScreenshotEditorScreen extends Screen {
         int err = dx + dy;
         int radius = Math.max(0, thickness / 2);
 
+        // Batch pixels on the same scanline into a single GUI fill operation.
+        int runStartX = x1;
+        int runY = y1;
         while (true) {
-            graphics.fill(x1 - radius, y1 - radius, x1 + radius + 1, y1 + radius + 1, color);
             if (x1 == x2 && y1 == y2) {
+                graphics.fill(Math.min(runStartX, x1) - radius, runY - radius,
+                    Math.max(runStartX, x1) + radius + 1, runY + radius + 1, color);
                 break;
             }
             int e2 = 2 * err;
+            int nextX = x1;
+            int nextY = y1;
             if (e2 >= dy) {
                 err += dy;
-                x1 += sx;
+                nextX += sx;
             }
             if (e2 <= dx) {
                 err += dx;
-                y1 += sy;
+                nextY += sy;
             }
+            if (nextY != runY) {
+                graphics.fill(Math.min(runStartX, x1) - radius, runY - radius,
+                    Math.max(runStartX, x1) + radius + 1, runY + radius + 1, color);
+                runStartX = nextX;
+                runY = nextY;
+            }
+            x1 = nextX;
+            y1 = nextY;
         }
     }
 
@@ -346,7 +361,7 @@ public final class ScreenshotEditorScreen extends Screen {
             Point point = toImagePoint(event.x(), event.y());
             if (tool == Tool.BRUSH) {
                 Point last = current.points.get(current.points.size() - 1);
-                if (Math.hypot(point.x - last.x, point.y - last.y) >= 0.7) {
+                if (Math.hypot(point.x - last.x, point.y - last.y) >= BRUSH_POINT_MIN_DISTANCE) {
                     current.points.add(point);
                 }
             } else {
