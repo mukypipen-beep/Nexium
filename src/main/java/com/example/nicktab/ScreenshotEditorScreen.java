@@ -65,6 +65,8 @@ public final class ScreenshotEditorScreen extends Screen {
     private final Identifier texture;
     private final int imageWidth;
     private final int imageHeight;
+    private final Path outputDirectory;
+    private final boolean deleteSourceOnClose;
     private final List<Mark> marks = new ArrayList<>();
 
     private Tool tool = Tool.BRUSH;
@@ -83,12 +85,19 @@ public final class ScreenshotEditorScreen extends Screen {
     private static Method blitMethod;
 
     public ScreenshotEditorScreen(Screen parent, Path source, Identifier texture, int imageWidth, int imageHeight) {
+        this(parent, source, texture, imageWidth, imageHeight, source.getParent(), false);
+    }
+
+    public ScreenshotEditorScreen(Screen parent, Path source, Identifier texture, int imageWidth, int imageHeight,
+                                  Path outputDirectory, boolean deleteSourceOnClose) {
         super(Component.literal("Nexium - Screenshot Editor"));
         this.parent = parent;
         this.source = source;
         this.texture = texture;
         this.imageWidth = imageWidth;
         this.imageHeight = imageHeight;
+        this.outputDirectory = outputDirectory;
+        this.deleteSourceOnClose = deleteSourceOnClose;
     }
 
     @Override
@@ -536,10 +545,11 @@ public final class ScreenshotEditorScreen extends Screen {
         String filename = source.getFileName().toString();
         int dot = filename.lastIndexOf('.');
         String base = dot >= 0 ? filename.substring(0, dot) : filename;
-        Path candidate = source.resolveSibling(base + "_edited.png");
+        Path directory = outputDirectory != null ? outputDirectory : source.getParent();
+        Path candidate = directory.resolve(base + "_edited.png");
         int number = 2;
         while (Files.exists(candidate)) {
-            candidate = source.resolveSibling(base + "_edited_" + number + ".png");
+            candidate = directory.resolve(base + "_edited_" + number + ".png");
             number++;
         }
         return candidate;
@@ -580,6 +590,13 @@ public final class ScreenshotEditorScreen extends Screen {
     }
 
     private void returnToParent() {
+        if (deleteSourceOnClose) {
+            try {
+                Files.deleteIfExists(source);
+            } catch (IOException ignored) {
+                // temporary blank canvas cleanup is best-effort
+            }
+        }
         Minecraft.getInstance().gui.setScreen(parent);
     }
 
