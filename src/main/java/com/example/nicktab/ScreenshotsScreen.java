@@ -11,6 +11,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 import java.io.IOException;
+import java.awt.image.BufferedImage;
+import javax.imageio.ImageIO;
 import java.io.InputStream;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
@@ -86,6 +88,8 @@ public final class ScreenshotsScreen extends Screen {
     private String notice = "";
     private long noticeUntil;
     private Path viewing;
+    private Path pendingBlankSource;
+    private Path pendingBlankOutputDirectory;
 
     public ScreenshotsScreen(Screen parent) {
         super(Component.literal("Nexium - Screenshots"));
@@ -137,11 +141,15 @@ public final class ScreenshotsScreen extends Screen {
         clearWidgets();
         addRenderableWidget(Button.builder(Component.literal("На главную"), button -> NexiumTabs.open(this, NexiumTabs.HOME))
             .bounds(px + 16, py + ph - 30, 96, 18).build());
-        addRenderableWidget(Button.builder(Component.literal("\u041F\u043B\u0438\u0442\u043A\u0438 \u0432 \u0440\u044F\u0434: " + ModSettings.getScreenshotColumns()), button -> {
-            ModSettings.setScreenshotColumns(ModSettings.getScreenshotColumns() == 3 ? 4 : 3);
+        int columnsButtonX = px + pw - 16 - 130;
+        addRenderableWidget(Button.builder(Component.literal("Белый лист"), button -> createBlankCanvas())
+            .bounds(columnsButtonX - 104, py + ph - 30, 98, 18).build());
+        addRenderableWidget(Button.builder(Component.literal("Плитки в ряд: " + ModSettings.getScreenshotColumns()), button -> {
+            int next = ModSettings.getScreenshotColumns() >= 8 ? 3 : ModSettings.getScreenshotColumns() + 1;
+            ModSettings.setScreenshotColumns(next);
             layout();
             rebuildButtons();
-        }).bounds(px + pw - 16 - 130, py + ph - 30, 130, 18).build());
+        }).bounds(columnsButtonX, py + ph - 30, 130, 18).build());
 
         if (viewing != null) {
             addRenderableWidget(Button.builder(Component.literal("Редактировать"), button -> openEditor())
@@ -344,8 +352,55 @@ public final class ScreenshotsScreen extends Screen {
         if (System.currentTimeMillis() < noticeUntil) {
             graphics.text(font, notice, px + (pw - font.width(notice)) / 2, py + ph - 26, UiTheme.accent(), shadow);
         }
+        tryOpenBlankEditor();
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         ScreenTransition.draw(graphics, width, height);
+    }
+
+    private void createBlankCanvas() {
+        if (pendingBlankSource != null) return;
+        try {
+            Path outputDirectory = FabricLoader.getInstance().getGameDir().resolve("screenshots");
+            Path tempDirectory = outputDirectory.resolve(".nexium");
+            Files.createDirectories(tempDirectory);
+            Path blank = Files.createTempFile(tempDirectory, "blank-", ".png");
+            BufferedImage image = new BufferedImage(1920, 1080, BufferedImage.TYPE_INT_RGB);
+            java.awt.Graphics2D graphics = image.createGraphics();
+            graphics.setColor(java.awt.Color.WHITE);
+            graphics.fillRect(0, 0, image.getWidth(), image.getHeight());
+            graphics.dispose();
+            try {
+                ImageIO.write(image, "png", blank.toFile());
+            } finally {
+                image.flush();
+            }
+            pendingBlankSource = blank;
+            pendingBlankOutputDirectory = outputDirectory;
+            request(blank, tiles.computeIfAbsent(blank, key -> new Tile()));
+            showNotice("Создан чистый лист 1920×1080");
+        } catch (IOException error) {
+            showNotice("Не удалось создать белый лист");
+        }
+    }
+
+    private void tryOpenBlankEditor() {
+        Path source = pendingBlankSource;
+        if (source == null) return;
+        Tile tile = tiles.computeIfAbsent(source, key -> new Tile());
+        request(source, tile);
+        if (tile.pending != null) upload(tile);
+        if (tile.ready && tile.id != null) {
+            pendingBlankSource = null;
+            Path outputDirectory = pendingBlankOutputDirectory;
+            pendingBlankOutputDirectory = null;
+            minecraft.gui.setScreen(new ScreenshotEditorScreen(this, source, tile.id,
+                tile.imgW, tile.imgH, outputDirectory, true));
+        } else if (tile.failed) {
+            pendingBlankSource = null;
+            pendingBlankOutputDirectory = null;
+            showNotice("Не удалось открыть белый лист");
+            try { Files.deleteIfExists(source); } catch (IOException ignored) {}
+        }
     }
 
     private void drawGrid(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean shadow) {
