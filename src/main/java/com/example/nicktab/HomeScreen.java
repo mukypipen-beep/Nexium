@@ -60,24 +60,7 @@ public final class HomeScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         boolean shadow = !UiTheme.light();
-
-        int right = panelX + panelW;
-        int headerBottom = panelY + 16;
-        int outline = UiTheme.blend(ModSettings.getFrameColor(),
-                UiTheme.light() ? 0xFFD9E0EA : 0xFF344153, 0.78f);
-        int header = UiTheme.light() ? 0xFFFFFFFF : 0xFF1B2634;
-        int shadowColor = UiTheme.light() ? 0x16000000 : 0x52000000;
-
-        graphics.fill(panelX - 5, panelY - 5, right + 5, panelY + panelH + 5, shadowColor);
-        graphics.fill(panelX, panelY, right, headerBottom, header);
-        graphics.fill(panelX, headerBottom, right, panelY + panelH, UiTheme.surface());
-
-        graphics.fill(panelX, panelY, right, panelY + 1, outline);
-        graphics.fill(panelX, panelY, panelX + 1, headerBottom, outline);
-        graphics.fill(right - 1, panelY, right, headerBottom, outline);
-        graphics.fill(panelX, headerBottom - 1, right, headerBottom, UiTheme.sep());
-        graphics.fill(panelX, panelY, panelX + 3, headerBottom, UiTheme.accent());
-
+        UiTheme.drawPanel(graphics, panelX, panelY, panelW, panelH);
         graphics.text(font, "NEXIUM", panelX + 12, panelY + 4, UiTheme.accent(), shadow);
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
