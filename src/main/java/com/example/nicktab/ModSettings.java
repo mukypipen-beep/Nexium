@@ -219,7 +219,7 @@ public final class ModSettings {
     }
 
     public static int getScreenshotColumns() { return screenshotColumns; }
-    public static void setScreenshotColumns(int value) { screenshotColumns = value == 4 ? 4 : 3; save(); }
+    public static void setScreenshotColumns(int value) { screenshotColumns = Math.max(3, Math.min(8, value)); save(); }
 
     public static int getEvidenceMaxAgeMinutes() { return evidenceMaxAgeMinutes; }
 
@@ -330,7 +330,7 @@ public final class ModSettings {
             panelBackgroundIndex = readInt(props, "panel_background", 0, 0, PANEL_BACKGROUNDS.length - 1);
             lastSection = readInt(props, "last_section", 0, 0, 50);
             lastTab = readInt(props, "last_tab", 5, 0, 6);
-            screenshotColumns = readInt(props, "screenshot_columns", 3, 3, 4);
+            screenshotColumns = readInt(props, "screenshot_columns", 3, 3, 8);
             evidenceMaxAgeMinutes = 10;
             wipeStartTimestamp = readLong(props, "wipe_start_timestamp", 1796391000000L, 1L);
             moderNick = props.getProperty("moder_nick", "Nethrly_Hil").trim();
