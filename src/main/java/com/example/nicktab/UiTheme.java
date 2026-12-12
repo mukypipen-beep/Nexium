@@ -2,10 +2,11 @@ package com.example.nicktab;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
-/** Shared visual language for Nexium workspaces and tools. */
+/** Shared glass-style visual language for all Nexium workspaces and tools. */
 final class UiTheme {
-    private UiTheme() {
-    }
+    private static final int CYAN = 0xFF55DDEB;
+
+    private UiTheme() {}
 
     static boolean light() {
         return RulesScreen.lightTheme;
@@ -21,45 +22,50 @@ final class UiTheme {
     }
 
     static int text() {
-        return light() ? 0xFF202938 : 0xFFE8ECF3;
+        return light() ? 0xFF202938 : 0xFFF0F5F8;
     }
 
     static int muted() {
-        return light() ? 0xFF687386 : 0xFF929EAF;
+        return light() ? 0xFF687386 : 0xFFB0BEC9;
     }
 
     static int sep() {
-        return light() ? 0xFFD9DEE7 : 0xFF303A49;
+        return light() ? 0xFFD9DEE7 : 0x765B7884;
     }
 
     static int accent() {
-        return light() ? blend(ModSettings.accentA(), 0xFF18202C, 0.38f) : ModSettings.accentA();
+        return light() ? blend(CYAN, 0xFF18202C, 0.22f) : CYAN;
     }
 
     static int surface() {
-        return light() ? 0xFFF7F8FB : 0xFF111720;
+        return light() ? 0xFFF7F8FB : 0xC91A2832;
     }
 
     static int surfaceRaised() {
-        return light() ? 0xFFEEF1F6 : 0xFF171F2B;
+        return light() ? 0xFFEEF1F6 : 0xB8324652;
     }
 
     static int surfaceCard() {
-        return light() ? 0xFFFFFFFF : 0xFF1A2330;
+        return light() ? 0xFFFFFFFF : 0xA82B3E49;
     }
 
-    /** Floating workspace frame used by all internal tools. */
+    /** Floating translucent workspace frame with a cyan glass edge. */
     static void drawPanel(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         if (w < 1 || h < 1) return;
 
         int right = x + w;
         int bottom = y + h;
         boolean isLight = light();
-        int outline = blend(ModSettings.getFrameColor(), isLight ? 0xFFD9E0EA : 0xFF344153, 0.78f);
-        int panel = isLight ? 0xFFF8FAFD : 0xFF151D28;
-        int header = isLight ? 0xFFFFFFFF : 0xFF1B2634;
+        int outline = isLight ? 0xFFD9E0EA : 0xB85B8792;
+        int panel = isLight ? 0xFFF8FAFD : 0xC91A2832;
+        int header = isLight ? 0xFFFFFFFF : 0xB52A3C47;
 
-        g.fill(x - 5, y - 5, right + 5, bottom + 5, isLight ? 0x16000000 : 0x52000000);
+        g.fill(x - 5, y - 5, right + 5, bottom + 5, isLight ? 0x16000000 : 0x42000000);
+        // A faint outer cyan trace creates the illuminated glass-frame effect.
+        if (!isLight) {
+            g.fill(x - 1, y - 1, right + 1, y, 0x3855DDEB);
+            g.fill(x - 1, bottom, right + 1, bottom + 1, 0x2855DDEB);
+        }
         g.fill(x, y, right, bottom, panel);
         g.fill(x, y, right, Math.min(bottom, y + 42), header);
         g.fill(x, y + 41, right, y + 42, outline);
@@ -70,11 +76,11 @@ final class UiTheme {
         g.fill(right - 1, y, right, bottom, outline);
     }
 
-    /** Raised content card with a compact accent marker. */
+    /** Raised translucent content card. */
     static void drawCard(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean highlighted) {
         if (w < 1 || h < 1) return;
         int fill = surfaceCard();
-        int edge = light() ? 0xFFE1E6EE : 0xFF2B3747;
+        int edge = light() ? 0xFFE1E6EE : 0x765B7884;
         g.fill(x, y, x + w, y + h, fill);
         g.fill(x, y, x + w, y + 1, edge);
         g.fill(x, y + h - 1, x + w, y + h, edge);
