@@ -107,7 +107,6 @@ public final class DiscordWebhookScreen extends Screen {
             float partialTick
     ) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(0, 0, width, height, 0x58000000);
     }
 
     @Override
@@ -120,10 +119,10 @@ public final class DiscordWebhookScreen extends Screen {
         UiTheme.drawPanel(graphics, px, py, pw, ph);
         boolean shadow = !UiTheme.light();
 
-        graphics.text(font, "NEXIUM", px + 18, py + 17, UiTheme.accent(), shadow);
+        graphics.text(font, "NEXIUM", px + 18, py + (20 - font.lineHeight) / 2, UiTheme.accent(), shadow);
         graphics.text(font, "/  Discord webhook",
                 px + 18 + font.width("NEXIUM") + 6,
-                py + 17, UiTheme.muted(), shadow);
+                py + (20 - font.lineHeight) / 2, UiTheme.muted(), shadow);
         
 
         graphics.text(font, "Вставь webhook нужного Discord-канала:",
