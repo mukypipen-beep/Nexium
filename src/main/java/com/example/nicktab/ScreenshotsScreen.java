@@ -361,9 +361,13 @@ public final class ScreenshotsScreen extends Screen {
         if (pendingBlankSource != null) return;
         try {
             Path outputDirectory = FabricLoader.getInstance().getGameDir().resolve("screenshots");
-            Path tempDirectory = outputDirectory.resolve(".nexium");
-            Files.createDirectories(tempDirectory);
-            Path blank = Files.createTempFile(tempDirectory, "blank-", ".png");
+            Files.createDirectories(outputDirectory);
+            String stamp = java.time.LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
+            Path blank = outputDirectory.resolve("Nexium_Blank_" + stamp + ".png");
+            int suffix = 2;
+            while (Files.exists(blank)) {
+                blank = outputDirectory.resolve("Nexium_Blank_" + stamp + "_" + suffix++ + ".png");
+            }
             BufferedImage image = new BufferedImage(1920, 1080, BufferedImage.TYPE_INT_RGB);
             java.awt.Graphics2D graphics = image.createGraphics();
             graphics.setColor(java.awt.Color.WHITE);
