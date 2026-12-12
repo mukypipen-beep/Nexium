@@ -113,7 +113,7 @@ public final class SettingsScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         UiTheme.drawPanel(graphics, px, py, pw, ph);
         boolean shadow = !UiTheme.light();
-        graphics.text(font, "НАСТРОЙКИ", px + 14, py + 14, UiTheme.text(), shadow);
+        graphics.text(font, "НАСТРОЙКИ", px + 14, py + (20 - font.lineHeight) / 2, UiTheme.text(), shadow);
         graphics.text(font, "Функции и параметры интерфейса", px + 14, py + 31, UiTheme.muted(), shadow);
 
         int cardY = py + 54;
@@ -128,7 +128,7 @@ public final class SettingsScreen extends Screen {
         graphics.text(font, "ДОПОЛНИТЕЛЬНО", px + 20, toolsY + 7, UiTheme.accent(), shadow);
 
         String state = ModSettings.isEnabled() ? "АКТИВЕН" : "ОТКЛЮЧЁН";
-        graphics.text(font, state, px + pw - 14 - font.width(state), py + 15,
+        graphics.text(font, state, px + pw - 14 - font.width(state), py + (20 - font.lineHeight) / 2,
                 ModSettings.isEnabled() ? 0xFF55C98A : 0xFFE06B72, shadow);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         ScreenTransition.draw(graphics, width, height);
