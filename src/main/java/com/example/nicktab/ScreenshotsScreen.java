@@ -323,15 +323,14 @@ public final class ScreenshotsScreen extends Screen {
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(0, 0, width, height, 0x58000000);
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         UiTheme.drawPanel(graphics, px, py, pw, ph);
         boolean shadow = !UiTheme.light();
-        graphics.text(font, "NEXIUM", px + 18, py + 17, UiTheme.accent(), shadow);
-        graphics.text(font, "/  \u0421\u043A\u0440\u0438\u043D\u0448\u043E\u0442\u044B", px + 18 + font.width("NEXIUM") + 6, py + 17, UiTheme.muted(), shadow);
+        graphics.text(font, "NEXIUM", px + 18, py + (20 - font.lineHeight) / 2, UiTheme.accent(), shadow);
+        graphics.text(font, "/  \u0421\u043A\u0440\u0438\u043D\u0448\u043E\u0442\u044B", px + 18 + font.width("NEXIUM") + 6, py + (20 - font.lineHeight) / 2, UiTheme.muted(), shadow);
         
 
         if (viewing != null) {
