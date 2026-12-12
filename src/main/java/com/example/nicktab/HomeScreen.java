@@ -61,7 +61,7 @@ public final class HomeScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         boolean shadow = !UiTheme.light();
         UiTheme.drawPanel(graphics, panelX, panelY, panelW, panelH);
-        graphics.text(font, "NEXIUM", panelX + 12, panelY + 4, UiTheme.accent(), shadow);
+        graphics.text(font, "NEXIUM", panelX + 12, panelY + (20 - font.lineHeight) / 2, UiTheme.accent(), shadow);
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
