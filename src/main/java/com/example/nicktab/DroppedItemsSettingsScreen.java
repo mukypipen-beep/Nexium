@@ -87,7 +87,7 @@ public final class DroppedItemsSettingsScreen extends Screen {
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
                                   float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(0, 0, width, height, 0x88000000);
+        graphics.fill(0, 0, width, height, 0x58000000);
     }
 
     @Override
