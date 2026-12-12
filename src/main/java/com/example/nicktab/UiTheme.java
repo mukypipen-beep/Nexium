@@ -34,19 +34,23 @@ final class UiTheme {
     }
 
     static int accent() {
-        return light() ? blend(CYAN, 0xFF18202C, 0.22f) : CYAN;
+        int color = ModSettings.accentA();
+        return light() ? blend(color, 0xFF18202C, 0.22f) : color;
     }
 
     static int surface() {
-        return light() ? 0xFFF7F8FB : 0xC91A2832;
+        return light() ? blend(ModSettings.panelBackground(), 0xFFFFFFFF, 0.94f)
+                : ModSettings.panelBackground();
     }
 
     static int surfaceRaised() {
-        return light() ? 0xFFEEF1F6 : 0xB8324652;
+        return light() ? blend(surface(), 0xFF000000, 0.035f)
+                : blend(surface(), 0xFFFFFFFF, 0.10f);
     }
 
     static int surfaceCard() {
-        return light() ? 0xFFFFFFFF : 0xA82B3E49;
+        return light() ? blend(surface(), 0xFFFFFFFF, 0.98f)
+                : blend(surface(), 0xFFFFFFFF, 0.13f);
     }
 
     /** Floating translucent workspace frame with a cyan glass edge. */
@@ -56,15 +60,17 @@ final class UiTheme {
         int right = x + w;
         int bottom = y + h;
         boolean isLight = light();
-        int outline = isLight ? 0xFFD9E0EA : 0xB85B8792;
-        int panel = isLight ? 0xFFF8FAFD : 0xC91A2832;
-        int header = isLight ? 0xFFFFFFFF : 0xB52A3C47;
+        int outline = isLight ? blend(accent(), 0xFFFFFFFF, 0.72f)
+                : blend(accent(), 0xFF000000, 0.28f);
+        int panel = surface();
+        int header = isLight ? blend(panel, 0xFFFFFFFF, 0.45f)
+                : blend(panel, accent(), 0.13f);
         int headerBottom = Math.min(bottom, y + 20);
 
         // A faint outer cyan trace creates the illuminated glass-frame effect.
         if (!isLight) {
-            g.fill(x - 1, y - 1, right + 1, y, 0x3855DDEB);
-            g.fill(x - 1, bottom, right + 1, bottom + 1, 0x2855DDEB);
+            g.fill(x - 1, y - 1, right + 1, y, blend(accent(), 0x00000000, 0.72f));
+            g.fill(x - 1, bottom, right + 1, bottom + 1, blend(accent(), 0x00000000, 0.80f));
         }
         g.fill(x, y, right, bottom, panel);
         g.fill(x, y, right, headerBottom, header);
