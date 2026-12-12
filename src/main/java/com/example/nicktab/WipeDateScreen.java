@@ -80,7 +80,6 @@ public final class WipeDateScreen extends Screen {
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
                                   float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(0, 0, width, height, 0x58000000);
     }
 
     @Override
@@ -88,9 +87,9 @@ public final class WipeDateScreen extends Screen {
                                    float partialTick) {
         UiTheme.drawPanel(graphics, px, py, pw, ph);
         boolean shadow = !UiTheme.light();
-        graphics.text(font, "NEXIUM", px + 18, py + 17, UiTheme.accent(), shadow);
+        graphics.text(font, "NEXIUM", px + 18, py + (20 - font.lineHeight) / 2, UiTheme.accent(), shadow);
         graphics.text(font, "/  Дата вайпа", px + 18 + font.width("NEXIUM") + 6,
-                py + 17, UiTheme.muted(), shadow);
+                py + (20 - font.lineHeight) / 2, UiTheme.muted(), shadow);
         
         graphics.text(font, "Начало вайпа (МСК):", px + 18, py + u(58), UiTheme.text(), shadow);
         graphics.text(font, "Формат: ДД.ММ.ГГГГ ЧЧ:ММ", px + 18, py + u(73),
