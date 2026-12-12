@@ -31,6 +31,9 @@ public final class ScreenshotEditorScreen extends Screen {
     private static final int[] COLORS = {
         0xFFFF3333, 0xFF33CC66, 0xFFFFFF33, 0xFF3399FF, 0xFFFFFFFF, 0xFF000000
     };
+    private static final String[] COLOR_NAMES = {
+        "Красный", "Зелёный", "Жёлтый", "Синий", "Белый", "Чёрный"
+    };
     private static final int[] SIZES = {2, 4, 7, 10};
 
     private static final class Point {
@@ -193,7 +196,7 @@ public final class ScreenshotEditorScreen extends Screen {
             case ERASER -> "Ластик";
         };
         graphics.text(font, "Инструмент: " + toolName, panelX + 6, height - 70, UiTheme.text(), false);
-        graphics.text(font, "Цвет: " + (colorIndex + 1), panelX + 6, height - 57, UiTheme.muted(), false);
+        graphics.text(font, "Цвет: " + COLOR_NAMES[colorIndex], panelX + 6, height - 57, COLORS[colorIndex], false);
         graphics.text(font, "Размер: " + SIZES[sizeIndex] + " px", panelX + 6, height - 44, UiTheme.muted(), false);
 
         if (!status.isEmpty()) {
