@@ -127,7 +127,7 @@ public final class RecorderPlayerScreen extends Screen {
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(0, 0, width, height, 0xD9000000);
+        graphics.fill(0, 0, width, height, 0x78000000);
     }
 
     @Override
