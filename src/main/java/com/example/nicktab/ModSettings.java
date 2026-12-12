@@ -72,6 +72,7 @@ public final class ModSettings {
     private static volatile boolean evidenceSingleplayerEnabled = true;
     private static volatile boolean playerInfoAboveNameEnabled = true;
     private static volatile boolean punishmentHoverEnabled = true;
+    private static volatile boolean chatRuleTooltipEnabled = true;
     private static volatile boolean droppedItemsFlatEnabled = true;
     private static volatile float droppedItemsHeightOffset = 0.0F;
     private static volatile int droppedItemsRarityMode = 2;
@@ -141,6 +142,9 @@ public final class ModSettings {
 
     public static boolean isPunishmentHoverEnabled() { return punishmentHoverEnabled; }
     public static void setPunishmentHoverEnabled(boolean value) { punishmentHoverEnabled = value; save(); }
+
+    public static boolean isChatRuleTooltipEnabled() { return chatRuleTooltipEnabled; }
+    public static void setChatRuleTooltipEnabled(boolean value) { chatRuleTooltipEnabled = value; save(); }
 
     public static boolean isEvidenceEnabled() { return evidenceServerEnabled || evidenceSingleplayerEnabled; }
     public static void setEvidenceEnabled(boolean value) {
@@ -308,6 +312,7 @@ public final class ModSettings {
             evidenceSingleplayerEnabled = readBool(props, "evidence_singleplayer_enabled", legacyEvidenceEnabled);
             playerInfoAboveNameEnabled = readBool(props, "player_info_above_name_enabled", true);
             punishmentHoverEnabled = readBool(props, "punishment_hover_enabled", true);
+            chatRuleTooltipEnabled = readBool(props, "chat_rule_tooltip_enabled", true);
             droppedItemsFlatEnabled = readBool(props, "dropped_items_flat_enabled", true);
             droppedItemsRarityMode = readInt(props, "dropped_items_rarity_mode", 2, 0, 2);
             try { droppedItemsHeightOffset = Math.max(-0.30F, Math.min(0.30F, Float.parseFloat(props.getProperty("dropped_items_height_offset", "0.0").trim()))); } catch (NumberFormatException ignored) { droppedItemsHeightOffset = 0.0F; }
@@ -351,6 +356,7 @@ public final class ModSettings {
             props.setProperty("evidence_singleplayer_enabled", Boolean.toString(evidenceSingleplayerEnabled));
             props.setProperty("player_info_above_name_enabled", Boolean.toString(playerInfoAboveNameEnabled));
             props.setProperty("punishment_hover_enabled", Boolean.toString(punishmentHoverEnabled));
+            props.setProperty("chat_rule_tooltip_enabled", Boolean.toString(chatRuleTooltipEnabled));
             props.setProperty("dropped_items_flat_enabled", Boolean.toString(droppedItemsFlatEnabled));
             props.setProperty("dropped_items_rarity_mode", Integer.toString(droppedItemsRarityMode));
             props.setProperty("dropped_items_height_offset", Float.toString(droppedItemsHeightOffset));
