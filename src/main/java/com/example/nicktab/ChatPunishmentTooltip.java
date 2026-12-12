@@ -173,6 +173,7 @@ public final class ChatPunishmentTooltip {
 
     private static void refreshTooltip(MutableComponent tooltip, String nick) {
         tooltip.getSiblings().clear();
+        if (!ModSettings.isChatRuleTooltipEnabled()) return;
         Map<String, Integer> counts = PunishLog.ruleCountsFor(nick);
         if (counts.isEmpty()) {
             tooltip.append(Component.literal("No history"));
