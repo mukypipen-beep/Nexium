@@ -1,27 +1,56 @@
 package com.example.nicktab;
 
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.network.chat.Component;
 
-import java.io.IOException;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Comparator;
-import java.util.Locale;
 import java.util.UUID;
-import java.util.stream.Stream;
 
 public final class Evidence {
-    private static final long SCREENSHOT_MAX_AGE = 10 * 60_000L;
-    private static final long TEXT_COPY_DELAY = 10_000L;
+    private static volatile Path latestScreenshot;
+    private static volatile long latestScreenshotAt;
 
     private Evidence() {
     }
 
+    /** Remembers the newest screenshot for the configured evidence window. */
+    public static void recordScreenshot(Path file) {
+        if (file == null || !file.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".png")) {
+            return;
+        }
+        latestScreenshot = file.toAbsolutePath().normalize();
+        latestScreenshotAt = System.currentTimeMillis();
+    }
+
+    private static Path recentScreenshot() {
+        Path file = latestScreenshot;
+        long capturedAt = latestScreenshotAt;
+        long maxAge = ModSettings.getEvidenceMaxAgeMinutes() * 60_000L;
+        if (file == null || capturedAt <= 0L || System.currentTimeMillis() - capturedAt > maxAge
+                || !Files.isRegularFile(file)) {
+            return null;
+        }
+        return file;
+    }
+
+    /**
+     * Called locally as soon as the player submits a command.
+     * Parsing the outgoing command avoids waiting for a server response.
+     */
     public static void onCommand(String message) {
-        if (!ModSettings.isEnabled() || !ModSettings.isEvidenceEnabled()) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!ModSettings.isEnabled() || mc == null) {
+            return;
+        }
+
+        boolean singleplayer = mc.hasSingleplayerServer();
+        if (singleplayer
+                ? !ModSettings.isEvidenceSingleplayerEnabled()
+                : !ModSettings.isEvidenceServerEnabled()) {
             return;
         }
 
@@ -30,13 +59,67 @@ public final class Evidence {
             return;
         }
 
-        String text = buildText(ownNick(), ownRank(), parsed[0], parsed[3]);
-        Path screenshot = latestFreshScreenshot();
+        String moderator = ownNick();
+        String rank = ownRank(moderator);
+        String text = buildText(moderator, rank, parsed[0], parsed[3]);
 
-        Thread worker = new Thread(
-                () -> copy(text, screenshot),
-                "nicktab-evidence"
-        );
+        if (ClipboardUtil.copyText(text)) {
+            Notifier.show("Текст доказательства скопирован.");
+        } else {
+            try {
+                mc.execute(() -> mc.keyboardHandler.setClipboard(text));
+                Notifier.show("Текст скопирован через Minecraft.");
+            } catch (Throwable error) {
+                System.err.println("[Nexium] Minecraft clipboard fallback failed: " + error);
+                Notifier.show("Не удалось скопировать текст.");
+            }
+        }
+
+        String webhook = ModSettings.getDiscordWebhookUrl();
+        if (webhook.isBlank()) {
+            return;
+        }
+
+        Path screenshot = recentScreenshot();
+        Thread worker = new Thread(() -> {
+            boolean imageSent = false;
+            boolean textSent = false;
+
+            // Keep the two Discord messages separate, but send the screenshot first.
+            if (screenshot != null) {
+                try {
+                    DiscordWebhook.sendImage(webhook, screenshot);
+                    imageSent = true;
+                } catch (Exception error) {
+                    System.err.println("[Nexium] Discord evidence image send failed: "
+                            + error.getClass().getSimpleName());
+                }
+            }
+
+            try {
+                DiscordWebhook.sendText(webhook, text);
+                textSent = true;
+            } catch (Exception error) {
+                System.err.println("[Nexium] Discord evidence text send failed: "
+                        + error.getClass().getSimpleName());
+            }
+
+            final String result;
+            if (screenshot == null) {
+                result = textSent
+                        ? "Discord: отправлен только текст (скриншот не найден)."
+                        : "Discord: не удалось отправить текст.";
+            } else if (imageSent && textSent) {
+                result = "Discord: скриншот и текст отправлены.";
+            } else if (imageSent) {
+                result = "Discord: скриншот отправлен, текст — нет.";
+            } else if (textSent) {
+                result = "Discord: текст отправлен, скриншот — нет.";
+            } else {
+                result = "Discord: не удалось отправить скриншот и текст.";
+            }
+            mc.execute(() -> Notifier.show(result));
+        }, "nexium-discord-evidence");
         worker.setDaemon(true);
         worker.start();
     }
@@ -55,140 +138,130 @@ public final class Evidence {
         return value == null ? "" : value;
     }
 
-    private static void copy(String text, Path screenshot) {
-        Minecraft mc = Minecraft.getInstance();
-
-        if (screenshot != null && ClipboardUtil.copyFile(screenshot)) {
-            Notifier.show("Скриншот скопирован. Вставь его в Discord — через 5 секунд скопируется текст.");
-
-            try {
-                Thread.sleep(TEXT_COPY_DELAY);
-            } catch (InterruptedException error) {
-                Thread.currentThread().interrupt();
-            }
-        } else {
-            Notifier.show(screenshot == null
-                    ? "Свежий скриншот не найден. Копирую только текст."
-                    : "Не удалось скопировать скриншот. Копирую только текст.");
-        }
-
-        if (ClipboardUtil.copyText(text)) {
-            Notifier.show("Текст доказательства скопирован.");
-        } else {
-            mc.execute(() -> mc.keyboardHandler.setClipboard(text));
-            Notifier.show("Текст скопирован через Minecraft.");
-        }
-    }
-
     private static String ownNick() {
         Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) {
+            return ModSettings.getModerNick();
+        }
 
         try {
             ClientPacketListener connection = mc.getConnection();
-
-            if (mc.player != null && connection != null) {
-                UUID me = mc.player.getUUID();
-
+            if (connection != null) {
+                UUID ownId = mc.player.getUUID();
                 for (PlayerInfo info : connection.getOnlinePlayers()) {
-                    if (me.equals(profileId(info.getProfile()))) {
-                        return info.getProfile().name();
+                    if (ownId.equals(profileId(info.getProfile()))) {
+                        String name = info.getProfile().name();
+                        if (name != null && !name.isBlank()) {
+                            return name;
+                        }
                     }
                 }
             }
-        } catch (Throwable ignored) {
-            // Use configured nickname as fallback.
+        } catch (Throwable error) {
+            System.err.println("[Nexium] Could not read moderator nickname: " + error);
         }
 
-        return ModSettings.getModerNick();
+        return mc.player.getName().getString();
     }
 
-    private static String ownRank() {
+    private static String ownRank(String nick) {
         Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.getConnection() == null) {
+            return "";
+        }
 
         try {
             ClientPacketListener connection = mc.getConnection();
-
-            if (mc.player == null || connection == null) {
-                return "";
-            }
-
-            UUID me = mc.player.getUUID();
+            UUID ownId = mc.player.getUUID();
 
             for (PlayerInfo info : connection.getOnlinePlayers()) {
-                if (!me.equals(profileId(info.getProfile()))) {
+                if (!ownId.equals(profileId(info.getProfile()))) {
                     continue;
                 }
 
-                Object display = info.getClass()
-                        .getMethod("getTabListDisplayName")
-                        .invoke(info);
-
-                if (display == null) {
-                    return "";
+                Object display = invokeNoArg(info, "getTabListDisplayName", "getDisplayName");
+                String displayText = componentText(display);
+                if (!displayText.isBlank()) {
+                    int nickPosition = displayText.indexOf(nick);
+                    if (nickPosition > 0) {
+                        String prefix = cleanRank(displayText.substring(0, nickPosition));
+                        if (!prefix.isBlank()) {
+                            return prefix;
+                        }
+                    }
                 }
-
-                String displayText = (String) display.getClass()
-                        .getMethod("getString")
-                        .invoke(display);
-
-                String nick = info.getProfile().name();
-                int nickPosition = displayText.indexOf(nick);
-
-                if (nickPosition <= 0) {
-                    return "";
-                }
-
-                return displayText.substring(0, nickPosition).trim();
+                break;
             }
         } catch (Throwable error) {
-            System.err.println("[NickTab] Could not detect server rank: " + error.getMessage());
+            System.err.println("[Nexium] Could not read rank from TAB: " + error);
         }
 
-        return "";
+        try {
+            Object team = invokeNoArg(mc.player, "getTeam");
+            if (team == null && mc.level != null) {
+                Object scoreboard = invokeNoArg(mc.level, "getScoreboard");
+                team = invokeOneStringArg(scoreboard, nick, "getPlayersTeam", "getPlayerTeam");
+            }
+
+            Object prefix = invokeNoArg(team, "getPlayerPrefix", "getPrefix");
+            return cleanRank(componentText(prefix));
+        } catch (Throwable error) {
+            System.err.println("[Nexium] Could not read scoreboard rank: " + error);
+            return "";
+        }
     }
 
-    private static Object profileId(Object profile) {
-        for (String method : new String[]{"id", "getId"}) {
+    private static String cleanRank(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.replaceAll("[\\s:|]+$", "").trim();
+    }
+
+    private static String componentText(Object value) {
+        if (value instanceof Component component) {
+            return component.getString().trim();
+        }
+        return value instanceof String string ? string.trim() : "";
+    }
+
+    private static Object invokeNoArg(Object target, String... names) {
+        if (target == null) {
+            return null;
+        }
+        for (String name : names) {
             try {
-                return profile.getClass().getMethod(method).invoke(profile);
+                Method method = target.getClass().getMethod(name);
+                return method.invoke(target);
             } catch (Throwable ignored) {
-                // Try next accessor.
+                // Try the next mapped/API accessor.
             }
         }
-
         return null;
     }
 
-    private static Path latestFreshScreenshot() {
-        Path dir = FabricLoader.getInstance().getGameDir().resolve("screenshots");
-
-        if (!Files.isDirectory(dir)) {
+    private static Object invokeOneStringArg(Object target, String value, String... names) {
+        if (target == null || value == null) {
             return null;
         }
-
-        try (Stream<Path> files = Files.list(dir)) {
-            Path newest = files
-                    .filter(path -> path.getFileName().toString()
-                            .toLowerCase(Locale.ROOT).endsWith(".png"))
-                    .max(Comparator.comparingLong(Evidence::modified))
-                    .orElse(null);
-
-            if (newest == null
-                    || System.currentTimeMillis() - modified(newest) > SCREENSHOT_MAX_AGE) {
-                return null;
+        for (String name : names) {
+            for (Method method : target.getClass().getMethods()) {
+                if (!method.getName().equals(name)
+                        || method.getParameterCount() != 1
+                        || method.getParameterTypes()[0] != String.class) {
+                    continue;
+                }
+                try {
+                    return method.invoke(target, value);
+                } catch (Throwable ignored) {
+                    // Try another candidate.
+                }
             }
-
-            return newest;
-        } catch (IOException error) {
-            return null;
         }
+        return null;
     }
 
-    private static long modified(Path path) {
-        try {
-            return Files.getLastModifiedTime(path).toMillis();
-        } catch (IOException error) {
-            return 0L;
-        }
+    private static Object profileId(Object profile) {
+        return invokeNoArg(profile, "id", "getId");
     }
 }

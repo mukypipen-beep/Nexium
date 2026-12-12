@@ -72,10 +72,24 @@ public final class ServerRules {
     }
 
     public static void load(Consumer<RulesData> callback) {
-        Path cache = FabricLoader.getInstance()
-            .getConfigDir()
-            .resolve("nicktab")
-            .resolve("server-rules.txt");
+        loadInternal(callback, changed -> { }, false, null);
+    }
+
+    public static void loadOnOpen(
+        Consumer<RulesData> callback,
+        Consumer<Boolean> updateNotice
+    ) {
+        loadInternal(callback, updateNotice, true, null);
+    }
+
+    private static void loadInternal(
+        Consumer<RulesData> callback,
+        Consumer<Boolean> updateNotice,
+        boolean forceRefresh,
+        Runnable onComplete
+    ) {
+        Path cache = FabricLoader.getInstance().getConfigDir()
+            .resolve("nicktab").resolve("server-rules.txt");
 
         if (!cacheLoaded) {
             synchronized (ServerRules.class) {
@@ -83,9 +97,7 @@ public final class ServerRules {
                     cacheLoaded = true;
                     try {
                         if (Files.exists(cache)) {
-                            RulesData cached = parse(
-                                Files.readString(cache, StandardCharsets.UTF_8)
-                            );
+                            RulesData cached = parse(Files.readString(cache, StandardCharsets.UTF_8));
                             if (cached != null) {
                                 currentRules = cached;
                                 publish(callback, cached);
@@ -99,10 +111,9 @@ public final class ServerRules {
 
         synchronized (ServerRules.class) {
             long now = System.currentTimeMillis();
-            if (now - lastFetchAttempt < REFRESH_INTERVAL) {
-                if (currentRules != null) {
-                    publish(callback, currentRules);
-                }
+            if (!forceRefresh && now - lastFetchAttempt < REFRESH_INTERVAL) {
+                if (currentRules != null) publish(callback, currentRules);
+                publish(onComplete);
                 return;
             }
             lastFetchAttempt = now;
@@ -110,44 +121,78 @@ public final class ServerRules {
 
         CompletableFuture.runAsync(() -> {
             HttpURLConnection connection = null;
-
             try {
                 connection = (HttpURLConnection) new URL(RULES_URL).openConnection();
                 connection.setRequestMethod("GET");
                 connection.setConnectTimeout(8000);
                 connection.setReadTimeout(12000);
                 connection.setInstanceFollowRedirects(true);
-                connection.setRequestProperty("User-Agent", "Mozilla/5.0 Nexium/2.24");
+                connection.setRequestProperty("User-Agent", "Mozilla/5.0 Nexium/3.09");
 
-                if (connection.getResponseCode() != 200) {
-                    return;
-                }
+                if (connection.getResponseCode() != 200) return;
 
                 String content = new String(
-                    connection.getInputStream().readAllBytes(),
-                    StandardCharsets.UTF_8
+                    connection.getInputStream().readAllBytes(), StandardCharsets.UTF_8
                 );
-
                 RulesData data = parse(content);
-                if (data == null) {
-                    return;
-                }
+                if (data == null) return;
 
+                RulesData previous = currentRules;
+                boolean changed = previous != null && !sameRules(previous, data);
                 currentRules = data;
+
                 Files.createDirectories(cache.getParent());
                 Files.writeString(cache, content, StandardCharsets.UTF_8);
                 publish(callback, data);
+                if (changed) publish(updateNotice, true);
             } catch (Exception ignored) {
             } finally {
-                if (connection != null) {
-                    connection.disconnect();
-                }
+                if (connection != null) connection.disconnect();
+                publish(onComplete);
             }
         });
     }
 
+    private static boolean sameRules(RulesData first, RulesData second) {
+        return java.util.Arrays.equals(first.sectionNames(), second.sectionNames())
+            && java.util.Arrays.equals(first.navNames(), second.navNames())
+            && first.sections().equals(second.sections());
+    }
+
     public static void ensureLoaded() {
         load(data -> { });
+    }
+
+    /** Load the startup rules cache and refresh it off-thread, then notify the client once. */
+    public static void ensureLoaded(Runnable onComplete) {
+        Thread worker = new Thread(
+            () -> loadInternal(data -> { }, changed -> { }, false, onComplete),
+            "nexium-startup-initialization"
+        );
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    /** Returns the descriptive text for a numbered server rule, without its penalty suffix. */
+    public static String ruleDescription(String number) {
+        if (number == null || number.isBlank()) return "";
+        RulesData data = currentRules;
+        if (data == null) return "";
+
+        for (List<String> section : data.sections()) {
+            for (String raw : section) {
+                Matcher matcher = RULE_LINE.matcher(raw.trim());
+                if (!matcher.matches() || !matcher.group(1).equals(number)) continue;
+
+                String description = matcher.group(2).trim();
+                int penaltyMarker = indexOfIgnoreCase(description, "[Наказание:");
+                if (penaltyMarker >= 0) {
+                    description = description.substring(0, penaltyMarker).trim();
+                }
+                return description;
+            }
+        }
+        return "";
     }
 
     public static List<String> ruleNumbers(String query) {
@@ -306,8 +351,18 @@ public final class ServerRules {
             .indexOf(target.toLowerCase(Locale.ROOT));
     }
 
+    private static void publish(Runnable callback) {
+        if (callback != null) {
+            Minecraft.getInstance().execute(callback);
+        }
+    }
+
     private static void publish(Consumer<RulesData> callback, RulesData data) {
         Minecraft.getInstance().execute(() -> callback.accept(data));
+    }
+
+    private static void publish(Consumer<Boolean> callback, Boolean changed) {
+        Minecraft.getInstance().execute(() -> callback.accept(changed));
     }
 
     private static RulesData parse(String html) {

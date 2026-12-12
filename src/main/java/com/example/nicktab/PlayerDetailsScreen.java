@@ -2,6 +2,7 @@ package com.example.nicktab;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -20,6 +21,9 @@ public final class PlayerDetailsScreen extends Screen {
     private static final Pattern RULE_PATTERN =
             Pattern.compile("\\b\\d+(?:\\.\\d+)+\\b");
 
+    private static final int HISTORY_ROW_HEIGHT = 44;
+    private static final int DELETE_HIT_PADDING_X = 3;
+
     private final Screen parent;
     private final String nick;
     private final boolean example;
@@ -29,6 +33,9 @@ public final class PlayerDetailsScreen extends Screen {
     private int pw;
     private int ph;
     private long copiedUntil;
+    private int historyScroll;
+    private int historyTop;
+    private int historyBottom;
 
     public PlayerDetailsScreen(Screen parent, String nick, boolean example) {
         super(Component.literal("Nexium - Player"));
@@ -39,22 +46,27 @@ public final class PlayerDetailsScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = ModSettings.panelWidth(width);
-        ph = Math.min(height - 16, Math.max(360, ModSettings.panelHeight(height)));
+        pw = Math.min(380, Math.max(1, width - 24));
+        ph = Math.min(330, Math.max(1, height - 20));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
 
         clearWidgets();
 
+        int buttonGap = 12;
+        int buttonWidth = (pw - 40 - buttonGap) / 2;
+        int buttonX = px + (pw - (buttonWidth * 2 + buttonGap)) / 2;
+        int buttonY = py + ph - 30;
         addRenderableWidget(Button.builder(Component.literal("Назад"),
                 button -> minecraft.gui.setScreen(parent))
-                .bounds(px + 16, py + ph - 30, 90, 18).build());
+                .bounds(buttonX, buttonY, buttonWidth, 18).build());
 
         addRenderableWidget(Button.builder(Component.literal("Копировать ник"),
                 button -> {
                     minecraft.keyboardHandler.setClipboard(nick);
                     copiedUntil = System.currentTimeMillis() + 1500L;
-                }).bounds(px + pw - 146, py + ph - 30, 130, 18).build());
+                }).bounds(buttonX + buttonWidth + buttonGap, buttonY, buttonWidth, 18).build());
+
     }
 
     private String formatDate(long timestamp) {
@@ -85,11 +97,47 @@ public final class PlayerDetailsScreen extends Screen {
         return 0xFFFFB347;
     }
 
+    private String formatAppliedDuration(String value) {
+        if (value == null || value.isBlank()) return "";
+        Matcher matcher = Pattern.compile("(?i)(\\d+)\\s*(mo|[smhdwy])").matcher(value.trim());
+        List<String> parts = new ArrayList<>();
+        while (matcher.find()) {
+            long amount;
+            try {
+                amount = Long.parseLong(matcher.group(1));
+            } catch (NumberFormatException ignored) {
+                continue;
+            }
+            String unit = matcher.group(2).toLowerCase(java.util.Locale.ROOT);
+            String label = switch (unit) {
+                case "s" -> "с";
+                case "m" -> "мин";
+                case "h" -> "ч";
+                case "d" -> "д";
+                case "w" -> "нед.";
+                case "mo" -> "мес.";
+                case "y" -> "г.";
+                default -> "";
+            };
+            if (!label.isEmpty()) parts.add(amount + " " + label);
+        }
+        return String.join(" ", parts);
+    }
+
     private String statusText(PunishLog.Punishment event) {
-        if (event.isPermanent()) return "НАВСЕГДА";
+        if ("unban".equals(event.command)) return "БАН СНЯТ";
+        String type = event.isMute() ? "МУТ" : event.isBan() ? "БАН" : "НАКАЗАНИЕ";
+        if (event.isPermanent()) return type + " БЕССРОЧНЫЙ";
         if (event.hasExpiry()) {
-            if (event.isExpired()) return "ИСТЁК";
-            return "АКТИВЕН · осталось "
+            if (event.isExpired()) {
+                String status = type + " ИСТЁК";
+                if (event.isMute()) {
+                    String duration = formatAppliedDuration(event.duration);
+                    if (!duration.isBlank()) status += " (" + duration + ")";
+                }
+                return status;
+            }
+            return type + " ДЕЙСТВУЕТ · осталось "
                     + formatRemaining(event.expiresAt - System.currentTimeMillis());
         }
         if (event.duration != null && !event.duration.isBlank()) {
@@ -100,11 +148,12 @@ public final class PlayerDetailsScreen extends Screen {
 
     private String commandName(PunishLog.Punishment event) {
         return switch (event.command) {
-            case "ban", "ipban", "banip" -> "Бан";
+            case "unban" -> "Разбан";
+            case "ban", "ipban", "banip", "server_ban" -> "Бан";
             case "tempban" -> "Временный бан";
-            case "mute" -> "Мут";
+            case "mute", "server_mute" -> "Мут";
             case "tempmute" -> "Временный мут";
-            case "kick" -> "Кик";
+            case "kick", "server_kick" -> "Кик";
             case "warn", "tempwarn" -> "Предупреждение";
             case "jail" -> "Тюрьма";
             case "freeze" -> "Заморозка";
@@ -175,7 +224,6 @@ public final class PlayerDetailsScreen extends Screen {
         String title = commandName(event) + " · " + formatDate(event.timestamp);
         graphics.text(font, title, x, y, UiTheme.text(), shadow);
         y += 12;
-
         String status = statusText(event);
         if (event.isPermanent()) {
             drawPermanentGradient(graphics, status, x, y, shadow);
@@ -201,7 +249,7 @@ public final class PlayerDetailsScreen extends Screen {
         y += 14;
         graphics.text(font, "Мут · 02.12.2026 18:30", x, y, UiTheme.text(), shadow);
         y += 12;
-        graphics.text(font, "ИСТЁК", x, y, 0xFFFF5555, shadow);
+        graphics.text(font, "ИСТЁК · срок 2 ч.", x, y, 0xFFFF5555, shadow);
         y += 12;
         graphics.text(font, "Причина: 2.1 · оскорбления", x, y, UiTheme.muted(), shadow);
         y += 18;
@@ -227,94 +275,78 @@ public final class PlayerDetailsScreen extends Screen {
                 x, y, UiTheme.muted(), shadow);
     }
 
+    private int deleteGlyphX() {
+        // Place delete crosses in the scrollbar's former position.
+        return px + pw - 32;
+    }
+
+    private int deleteHitLeft() {
+        return deleteGlyphX() - DELETE_HIT_PADDING_X;
+    }
+
+    private int deleteHitRight() {
+        return deleteGlyphX() + font.width("×") + DELETE_HIT_PADDING_X;
+    }
+
     private void drawRealHistory(GuiGraphicsExtractor graphics,
-                                 int x, int y, boolean shadow) {
+                                 int x, int y, int mouseX, int mouseY, boolean shadow) {
         List<PunishLog.Punishment> events = PunishLog.punishmentsFor(nick);
-        List<PunishLog.Punishment> mutes = new ArrayList<>();
-        List<PunishLog.Punishment> bans = new ArrayList<>();
-        List<PunishLog.Punishment> other = new ArrayList<>();
-
-        for (PunishLog.Punishment event : events) {
-            if (event.isMute()) mutes.add(event);
-            else if (event.isBan()) bans.add(event);
-            else other.add(event);
+        if (events.isEmpty()) {
+            historyScroll = 0;
+            graphics.text(font, "No history", x, y, UiTheme.muted(), shadow);
+            return;
         }
 
-        graphics.text(font, "ЛОКАЛЬНО ЗАПИСАННЫЕ КОМАНДЫ",
-                x, y, 0xFFFFB347, shadow);
-        y += 14;
-        graphics.text(font, "Это не подтверждённая сервером история.",
-                x, y, UiTheme.muted(), shadow);
-        y += 12;
-        graphics.text(font, "Данные записаны при отправке команды.",
-                x, y, UiTheme.muted(), shadow);
-        y += 18;
-
-        graphics.text(font, "МУТЫ: " + mutes.size(),
-                x, y, UiTheme.text(), shadow);
+        String historyTitle = "ИСТОРИЯ НАКАЗАНИЙ: " + events.size();
+        graphics.text(font, historyTitle, x, y, UiTheme.text(), shadow);
         y += 14;
 
-        int bottom = py + ph - 58;
-        int shown = 0;
+        historyTop = y;
+        historyBottom = py + ph - 54;
+        int viewportHeight = Math.max(0, historyBottom - historyTop);
+        int contentHeight = events.size() * HISTORY_ROW_HEIGHT;
+        int maxScroll = Math.max(0, contentHeight - viewportHeight);
+        historyScroll = Math.max(0, Math.min(historyScroll, maxScroll));
 
-        for (PunishLog.Punishment event : mutes) {
-            if (y + 38 > bottom) break;
-            drawEvent(graphics, event, x, y, shadow);
-            y += 40;
-            shown++;
+        graphics.enableScissor(px + 16, historyTop, px + pw - 20, historyBottom);
+        for (int i = 0; i < events.size(); i++) {
+            int eventY = historyTop + i * HISTORY_ROW_HEIGHT - historyScroll;
+            if (eventY + 40 > historyTop && eventY < historyBottom) {
+                drawEvent(graphics, events.get(i), x, eventY, shadow);
+            }
+        }
+        graphics.disableScissor();
+
+        if (maxScroll > 0 && viewportHeight > 0) {
+            int trackX = px + pw - 18 - font.width("×");
+            int trackHeight = viewportHeight;
+            int thumbHeight = Math.max(18,
+                    trackHeight * viewportHeight / Math.max(viewportHeight, contentHeight));
+            int thumbTravel = trackHeight - thumbHeight;
+            int thumbY = historyTop + (maxScroll == 0 ? 0
+                    : thumbTravel * historyScroll / maxScroll);
+            graphics.fill(trackX, historyTop, trackX + 3, historyBottom, UiTheme.sep());
+            graphics.fill(trackX, thumbY, trackX + 3, thumbY + thumbHeight, UiTheme.accent());
         }
 
-        if (!mutes.isEmpty() && shown < mutes.size()) {
-            graphics.text(font, "…и ещё " + (mutes.size() - shown),
-                    x, y, UiTheme.muted(), shadow);
-            y += 14;
-        }
-
-        y += 6;
-        if (y + 14 <= bottom) {
-            graphics.text(font, "БАНЫ: " + bans.size(),
-                    x, y, UiTheme.text(), shadow);
-            y += 14;
-        }
-
-        shown = 0;
-        for (PunishLog.Punishment event : bans) {
-            if (y + 38 > bottom) break;
-            drawEvent(graphics, event, x, y, shadow);
-            y += 40;
-            shown++;
-        }
-
-        if (!bans.isEmpty() && shown < bans.size() && y + 12 <= bottom) {
-            graphics.text(font, "…и ещё " + (bans.size() - shown),
-                    x, y, UiTheme.muted(), shadow);
-            y += 14;
-        }
-
-        if (!other.isEmpty() && y + 14 <= bottom) {
-            y += 6;
-            graphics.text(font, "ДРУГИЕ КОМАНДЫ: " + other.size(),
-                    x, y, UiTheme.text(), shadow);
-            y += 14;
-
-            for (PunishLog.Punishment event : other) {
-                if (y + 38 > bottom) break;
-                drawEvent(graphics, event, x, y, shadow);
-                y += 40;
+        // Draw delete glyphs after the clipped history and scrollbar so the right edge stays visible.
+        int glyphX = deleteGlyphX();
+        for (int i = 0; i < events.size(); i++) {
+            int eventY = historyTop + i * HISTORY_ROW_HEIGHT - historyScroll;
+            if (eventY + 16 > historyTop && eventY < historyBottom) {
+                boolean deleteHovered = mouseX >= deleteHitLeft() && mouseX < deleteHitRight()
+                        && mouseY >= eventY && mouseY < eventY + 16;
+                graphics.text(font, "×", glyphX, eventY + 1,
+                        deleteHovered ? 0xFFFFFFFF : 0xFFFF7777, shadow);
             }
         }
 
-        if (events.isEmpty()) {
-            graphics.text(font, "Для этого игрока пока нет записанных команд.",
-                    x, y, UiTheme.muted(), shadow);
-        }
     }
 
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics,
                                    int mouseX, int mouseY, float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(0, 0, width, height, 0xA9000000);
     }
 
     @Override
@@ -323,34 +355,40 @@ public final class PlayerDetailsScreen extends Screen {
         UiTheme.drawPanel(graphics, px, py, pw, ph);
         boolean shadow = !UiTheme.light();
 
-        graphics.text(font, "NEXIUM", px + 18, py + 17, UiTheme.accent(), shadow);
+        graphics.text(font, "NEXIUM", px + 18, py + (20 - font.lineHeight) / 2, UiTheme.accent(), shadow);
         graphics.text(font, "/  Карточка игрока",
                 px + 18 + font.width("NEXIUM") + 6,
-                py + 17, UiTheme.muted(), shadow);
+                py + (20 - font.lineHeight) / 2, UiTheme.muted(), shadow);
 
-        graphics.fill(px + 12, py + 40, px + pw - 12, py + 41, UiTheme.sep());
+        
 
+        UiTheme.drawCard(graphics, px + 12, py + 48, pw - 24, ph - 92, false);
         int x = px + 20;
         int y = py + 58;
 
-        graphics.text(font, "Игрок: " + nick, x, y, UiTheme.text(), shadow);
-        y += 16;
-
-        long timestamp = example ? 0L : PunishLog.timestampFor(nick);
-        graphics.text(font, "Последняя команда: "
-                        + (example ? "03.12.2026 19:54" : formatDate(timestamp)),
-                x, y, UiTheme.muted(), shadow);
+        graphics.text(font, "ИГРОК", x, y, UiTheme.muted(), shadow);
+        y += 12;
+        graphics.text(font, nick, x, y, UiTheme.text(), shadow);
         y += 20;
 
         if (example) {
+            graphics.text(font, "Последняя команда: 03.12.2026 19:54",
+                    x, y, UiTheme.muted(), shadow);
+            y += 20;
             drawExample(graphics, x, y, shadow);
+        } else if (PunishLog.punishmentsFor(nick).isEmpty()) {
+            graphics.text(font, "No history", x, y, UiTheme.muted(), shadow);
         } else {
+            long timestamp = PunishLog.timestampFor(nick);
+            graphics.text(font, "Последнее наказание: " + formatDate(timestamp),
+                    x, y, UiTheme.muted(), shadow);
+            y += 20;
             graphics.text(font,
                     "Записано мутов: " + PunishLog.countMutes(nick)
                             + "     Банов: " + PunishLog.countBans(nick),
                     x, y, UiTheme.accent(), shadow);
             y += 20;
-            drawRealHistory(graphics, x, y, shadow);
+            drawRealHistory(graphics, x, y, mouseX, mouseY, shadow);
         }
 
         if (System.currentTimeMillis() < copiedUntil) {
@@ -360,6 +398,48 @@ public final class PlayerDetailsScreen extends Screen {
         }
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        ScreenTransition.draw(graphics, width, height);
+        ScreenTransition.draw(graphics, width, height);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (!example && event.button() == 0
+                && event.x() >= deleteHitLeft() && event.x() < deleteHitRight()
+                && event.y() >= historyTop && event.y() < historyBottom) {
+            List<PunishLog.Punishment> events = PunishLog.punishmentsFor(nick);
+            int index = (int) ((event.y() - historyTop + historyScroll) / HISTORY_ROW_HEIGHT);
+            int eventY = historyTop + index * HISTORY_ROW_HEIGHT - historyScroll;
+            if (index >= 0 && index < events.size()
+                    && event.y() >= eventY && event.y() < eventY + 16
+                    && PunishLog.removePunishment(events.get(index))) {
+                int viewportHeight = Math.max(0, historyBottom - historyTop);
+                int contentHeight = Math.max(0, events.size() - 1) * HISTORY_ROW_HEIGHT;
+                historyScroll = Math.min(historyScroll,
+                        Math.max(0, contentHeight - viewportHeight));
+                return true;
+            }
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY,
+                                 double horizontalAmount, double verticalAmount) {
+        if (!example && mouseX >= px + 12 && mouseX <= px + pw - 12
+                && mouseY >= historyTop && mouseY <= historyBottom) {
+            int viewportHeight = Math.max(0, historyBottom - historyTop);
+            int contentHeight = PunishLog.punishmentsFor(nick).size() * HISTORY_ROW_HEIGHT;
+            int maxScroll = Math.max(0, contentHeight - viewportHeight);
+            if (maxScroll > 0) {
+                int scrollDelta = (int) Math.round(verticalAmount * 18.0);
+                if (scrollDelta == 0) scrollDelta = (int) Math.signum(verticalAmount);
+                historyScroll = Math.max(0, Math.min(maxScroll,
+                        historyScroll - scrollDelta));
+                return true;
+            }
+        }
+        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
     }
 
     @Override
