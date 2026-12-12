@@ -1,6 +1,5 @@
 package dev.contourium;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -14,9 +13,10 @@ public final class ContouriumClient implements ClientModInitializer {
         ContouriumConfig.load();
         ContouriumRenderer.register();
 
+        // Minecraft 26.4 uses the key-code constructor; InputConstants.Type.KEYSYM
+        // is no longer part of this API.
         openSettingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.contourium.open_settings",
-                InputConstants.Type.KEYSYM,
                 77,
                 KeyMapping.Category.MISC
         ));

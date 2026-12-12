@@ -20,7 +20,7 @@ Requires Java 25 and Gradle 9.8.0:
 gradle build
 ```
 
-The JAR is written to `build/libs/contourium-1.0.2.jar`.
+The JAR is written to `build/libs/contourium-1.0.3.jar`.
 
 ## Validation status
 
