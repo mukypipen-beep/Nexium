@@ -596,6 +596,8 @@ public final class ScreenshotEditorScreen extends Screen {
             } catch (IOException ignored) {
                 // temporary blank canvas cleanup is best-effort
             }
+        } else if (parent instanceof ScreenshotsScreen screenshots) {
+            screenshots.editorSaved(source);
         }
         Minecraft.getInstance().gui.setScreen(parent);
     }
