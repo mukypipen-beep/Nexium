@@ -26,7 +26,7 @@ public final class ChatPunishmentTooltip {
     }
 
     public static Component decorate(Component message) {
-        if (message == null) return message;
+        if (message == null || !ModSettings.isChatRuleTooltipEnabled()) return message;
         boolean flappyAc = message.getString().contains("[FlappyAC]");
         Map<String, String> names = knownNames();
         if (flappyAc) {
