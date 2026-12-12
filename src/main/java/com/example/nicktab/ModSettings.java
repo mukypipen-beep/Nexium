@@ -15,11 +15,20 @@ public final class ModSettings {
             .getConfigDir().resolve("nicktab-settings.properties");
 
     private static final int[][] ACCENTS = {
-        {0xFFB98AFF, 0xFF7042D2},
-        {0xFF55D7FF, 0xFF4B7BFF},
-        {0xFF76D7A7, 0xFF2FA67A},
-        {0xFFFF7A7A, 0xFFFF9F43},
-        {0xFFFF8AD8, 0xFF9B6BFF}
+        {0xFFB98AFF, 0xFF7042D2}, // Фиолетовый
+        {0xFF55D7FF, 0xFF4B7BFF}, // Голубой
+        {0xFF76D7A7, 0xFF2FA67A}, // Зелёный
+        {0xFFFF7A7A, 0xFFFF9F43}, // Красно-оранжевый
+        {0xFFFF8AD8, 0xFF9B6BFF}, // Розовый
+        {0xFFFFD166, 0xFFE09B24}, // Золотой
+        {0xFFFF914D, 0xFFD94B32}, // Оранжевый
+        {0xFF5EEAD4, 0xFF0F9D91}, // Бирюзовый
+        {0xFFA3E635, 0xFF4D9B35}, // Лаймовый
+        {0xFF60A5FA, 0xFF3157C8}, // Синий
+        {0xFFE879F9, 0xFF9333EA}, // Магента
+        {0xFFE5E7EB, 0xFF8993A4}, // Серебряный
+        {0xFFFF6B9A, 0xFFB8325D}, // Коралловый
+        {0xFF9CA3AF, 0xFF4B5563}  // Серый
     };
     private static final int[] FRAME_COLORS = {
         0xFFB98AFF, // Purple
@@ -35,11 +44,24 @@ public final class ModSettings {
     };
     private static final int[] PANEL_BACKGROUNDS = {
         0xD91A2832, 0xD91B2230, 0xD91B302D, 0xD9322028,
-        0xD9262035, 0xE8F2F4F8, 0xE810141B
+        0xD9262035, 0xE8F2F4F8, 0xE810141B,
+        0xD9232D46, 0xD92F243B, 0xD921343A, 0xD93A2920,
+        0xD92B3038, 0xD9222635, 0xD93A2430,
+        0xD91D352B, 0xD9363020, 0xD9203044,
+        0xD936263F, 0xD92D343D
     };
     private static final String[] PANEL_BACKGROUND_NAMES = {
         "Графит", "Ночной синий", "Изумруд", "Бордовый",
-        "Фиолетовый", "Светлый", "Чёрный"
+        "Фиолетовый", "Светлый", "Чёрный",
+        "Сланец", "Сливовый", "Бирюзовый", "Бронзовый",
+        "Стальной", "Индиго", "Вишнёвый",
+        "Лесной", "Оливковый", "Морской", "Аметист", "Тёмный металл"
+    };
+    private static final String[] ACCENT_NAMES = {
+        "Фиолетовый", "Голубой", "Зелёный", "Красно-оранжевый",
+        "Розовый", "Золотой", "Оранжевый", "Бирюзовый",
+        "Лаймовый", "Синий", "Магента", "Серебряный",
+        "Коралловый", "Серый"
     };
     private static final int[] WINDOW_WIDTHS = {620, 700, 800};
     private static final int[] WINDOW_HEIGHTS = {380, 420, 480};
@@ -152,6 +174,7 @@ public final class ModSettings {
     public static int getAccent() { return accent; }
     public static void setAccent(int value) { accent = Math.floorMod(value, ACCENTS.length); save(); }
     public static int accentCount() { return ACCENTS.length; }
+    public static String accentName() { return ACCENT_NAMES[accent]; }
     public static int accentA() { return ACCENTS[accent][0]; }
     public static int accentB() { return ACCENTS[accent][1]; }
 
