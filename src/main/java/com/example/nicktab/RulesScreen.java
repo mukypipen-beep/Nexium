@@ -217,10 +217,6 @@ public final class RulesScreen extends Screen {
         noteEditBox = null;
         searchBox = null;
 
-        addRenderableWidget(Button.builder(Component.literal("← Назад"),
-                button -> minecraft.gui.setScreen(parent))
-                .bounds(panelX + panelWidth - 82, panelY + 12, 68, 20).build());
-
         searchBox = new EditBox(font, panelX + 14, panelY + 40, panelWidth - 28, 18, Component.literal("Поиск по правилам"));
         searchBox.setMaxLength(100);
         searchBox.setHint(Component.literal("Поиск по словам и фразам во всех правилах..."));
