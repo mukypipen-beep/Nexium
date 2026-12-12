@@ -127,7 +127,6 @@ public final class RecorderPlayerScreen extends Screen {
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(0, 0, width, height, 0x78000000);
     }
 
     @Override
@@ -135,9 +134,9 @@ public final class RecorderPlayerScreen extends Screen {
         uploadNewestFrame();
         UiTheme.drawPanel(graphics, px, py, pw, ph);
         boolean shadow = !UiTheme.light();
-        graphics.text(font, "NEXIUM / ВИДЕО", px + 18, py + 17, UiTheme.accent(), shadow);
+        graphics.text(font, "NEXIUM / ВИДЕО", px + 18, py + (20 - font.lineHeight) / 2, UiTheme.accent(), shadow);
         String name = video.getFileName().toString();
-        graphics.text(font, name, px + pw - font.width(name) - 18, py + 17, UiTheme.muted(), shadow);
+        graphics.text(font, name, px + pw - font.width(name) - 18, py + (20 - font.lineHeight) / 2, UiTheme.muted(), shadow);
         graphics.fill(videoX, videoY, videoX + videoW, videoY + videoH, 0xFF05070B);
 
         if (textureReady && activeTextureIndex >= 0 && textureIds[activeTextureIndex] != null && textureError.isBlank()
