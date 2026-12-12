@@ -52,10 +52,10 @@ public final class SettingsScreen extends Screen {
         addToggle(leftX + inset, featureY, controlW,
                 "ENG в чате · " + onOff(ModSettings.isEnglishOnChat()),
                 () -> ModSettings.setEnglishOnChat(!ModSettings.isEnglishOnChat()));
-        addToggle(leftX + inset, featureY + 22, controlW,
+        addToggle(leftX + inset, featureY + 20, controlW,
                 "Доказательства: сервер · " + onOff(ModSettings.isEvidenceServerEnabled()),
                 () -> ModSettings.setEvidenceServerEnabled(!ModSettings.isEvidenceServerEnabled()));
-        addToggle(leftX + inset, featureY + 44, controlW,
+        addToggle(leftX + inset, featureY + 40, controlW,
                 "Доказательства: одиночка · " + onOff(ModSettings.isEvidenceSingleplayerEnabled()),
                 () -> ModSettings.setEvidenceSingleplayerEnabled(!ModSettings.isEvidenceSingleplayerEnabled()));
         addToggle(leftX + inset, featureY + 60, controlW,
