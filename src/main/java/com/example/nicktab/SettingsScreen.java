@@ -46,7 +46,7 @@ public final class SettingsScreen extends Screen {
     private void rebuild() {
         clearWidgets();
         int inset = 10;
-        int featureY = py + 94;
+        int featureY = py + 88;
         int controlW = colWidth - inset * 2;
 
         addToggle(leftX + inset, featureY, controlW,
@@ -58,10 +58,13 @@ public final class SettingsScreen extends Screen {
         addToggle(leftX + inset, featureY + 44, controlW,
                 "Доказательства: одиночка · " + onOff(ModSettings.isEvidenceSingleplayerEnabled()),
                 () -> ModSettings.setEvidenceSingleplayerEnabled(!ModSettings.isEvidenceSingleplayerEnabled()));
-        addToggle(leftX + inset, featureY + 66, controlW,
+        addToggle(leftX + inset, featureY + 60, controlW,
                 "Подсказки наказаний · " + onOff(ModSettings.isPunishmentHoverEnabled()),
                 () -> ModSettings.setPunishmentHoverEnabled(!ModSettings.isPunishmentHoverEnabled()));
-        addToggle(leftX + inset, featureY + 88, controlW,
+        addToggle(leftX + inset, featureY + 80, controlW,
+                "Правила нарушений в чате · " + onOff(ModSettings.isChatRuleTooltipEnabled()),
+                () -> ModSettings.setChatRuleTooltipEnabled(!ModSettings.isChatRuleTooltipEnabled()));
+        addToggle(leftX + inset, featureY + 100, controlW,
                 "Инфо над игроками · " + onOff(ModSettings.isPlayerInfoAboveNameEnabled()),
                 () -> ModSettings.setPlayerInfoAboveNameEnabled(!ModSettings.isPlayerInfoAboveNameEnabled()));
 
