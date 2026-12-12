@@ -356,6 +356,10 @@ public final class ScreenshotEditorScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        if (drawing && tool == Tool.ERASER) {
+            drawing = false;
+            return true;
+        }
         if (drawing && current != null) {
             if (tool != Tool.BRUSH) {
                 current.points.set(1, toImagePoint(event.x(), event.y()));
