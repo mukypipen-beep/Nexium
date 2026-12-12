@@ -1,15 +1,30 @@
 package dev.contourium;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.minecraft.client.KeyMapping;
 
 public final class ContouriumClient implements ClientModInitializer {
-    public static final String MOD_ID = "contourium";
-    public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+    private static KeyMapping openSettingsKey;
 
     @Override
     public void onInitializeClient() {
-        LOGGER.info("Contourium client initialized.");
+        ContouriumConfig.load();
+        ContouriumRenderer.register();
+
+        openSettingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.contourium.open_settings",
+                InputConstants.Type.KEYSYM,
+                77,
+                KeyMapping.Category.MISC
+        ));
+
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            while (openSettingsKey.consumeClick()) {
+                if (client.player != null) client.setScreenAndShow(new ContouriumScreen());
+            }
+        });
     }
 }
