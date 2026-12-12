@@ -1,15 +1,15 @@
 # Contourium
 
-Client-side Fabric mod for Minecraft 26.4. It replaces the vanilla block-target outline with a custom outline based on the targeted block's actual `VoxelShape`.
+Client-side Fabric mod for Minecraft 26.4. It replaces the vanilla block-target outline with a custom outline based on the target block's actual `VoxelShape`.
 
-## Features in this development build
+## Features
 
-- Uses the real target `VoxelShape`, rather than a full block-position cube. Stairs, slabs, fences, trapdoors and other non-cubic shapes therefore retain their actual geometry.
-- Submits the shape outline through Fabric's `BEFORE_BLOCK_OUTLINE` event and cancels the vanilla outline.
-- All edges of the supplied shape are outlined.
-- Press **M** to open the settings screen.
-- Width: 1–20; adjustable opacity; pulse effect.
-- Color modes: HEX, palette, animated rainbow and animated hue-gradient.
+- Uses the real `VoxelShape`, not a full block-position cube. Stairs, slabs, fences, trapdoors and other non-cubic shapes retain their actual geometry.
+- Enumerates the shape's edges and renders them as lines.
+- Press **M** to open settings.
+- Normal visibility and x-ray visibility (on-top gizmo rendering).
+- Width 1–20, opacity and pulse.
+- HEX/palette/rainbow/animated hue-gradient color modes.
 - Settings persist in `.minecraft/config/contourium.properties`.
 
 ## Build
@@ -22,8 +22,6 @@ gradle build
 
 The JAR is written to `build/libs/contourium-1.0.1.jar`.
 
-## Validation notes
+## Validation status
 
-The Fabric 26.4 render-event and shape-outline signatures were checked against the 0.169.x API documentation and an existing 26.x implementation. This repository revision has not yet passed a Gradle build or in-game test.
-
-The see-through switch currently selects Minecraft's translucent no-depth-write line render type. No-depth-write does not, by itself, guarantee that depth testing is disabled; true x-ray visibility remains unverified and must not be considered complete until tested in-game. The current gradient mode animates hue over time rather than assigning a different colour to each individual edge.
+Fabric 26.4's `BEFORE_BLOCK_OUTLINE` event and `VoxelShape` APIs were checked against the 0.169.x API docs. The code has not yet passed a Gradle build or an in-game test. The x-ray path uses the on-top gizmo rendering flag; it still requires in-game verification. The current gradient mode animates hue over time rather than assigning a spatial colour gradient to each edge.

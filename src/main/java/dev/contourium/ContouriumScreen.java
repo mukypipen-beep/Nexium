@@ -16,7 +16,7 @@ public final class ContouriumScreen extends Screen {
         int w = 230;
         addSettingButton(x, y, w, () -> "Обводка: " + (ContouriumConfig.enabled ? "ВКЛ" : "ВЫКЛ"),
                 () -> ContouriumConfig.enabled = !ContouriumConfig.enabled);
-        addSettingButton(x, y + 25, w, () -> "Видимость: " + (ContouriumConfig.xray ? "РЕНТГЕН*" : "ОБЫЧНАЯ"),
+        addSettingButton(x, y + 25, w, () -> "Видимость: " + (ContouriumConfig.xray ? "РЕНТГЕН" : "ОБЫЧНАЯ"),
                 () -> ContouriumConfig.xray = !ContouriumConfig.xray);
         addSettingButton(x, y + 50, w, () -> "Цвет: " + ContouriumConfig.colorLabel(),
                 () -> ContouriumConfig.colorMode = ContouriumConfig.ColorMode.values()[
@@ -53,7 +53,7 @@ public final class ContouriumScreen extends Screen {
         graphics.fill(left, top, left + panelW, top + panelH, 0xF01B2433);
         graphics.fill(left, top, left + panelW, top + 2, 0xFF55D6FF);
         graphics.centeredText(this.font, "CONTOURIUM", this.width / 2, top + 10, 0xFFFFFFFF);
-        graphics.centeredText(this.font, "* Экспериментальный режим", this.width / 2, top + panelH - 14, 0xFF9CAEC2);
+        graphics.centeredText(this.font, "M — открыть настройки", this.width / 2, top + panelH - 14, 0xFF9CAEC2);
         super.extractRenderState(graphics, mouseX, mouseY, delta);
     }
 }
