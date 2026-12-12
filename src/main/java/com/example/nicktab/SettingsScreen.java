@@ -107,7 +107,7 @@ public final class SettingsScreen extends Screen {
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(0, 0, width, height, 0xB8000000);
+        graphics.fill(0, 0, width, height, 0x68000000);
     }
 
     @Override
