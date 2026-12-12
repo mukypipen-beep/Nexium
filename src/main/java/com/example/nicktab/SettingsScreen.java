@@ -6,7 +6,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 public final class SettingsScreen extends Screen {
-    private static final String[] ACCENT_NAMES = {"Фиолетовый", "Синий", "Зелёный", "Красный", "Розовый"};
     private final Screen parent;
     private int px, py, pw, ph;
     private int leftX, rightX, colWidth;
@@ -73,7 +72,7 @@ public final class SettingsScreen extends Screen {
                     ModSettings.setLightTheme(RulesScreen.lightTheme);
                 });
         addToggle(rightX + inset, appearanceY + 22, controlW,
-                "Акцент · " + ACCENT_NAMES[ModSettings.getAccent()],
+                "Акцент · " + ModSettings.accentName(),
                 () -> ModSettings.setAccent(ModSettings.getAccent() + 1));
         addToggle(rightX + inset, appearanceY + 44, controlW,
                 "Фон рамки · " + ModSettings.panelBackgroundName(),
