@@ -221,7 +221,7 @@ public final class RulesScreen extends Screen {
                 button -> minecraft.gui.setScreen(parent))
                 .bounds(panelX + panelWidth - 82, panelY + 12, 68, 20).build());
 
-        searchBox = new EditBox(font, panelX + 14, panelY + 45, panelWidth - 28, 18, Component.literal("Поиск по правилам"));
+        searchBox = new EditBox(font, panelX + 14, panelY + (20 - font.lineHeight) / 25, panelWidth - 28, 18, Component.literal("Поиск по правилам"));
         searchBox.setMaxLength(100);
         searchBox.setHint(Component.literal("Поиск по словам и фразам во всех правилах..."));
         searchBox.setValue(searchQuery);
@@ -265,7 +265,6 @@ public final class RulesScreen extends Screen {
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(0, 0, width, height, 0x58000000);
     }
 
     @Override
@@ -274,9 +273,9 @@ public final class RulesScreen extends Screen {
         boolean light = lightTheme;
         UiTheme.drawPanel(graphics, px, py, panelWidth, panelHeight);
 
-        graphics.text(font, "NEXIUM", px + 20, py + 17, UiTheme.accent(), false);
+        graphics.text(font, "NEXIUM", px + 20, py + (20 - font.lineHeight) / 2, UiTheme.accent(), false);
         graphics.text(font, "/ Правила сервера", px + 20 + font.width("NEXIUM") + 8,
-                py + 17, UiTheme.muted(), false);
+                py + (20 - font.lineHeight) / 2, UiTheme.muted(), false);
 
         int accent = themed(SECTION_COLORS[Math.min(selectedSection, SECTION_COLORS.length - 1)]);
         graphics.fill(px + 12, py + 66, pr - 12, py + 89,
