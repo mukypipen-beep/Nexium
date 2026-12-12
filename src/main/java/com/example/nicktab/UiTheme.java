@@ -59,17 +59,17 @@ final class UiTheme {
         int outline = isLight ? 0xFFD9E0EA : 0xB85B8792;
         int panel = isLight ? 0xFFF8FAFD : 0xC91A2832;
         int header = isLight ? 0xFFFFFFFF : 0xB52A3C47;
+        int headerBottom = Math.min(bottom, y + 20);
 
-        g.fill(x - 5, y - 5, right + 5, bottom + 5, isLight ? 0x16000000 : 0x42000000);
         // A faint outer cyan trace creates the illuminated glass-frame effect.
         if (!isLight) {
             g.fill(x - 1, y - 1, right + 1, y, 0x3855DDEB);
             g.fill(x - 1, bottom, right + 1, bottom + 1, 0x2855DDEB);
         }
         g.fill(x, y, right, bottom, panel);
-        g.fill(x, y, right, Math.min(bottom, y + 42), header);
-        g.fill(x, y + 41, right, y + 42, outline);
-        g.fill(x, y, x + 3, Math.min(bottom, y + 42), accent());
+        g.fill(x, y, right, headerBottom, header);
+        g.fill(x, headerBottom - 1, right, headerBottom, outline);
+        g.fill(x, y, x + 3, headerBottom, accent());
         g.fill(x, y, right, y + 1, outline);
         g.fill(x, bottom - 1, right, bottom, outline);
         g.fill(x, y, x + 1, bottom, outline);
