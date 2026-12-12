@@ -140,25 +140,7 @@ public final class JournalScreen extends Screen {
 
 
     private void drawJournalFrame(GuiGraphicsExtractor graphics) {
-        int right = px + pw;
-        int bottom = py + ph;
-        boolean light = UiTheme.light();
-        int outline = UiTheme.blend(ModSettings.getFrameColor(),
-                light ? 0xFFD9E0EA : 0xFF344153, 0.78f);
-        int panel = light ? 0xFFF8FAFD : 0xFF151D28;
-        int header = light ? 0xFFFFFFFF : 0xFF1B2634;
-        int headerBottom = py + 20;
-
-        graphics.fill(px - 5, py - 5, right + 5, bottom + 5,
-                light ? 0x16000000 : 0x52000000);
-        graphics.fill(px, py, right, bottom, panel);
-        graphics.fill(px, py, right, headerBottom, header);
-        graphics.fill(px, py, right, py + 1, outline);
-        graphics.fill(px, py, px + 1, bottom, outline);
-        graphics.fill(right - 1, py, right, bottom, outline);
-        graphics.fill(px, bottom - 1, right, bottom, outline);
-        graphics.fill(px, py, px + 3, headerBottom, UiTheme.accent());
-        graphics.fill(px + 1, headerBottom - 1, right - 1, headerBottom, outline);
+        UiTheme.drawPanel(graphics, px, py, pw, ph);
     }
 
     @Override
