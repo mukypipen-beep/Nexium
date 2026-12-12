@@ -1,5 +1,7 @@
 {
   "key.category.nicktab.main": "NickTab",
   "key.nicktab.open_rules": "Открыть правила сервера",
-  "key.nicktab.toggle_mod": "Включить/выключить Nexium"
+  "key.nicktab.toggle_mod": "Включить/выключить Nexium",
+  "key.nicktab.record_screen": "Начать/остановить запись",
+  "key.nicktab.pause_recording": "Пауза записи"
 }

@@ -1,6 +1,8 @@
 package com.example.nicktab.mixin;
 
 import com.example.nicktab.PunishLog;
+import com.example.nicktab.ModSettings;
+import com.example.nicktab.NameTagHoverOverlay;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
@@ -19,14 +21,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LivingEntityRenderer.class)
 public abstract class PlayerPingNameTagMixin {
-    private static final int GRADIENT_RED = 0x963F46;
-    private static final int GRADIENT_PURPLE = 0x7650A8;
+    private static final int GRADIENT_RED = 0xFF7777;
+    private static final int GRADIENT_PURPLE = 0xC58CFF;
 
     @Inject(
         method = "extractNameTags(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/entity/state/EntityRenderState;F)V",
         at = @At("TAIL")
     )
     private void nexium$addPingAbovePlayerName(Entity entity, EntityRenderState state, float partialTick, CallbackInfo ci) {
+        if (!ModSettings.isEnabled() || !ModSettings.isPlayerInfoAboveNameEnabled()) {
+            return;
+        }
+
         if (!(entity instanceof Player player) || state.nameTag == null) {
             return;
         }
@@ -51,13 +57,16 @@ public abstract class PlayerPingNameTagMixin {
         int mutes = PunishLog.countMutes(player.getGameProfile().name());
         int ping = Math.max(0, playerInfo.getLatency());
 
+        NameTagHoverOverlay.track(player, state.x, state.y, state.z,
+            state.nameTagAttachment, state.boundingBoxHeight, bans, mutes, ping);
+
         MutableComponent label = Component.empty();
         appendGradient(label, "b-" + bans, GRADIENT_RED, GRADIENT_PURPLE);
         label.append(Component.literal("|").withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0xB8B8B8))));
         appendGradient(label, "m-" + mutes, GRADIENT_RED, GRADIENT_PURPLE);
         label.append(Component.literal("|").withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0xB8B8B8))));
         label.append(Component.literal(ping + " ")
-            .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0x8BCB72))));
+            .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0xC5FF9B))));
         label.append(Component.literal("ms").withStyle(ChatFormatting.BLUE));
 
         state.nameTag = label;

@@ -4,7 +4,7 @@
   "id": "nicktab",
   "version": "${version}",
   "name": "Nexium",
-  "description": "Client-side command suggestions and a server rules viewer.",
+  "description": "Client-side moderator tools with local screen recording.",
   "authors": ["You"],
   "license": "MIT",
   "environment": "client",

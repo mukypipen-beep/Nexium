@@ -31,8 +31,8 @@ public final class WipeDateScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = Math.min(520, Math.max(280, width - 24));
-        ph = Math.min(220, Math.max(170, height - 20));
+        pw = Math.min(460, Math.max(1, width - 24));
+        ph = Math.min(210, Math.max(1, height - 20));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         clearWidgets();
@@ -80,7 +80,6 @@ public final class WipeDateScreen extends Screen {
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
                                   float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(0, 0, width, height, 0xA9000000);
     }
 
     @Override
@@ -88,10 +87,10 @@ public final class WipeDateScreen extends Screen {
                                    float partialTick) {
         UiTheme.drawPanel(graphics, px, py, pw, ph);
         boolean shadow = !UiTheme.light();
-        graphics.text(font, "NEXIUM", px + 18, py + 17, UiTheme.accent(), shadow);
+        graphics.text(font, "NEXIUM", px + 18, py + (20 - font.lineHeight) / 2, UiTheme.accent(), shadow);
         graphics.text(font, "/  Дата вайпа", px + 18 + font.width("NEXIUM") + 6,
-                py + 17, UiTheme.muted(), shadow);
-        graphics.fill(px + 12, py + 40, px + pw - 12, py + 41, UiTheme.sep());
+                py + (20 - font.lineHeight) / 2, UiTheme.muted(), shadow);
+        
         graphics.text(font, "Начало вайпа (МСК):", px + 18, py + u(58), UiTheme.text(), shadow);
         graphics.text(font, "Формат: ДД.ММ.ГГГГ ЧЧ:ММ", px + 18, py + u(73),
                 UiTheme.muted(), shadow);
@@ -100,6 +99,7 @@ public final class WipeDateScreen extends Screen {
                     status.startsWith("Невер") ? 0xFFFF7777 : UiTheme.accent(), shadow);
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        ScreenTransition.draw(graphics, width, height);
     }
 
     @Override

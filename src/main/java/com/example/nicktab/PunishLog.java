@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
 
 public final class PunishLog {
     private static final Set<String> PUNISH_COMMANDS = Set.of(
-            "ban", "tempban", "ipban", "banip",
+            "ban", "tempban", "ipban", "banip", "unban",
             "mute", "tempmute", "kick", "warn", "tempwarn",
             "jail", "freeze"
     );
@@ -433,7 +433,10 @@ public final class PunishLog {
         java.util.Map<String, List<Punishment>> serverByRule = new LinkedHashMap<>();
 
         for (Punishment event : EVENTS) {
-            if (!event.nick.equalsIgnoreCase(nick) || event.reason == null
+            // Unban is a journal event, not a rule violation; never include it
+            // in the compact punishment summary shown when hovering a nickname.
+            if (!event.nick.equalsIgnoreCase(nick) || event.command.equals("unban")
+                    || event.reason == null
                     || event.timestamp < ModSettings.getWipeStartTimestamp()) continue;
 
             Matcher rule = Pattern.compile("^\\s*(\\d+(?:\\.\\d+)+)\\s*$")
@@ -529,6 +532,24 @@ public final class PunishLog {
         return result;
     }
 
+    /** Removes one exact punishment from the journal and every view backed by it. */
+    public static synchronized boolean removePunishment(Punishment punishment) {
+        if (punishment == null || !EVENTS.remove(punishment)) return false;
+
+        String nick = punishment.nick;
+        long latest = 0L;
+        for (Punishment event : EVENTS) {
+            if (event.nick.equalsIgnoreCase(nick) && isAfterWipe(event)) {
+                latest = Math.max(latest, event.timestamp);
+            }
+        }
+
+        PLAYERS.removeIf(player -> player.nick.equalsIgnoreCase(nick));
+        if (latest > 0L) PLAYERS.addFirst(new PlayerStamp(nick, latest));
+        save();
+        return true;
+    }
+
     public static synchronized int countBans(String nick) {
         removeOwnNickFromJournal();
         if (isOwnNick(nick)) return 0;
@@ -556,6 +577,7 @@ public final class PunishLog {
         pendingHistoryAgeMillis = -1L;
         pendingHistoryRemainingMillis = -1L;
         load();
+        ChatPunishmentTooltip.refreshTooltips();
     }
 
     public static synchronized void clear() {
@@ -665,5 +687,7 @@ public final class PunishLog {
         } catch (IOException error) {
             System.err.println("[NickTab] Could not save journal: " + error.getMessage());
         }
+        // Existing chat messages retain references to these mutable tooltip components.
+        ChatPunishmentTooltip.refreshTooltips();
     }
 }

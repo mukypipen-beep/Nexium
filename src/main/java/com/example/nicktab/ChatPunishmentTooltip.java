@@ -18,12 +18,16 @@ import java.util.regex.Pattern;
 
 public final class ChatPunishmentTooltip {
     private static final Pattern NICK_PATTERN = Pattern.compile("[A-Za-z0-9_]{3,16}");
+    // Hover events keep this same mutable component reference, so old chat messages
+    // can display updated counts without being removed and reinserted.
+    private static final Map<String, MutableComponent> LIVE_TOOLTIPS = new LinkedHashMap<>();
+    private static final List<MutableComponent> LIVE_NICK_COMPONENTS = new ArrayList<>();
 
     private ChatPunishmentTooltip() {
     }
 
     public static Component decorate(Component message) {
-        if (message == null || !ModSettings.isEnabled()) return message;
+        if (message == null || !ModSettings.isChatRuleTooltipEnabled()) return message;
         boolean flappyAc = message.getString().contains("[FlappyAC]");
         Map<String, String> names = knownNames();
         if (flappyAc) {
@@ -142,10 +146,15 @@ public final class ChatPunishmentTooltip {
             String shownNick = matcher.group();
             String canonicalNick = names.getOrDefault(
                     shownNick.toLowerCase(Locale.ROOT), shownNick);
-            result.append(Component.literal(shownNick).withStyle(
+            MutableComponent nickComponent = Component.literal(shownNick).withStyle(
                     (flappyAc ? baseStyle.withColor(0xFFEEA45B) : baseStyle)
-                            .withHoverEvent(new HoverEvent.ShowText(buildTooltip(canonicalNick)))
-            ));
+                            .withHoverEvent(ModSettings.isChatRuleTooltipEnabled()
+                                    ? new HoverEvent.ShowText(buildTooltip(canonicalNick)) : null)
+            );
+            synchronized (ChatPunishmentTooltip.class) {
+                LIVE_NICK_COMPONENTS.add(nickComponent);
+            }
+            result.append(nickComponent);
             cursor = matcher.end();
         }
         if (cursor < text.length()) {
@@ -154,12 +163,37 @@ public final class ChatPunishmentTooltip {
         return result;
     }
 
-    private static Component buildTooltip(String nick) {
-        MutableComponent tooltip = Component.empty();
+    private static synchronized Component buildTooltip(String nick) {
+        String key = nick.toLowerCase(Locale.ROOT);
+        MutableComponent tooltip = LIVE_TOOLTIPS.computeIfAbsent(key, ignored -> Component.empty());
+        refreshTooltip(tooltip, nick);
+        return tooltip;
+    }
+
+    /** Updates the existing tooltip components referenced by already-visible chat messages. */
+    public static synchronized void refreshTooltips() {
+        boolean enabled = ModSettings.isChatRuleTooltipEnabled();
+        for (Map.Entry<String, MutableComponent> entry : LIVE_TOOLTIPS.entrySet()) {
+            refreshTooltip(entry.getValue(), entry.getKey());
+        }
+        // Remove the hover event itself from nick components already inserted into chat.
+        // Clearing only the tooltip text leaves an empty hover box, which is still visible.
+        for (MutableComponent nickComponent : LIVE_NICK_COMPONENTS) {
+            String nick = nickComponent.getString();
+            HoverEvent hover = enabled
+                    ? new HoverEvent.ShowText(buildTooltip(nick))
+                    : null;
+            nickComponent.setStyle(nickComponent.getStyle().withHoverEvent(hover));
+        }
+    }
+
+    private static void refreshTooltip(MutableComponent tooltip, String nick) {
+        tooltip.getSiblings().clear();
+        if (!ModSettings.isChatRuleTooltipEnabled()) return;
         Map<String, Integer> counts = PunishLog.ruleCountsFor(nick);
         if (counts.isEmpty()) {
             tooltip.append(Component.literal("No history"));
-            return tooltip;
+            return;
         }
 
         boolean first = true;
@@ -168,6 +202,5 @@ public final class ChatPunishmentTooltip {
             tooltip.append(Component.literal(entry.getKey() + " — x" + entry.getValue()));
             first = false;
         }
-        return tooltip;
     }
 }

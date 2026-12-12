@@ -2,6 +2,7 @@ package com.example.nicktab;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -19,6 +20,9 @@ public final class PlayerDetailsScreen extends Screen {
 
     private static final Pattern RULE_PATTERN =
             Pattern.compile("\\b\\d+(?:\\.\\d+)+\\b");
+
+    private static final int HISTORY_ROW_HEIGHT = 44;
+    private static final int DELETE_HIT_PADDING_X = 3;
 
     private final Screen parent;
     private final String nick;
@@ -42,8 +46,8 @@ public final class PlayerDetailsScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = Math.min(320, Math.max(1, width - 24));
-        ph = Math.min(350, Math.max(200, height - 24));
+        pw = Math.min(380, Math.max(1, width - 24));
+        ph = Math.min(330, Math.max(1, height - 20));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
 
@@ -121,6 +125,7 @@ public final class PlayerDetailsScreen extends Screen {
     }
 
     private String statusText(PunishLog.Punishment event) {
+        if ("unban".equals(event.command)) return "БАН СНЯТ";
         String type = event.isMute() ? "МУТ" : event.isBan() ? "БАН" : "НАКАЗАНИЕ";
         if (event.isPermanent()) return type + " БЕССРОЧНЫЙ";
         if (event.hasExpiry()) {
@@ -143,6 +148,7 @@ public final class PlayerDetailsScreen extends Screen {
 
     private String commandName(PunishLog.Punishment event) {
         return switch (event.command) {
+            case "unban" -> "Разбан";
             case "ban", "ipban", "banip", "server_ban" -> "Бан";
             case "tempban" -> "Временный бан";
             case "mute", "server_mute" -> "Мут";
@@ -269,8 +275,21 @@ public final class PlayerDetailsScreen extends Screen {
                 x, y, UiTheme.muted(), shadow);
     }
 
+    private int deleteGlyphX() {
+        // Place delete crosses in the scrollbar's former position.
+        return px + pw - 32;
+    }
+
+    private int deleteHitLeft() {
+        return deleteGlyphX() - DELETE_HIT_PADDING_X;
+    }
+
+    private int deleteHitRight() {
+        return deleteGlyphX() + font.width("×") + DELETE_HIT_PADDING_X;
+    }
+
     private void drawRealHistory(GuiGraphicsExtractor graphics,
-                                 int x, int y, boolean shadow) {
+                                 int x, int y, int mouseX, int mouseY, boolean shadow) {
         List<PunishLog.Punishment> events = PunishLog.punishmentsFor(nick);
         if (events.isEmpty()) {
             historyScroll = 0;
@@ -285,15 +304,13 @@ public final class PlayerDetailsScreen extends Screen {
         historyTop = y;
         historyBottom = py + ph - 54;
         int viewportHeight = Math.max(0, historyBottom - historyTop);
-        int contentHeight = events.size() * 44;
+        int contentHeight = events.size() * HISTORY_ROW_HEIGHT;
         int maxScroll = Math.max(0, contentHeight - viewportHeight);
         historyScroll = Math.max(0, Math.min(historyScroll, maxScroll));
 
-        // Clip the complete history feed to its viewport. Partially visible
-        // entries are still rendered, so scrolling never makes a record vanish.
         graphics.enableScissor(px + 16, historyTop, px + pw - 20, historyBottom);
         for (int i = 0; i < events.size(); i++) {
-            int eventY = historyTop + i * 44 - historyScroll;
+            int eventY = historyTop + i * HISTORY_ROW_HEIGHT - historyScroll;
             if (eventY + 40 > historyTop && eventY < historyBottom) {
                 drawEvent(graphics, events.get(i), x, eventY, shadow);
             }
@@ -301,7 +318,7 @@ public final class PlayerDetailsScreen extends Screen {
         graphics.disableScissor();
 
         if (maxScroll > 0 && viewportHeight > 0) {
-            int trackX = px + pw - 17;
+            int trackX = px + pw - 18 - font.width("×");
             int trackHeight = viewportHeight;
             int thumbHeight = Math.max(18,
                     trackHeight * viewportHeight / Math.max(viewportHeight, contentHeight));
@@ -312,13 +329,24 @@ public final class PlayerDetailsScreen extends Screen {
             graphics.fill(trackX, thumbY, trackX + 3, thumbY + thumbHeight, UiTheme.accent());
         }
 
+        // Draw delete glyphs after the clipped history and scrollbar so the right edge stays visible.
+        int glyphX = deleteGlyphX();
+        for (int i = 0; i < events.size(); i++) {
+            int eventY = historyTop + i * HISTORY_ROW_HEIGHT - historyScroll;
+            if (eventY + 16 > historyTop && eventY < historyBottom) {
+                boolean deleteHovered = mouseX >= deleteHitLeft() && mouseX < deleteHitRight()
+                        && mouseY >= eventY && mouseY < eventY + 16;
+                graphics.text(font, "×", glyphX, eventY + 1,
+                        deleteHovered ? 0xFFFFFFFF : 0xFFFF7777, shadow);
+            }
+        }
+
     }
 
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics,
                                    int mouseX, int mouseY, float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(0, 0, width, height, 0xA9000000);
     }
 
     @Override
@@ -327,12 +355,12 @@ public final class PlayerDetailsScreen extends Screen {
         UiTheme.drawPanel(graphics, px, py, pw, ph);
         boolean shadow = !UiTheme.light();
 
-        graphics.text(font, "NEXIUM", px + 18, py + 17, UiTheme.accent(), shadow);
+        graphics.text(font, "NEXIUM", px + 18, py + (20 - font.lineHeight) / 2, UiTheme.accent(), shadow);
         graphics.text(font, "/  Карточка игрока",
                 px + 18 + font.width("NEXIUM") + 6,
-                py + 17, UiTheme.muted(), shadow);
+                py + (20 - font.lineHeight) / 2, UiTheme.muted(), shadow);
 
-        graphics.fill(px + 12, py + 40, px + pw - 12, py + 41, UiTheme.sep());
+        
 
         UiTheme.drawCard(graphics, px + 12, py + 48, pw - 24, ph - 92, false);
         int x = px + 20;
@@ -360,7 +388,7 @@ public final class PlayerDetailsScreen extends Screen {
                             + "     Банов: " + PunishLog.countBans(nick),
                     x, y, UiTheme.accent(), shadow);
             y += 20;
-            drawRealHistory(graphics, x, y, shadow);
+            drawRealHistory(graphics, x, y, mouseX, mouseY, shadow);
         }
 
         if (System.currentTimeMillis() < copiedUntil) {
@@ -370,6 +398,29 @@ public final class PlayerDetailsScreen extends Screen {
         }
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        ScreenTransition.draw(graphics, width, height);
+        ScreenTransition.draw(graphics, width, height);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (!example && event.button() == 0
+                && event.x() >= deleteHitLeft() && event.x() < deleteHitRight()
+                && event.y() >= historyTop && event.y() < historyBottom) {
+            List<PunishLog.Punishment> events = PunishLog.punishmentsFor(nick);
+            int index = (int) ((event.y() - historyTop + historyScroll) / HISTORY_ROW_HEIGHT);
+            int eventY = historyTop + index * HISTORY_ROW_HEIGHT - historyScroll;
+            if (index >= 0 && index < events.size()
+                    && event.y() >= eventY && event.y() < eventY + 16
+                    && PunishLog.removePunishment(events.get(index))) {
+                int viewportHeight = Math.max(0, historyBottom - historyTop);
+                int contentHeight = Math.max(0, events.size() - 1) * HISTORY_ROW_HEIGHT;
+                historyScroll = Math.min(historyScroll,
+                        Math.max(0, contentHeight - viewportHeight));
+                return true;
+            }
+        }
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
@@ -378,7 +429,7 @@ public final class PlayerDetailsScreen extends Screen {
         if (!example && mouseX >= px + 12 && mouseX <= px + pw - 12
                 && mouseY >= historyTop && mouseY <= historyBottom) {
             int viewportHeight = Math.max(0, historyBottom - historyTop);
-            int contentHeight = PunishLog.punishmentsFor(nick).size() * 44;
+            int contentHeight = PunishLog.punishmentsFor(nick).size() * HISTORY_ROW_HEIGHT;
             int maxScroll = Math.max(0, contentHeight - viewportHeight);
             if (maxScroll > 0) {
                 int scrollDelta = (int) Math.round(verticalAmount * 18.0);

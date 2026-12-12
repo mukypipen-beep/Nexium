@@ -6,13 +6,9 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 public final class SettingsScreen extends Screen {
-    private static final String[] ACCENT_NAMES = {"Фиолетовый", "Синий", "Зелёный", "Красный", "Розовый"};
     private final Screen parent;
     private int px, py, pw, ph;
-
-    private int u(int value) {
-        return Math.max(1, (int) Math.round(value * (ph / 372.0)));
-    }
+    private int leftX, rightX, colWidth;
 
     public SettingsScreen(Screen parent) {
         super(Component.literal("Nexium - Settings"));
@@ -21,94 +17,127 @@ public final class SettingsScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = Math.min(460, Math.max(280, width - 24));
-        ph = Math.min(372, Math.max(180, height - 24));
+        pw = Math.min(520, Math.max(1, width - 24));
+        ph = Math.min(350, Math.max(1, height - 20));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
+        leftX = px + 12;
+        rightX = px + pw / 2 + 4;
+        colWidth = Math.max(1, (pw - 32) / 2);
         rebuild();
     }
 
-    private static String onOff(boolean value) { return value ? "вкл" : "выкл"; }
+    private static String onOff(boolean value) { return value ? "ВКЛ" : "ВЫКЛ"; }
 
-    private void toggle(int index, int y, String label, Runnable action) {
-        int gap = 12;
-        int bw = (pw - 40 - gap) / 2;
+    private void addToggle(int x, int y, int w, String label, Runnable action) {
+        int safeW = Math.max(1, Math.min(w, px + pw - 12 - x));
         addRenderableWidget(Button.builder(Component.literal(label), button -> {
             action.run();
             rebuild();
-        }).bounds(px + 20 + (index % 2) * (bw + gap), y, bw, u(20)).build());
+        }).bounds(x, y, safeW, 18).build());
     }
 
-    private void tool(int index, String label, Runnable action) {
-        int gap = 12;
-        int bw = (pw - 40 - gap) / 2;
+    private void addTool(int x, int y, int w, String label, Runnable action) {
+        int safeW = Math.max(1, Math.min(w, px + pw - 12 - x));
         addRenderableWidget(Button.builder(Component.literal(label), button -> action.run())
-                .bounds(px + 20 + (index % 2) * (bw + gap), py + u(218 + (index / 2) * 27), bw, u(20)).build());
+                .bounds(x, y, safeW, 18).build());
     }
 
     private void rebuild() {
         clearWidgets();
-        toggle(0, py + u(82), "ENG в чате: " + onOff(ModSettings.isEnglishOnChat()),
+        int inset = 10;
+        int featureY = py + 88;
+        int controlW = colWidth - inset * 2;
+
+        addToggle(leftX + inset, featureY, controlW,
+                "ENG в чате · " + onOff(ModSettings.isEnglishOnChat()),
                 () -> ModSettings.setEnglishOnChat(!ModSettings.isEnglishOnChat()));
-        toggle(1, py + u(82), "Доказательства (сервер): " + onOff(ModSettings.isEvidenceServerEnabled()),
+        addToggle(leftX + inset, featureY + 20, controlW,
+                "Доказательства: сервер · " + onOff(ModSettings.isEvidenceServerEnabled()),
                 () -> ModSettings.setEvidenceServerEnabled(!ModSettings.isEvidenceServerEnabled()));
-        toggle(0, py + u(109), "Доказательства (одиночка): " + onOff(ModSettings.isEvidenceSingleplayerEnabled()),
+        addToggle(leftX + inset, featureY + 40, controlW,
+                "Доказательства: одиночка · " + onOff(ModSettings.isEvidenceSingleplayerEnabled()),
                 () -> ModSettings.setEvidenceSingleplayerEnabled(!ModSettings.isEvidenceSingleplayerEnabled()));
-        toggle(0, py + u(153), "Тема: " + (RulesScreen.lightTheme ? "светлая" : "тёмная"), () -> {
-            RulesScreen.lightTheme = !RulesScreen.lightTheme;
-            ModSettings.setLightTheme(RulesScreen.lightTheme);
-        });
-        toggle(1, py + u(153), "Цвет: " + ACCENT_NAMES[ModSettings.getAccent()],
+        addToggle(leftX + inset, featureY + 60, controlW,
+                "Подсказки наказаний · " + onOff(ModSettings.isPunishmentHoverEnabled()),
+                () -> ModSettings.setPunishmentHoverEnabled(!ModSettings.isPunishmentHoverEnabled()));
+        addToggle(leftX + inset, featureY + 80, controlW,
+                "Правила нарушений в чате · " + onOff(ModSettings.isChatRuleTooltipEnabled()),
+                () -> ModSettings.setChatRuleTooltipEnabled(!ModSettings.isChatRuleTooltipEnabled()));
+        addToggle(leftX + inset, featureY + 100, controlW,
+                "Инфо над игроками · " + onOff(ModSettings.isPlayerInfoAboveNameEnabled()),
+                () -> ModSettings.setPlayerInfoAboveNameEnabled(!ModSettings.isPlayerInfoAboveNameEnabled()));
+
+        int appearanceY = py + 94;
+        addToggle(rightX + inset, appearanceY, controlW,
+                "Тема · " + (RulesScreen.lightTheme ? "Светлая" : "Тёмная"), () -> {
+                    RulesScreen.lightTheme = !RulesScreen.lightTheme;
+                    ModSettings.setLightTheme(RulesScreen.lightTheme);
+                });
+        addToggle(rightX + inset, appearanceY + 22, controlW,
+                "Акцент · " + ModSettings.accentName(),
                 () -> ModSettings.setAccent(ModSettings.getAccent() + 1));
-        tool(0, "Проверка модов", () -> minecraft.gui.setScreen(new ModCheckScreen(this)));
-        tool(1, "Статистика наказаний", () -> minecraft.gui.setScreen(new StatisticsScreen(this)));
-        tool(2, "Discord webhook", () -> minecraft.gui.setScreen(new DiscordWebhookScreen(this)));
-        addRenderableWidget(Button.builder(Component.literal("Дата вайпа"),
-                button -> minecraft.gui.setScreen(new WipeDateScreen(this)))
-                .bounds(px + 20, py + u(299), pw - 40, u(20)).build());
-        addRenderableWidget(Button.builder(Component.literal("На главную"),
+        addToggle(rightX + inset, appearanceY + 44, controlW,
+                "Фон рамки · " + ModSettings.panelBackgroundName(),
+                () -> ModSettings.setPanelBackground(ModSettings.panelBackgroundIndex() + 1));
+        addTool(rightX + inset, appearanceY + 66, controlW,
+                "Настроить предметы", () -> minecraft.gui.setScreen(new DroppedItemsSettingsScreen(this)));
+
+        int toolsY = py + 216;
+        int innerX = px + 20;
+        int innerW = Math.max(1, pw - 40);
+        int toolGap = 8;
+        int toolW = Math.max(1, (innerW - toolGap * 2) / 3);
+        int x1 = innerX;
+        int x2 = innerX + toolW + toolGap;
+        int x3 = innerX + (toolW + toolGap) * 2;
+
+        addTool(x1, toolsY + 20, toolW, "Проверка модов",
+                () -> minecraft.gui.setScreen(new ModCheckScreen(this)));
+        addTool(x2, toolsY + 20, toolW, "Статистика",
+                () -> minecraft.gui.setScreen(new StatisticsScreen(this)));
+        addTool(x3, toolsY + 20, toolW, "Discord",
+                () -> minecraft.gui.setScreen(new DiscordWebhookScreen(this)));
+        addTool(x1, toolsY + 43, toolW, "Дата вайпа",
+                () -> minecraft.gui.setScreen(new WipeDateScreen(this)));
+
+        addRenderableWidget(Button.builder(Component.literal("← На главную"),
                 button -> NexiumTabs.open(this, NexiumTabs.HOME))
-                .bounds(px + 20, py + u(335), pw - 40, u(20)).build());
+                .bounds(px + 12, py + ph - 26, pw - 24, 18).build());
     }
 
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(0, 0, width, height, 0xA9000000);
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         UiTheme.drawPanel(graphics, px, py, pw, ph);
         boolean shadow = !UiTheme.light();
-        graphics.text(font, "NEXIUM", px + 18, py + u(17), UiTheme.accent(), shadow);
-        graphics.text(font, "/ Настройки", px + 18 + font.width("NEXIUM") + 6, py + u(17), UiTheme.muted(), shadow);
-        graphics.fill(px + 12, py + u(40), px + pw - 12, py + u(41), UiTheme.sep());
-        boolean enabled = ModSettings.isEnabled();
-        UiTheme.drawCard(graphics, px + 14, py + u(46), pw - 28, u(19), false);
-        graphics.text(font, "СОСТОЯНИЕ МОДА", px + 22, py + u(52), UiTheme.muted(), shadow);
-        String state = enabled ? "ВКЛЮЧЁН" : "ВЫКЛЮЧЕН";
-        graphics.text(font, state, px + pw - 22 - font.width(state), py + u(52),
-                enabled ? 0xFF55DD77 : 0xFFFF7777, shadow);
-        drawGroup(graphics, "ФУНКЦИИ", py + u(68), py + u(76), py + u(134), shadow);
-        drawGroup(graphics, "ВНЕШНИЙ ВИД", py + u(139), py + u(147), py + u(178), shadow);
-        drawGroup(graphics, "ИНСТРУМЕНТЫ", py + u(200), py + u(208), py + u(271), shadow);
-        String footer = "Личные настройки сохраняются автоматически";
-        graphics.text(font, footer, px + (pw - font.width(footer)) / 2, py + ph - u(10), UiTheme.muted(), shadow);
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-    }
+        graphics.text(font, "НАСТРОЙКИ", px + 14, py + (20 - font.lineHeight) / 2, UiTheme.text(), shadow);
+        graphics.text(font, "Функции и параметры интерфейса", px + 14, py + 31, UiTheme.muted(), shadow);
 
-    private void drawGroup(GuiGraphicsExtractor graphics, String title, int titleY, int top, int bottom, boolean shadow) {
-        int left = px + 14;
-        int right = px + pw - 14;
-        UiTheme.drawCard(graphics, left, top, right - left, bottom - top, true);
-        graphics.text(font, title, left + 10, titleY, UiTheme.accent(), shadow);
+        int cardY = py + 54;
+        int cardH = 154;
+        UiTheme.drawCard(graphics, leftX, cardY, colWidth, cardH, true);
+        UiTheme.drawCard(graphics, rightX, cardY, colWidth, cardH, false);
+        graphics.text(font, "ФУНКЦИИ", leftX + 8, cardY + 8, UiTheme.accent(), shadow);
+        graphics.text(font, "ВНЕШНИЙ ВИД", rightX + 8, cardY + 8, UiTheme.accent(), shadow);
+
+        int toolsY = py + 216;
+        UiTheme.drawCard(graphics, px + 12, toolsY, pw - 24, 70, false);
+        graphics.text(font, "ДОПОЛНИТЕЛЬНО", px + 20, toolsY + 7, UiTheme.accent(), shadow);
+
+        String state = ModSettings.isEnabled() ? "АКТИВЕН" : "ОТКЛЮЧЁН";
+        graphics.text(font, state, px + pw - 14 - font.width(state), py + (20 - font.lineHeight) / 2,
+                ModSettings.isEnabled() ? 0xFF55C98A : 0xFFE06B72, shadow);
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        ScreenTransition.draw(graphics, width, height);
     }
 
     @Override
-    public void onClose() {
-        minecraft.gui.setScreen(parent);
-    }
+    public void onClose() { minecraft.gui.setScreen(parent); }
 
     @Override
     public boolean isPauseScreen() { return false; }

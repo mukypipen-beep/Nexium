@@ -13,17 +13,16 @@ import java.util.Locale;
 
 public final class JournalScreen extends Screen {
     private static final int ROW_HEIGHT = 22;
-    private int pageSize = 7;
-
     private final Screen parent;
     private int px, py, pw, ph;
-    private int page;
+    private int scrollOffset;
+    private int contentHeight;
+    private int scrollbarX;
     private int filter;
     private boolean oldestFirst;
     private boolean confirmClear;
     private EditBox searchBox;
     private List<PlayerRow> visibleRows = List.of();
-    private int pageCount = 1;
     private int filteredCount;
     private int searchWidth;
     private int listTop;
@@ -38,25 +37,33 @@ public final class JournalScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = Math.min(430, Math.max(280, width - 24));
-        ph = Math.min(310, Math.max(210, height - 16));
+        pw = Math.min(300, Math.max(280, width - 24));
+        ph = Math.min(210, Math.max(1, height - 20));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
-        listTop = py + 88;
-        listBottom = py + ph - 43;
-        pageSize = Math.max(1, (listBottom - listTop - 4) / ROW_HEIGHT);
-        searchWidth = Math.min(180, Math.max(60, pw - 250));
+        listTop = py + 54;
+        listBottom = py + ph - 30;
+        scrollbarX = px + pw - 22;
+        searchWidth = 92;
 
-        searchBox = new EditBox(font, px + 14, py + 48, searchWidth, 18,
+        searchBox = new EditBox(font, px + 14, py + 26, searchWidth, 18,
                 Component.literal("Search journal"));
         searchBox.setMaxLength(64);
         searchBox.setHint(Component.literal("Ник или причина"));
         searchBox.setResponder(value -> {
-            page = 0;
+            scrollOffset = 0;
             refreshRows();
         });
         addRenderableWidget(searchBox);
         refreshRows();
+    }
+
+    private int filterX() {
+        return px + 14 + searchWidth + 8;
+    }
+
+    private int sortX() {
+        return filterX() + font.width("Фильтр: " + filterName()) + 7;
     }
 
     private String query() {
@@ -101,11 +108,11 @@ public final class JournalScreen extends Screen {
         rows.sort(comparator.thenComparing(row -> row.nick().toLowerCase(Locale.ROOT)));
 
         filteredCount = rows.size();
-        pageCount = Math.max(1, (rows.size() + pageSize - 1) / pageSize);
-        page = Math.max(0, Math.min(page, pageCount - 1));
-        int from = Math.min(rows.size(), page * pageSize);
-        int to = Math.min(rows.size(), from + pageSize);
-        visibleRows = List.copyOf(rows.subList(from, to));
+        contentHeight = rows.size() * ROW_HEIGHT;
+        int viewportHeight = Math.max(0, listBottom - listTop);
+        int maxScroll = Math.max(0, contentHeight - viewportHeight);
+        scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
+        visibleRows = List.copyOf(rows);
     }
 
     private String filterName() {
@@ -126,35 +133,41 @@ public final class JournalScreen extends Screen {
 
     private void refreshFromDisk() {
         PunishLog.reloadFromDisk();
-        page = 0;
+        scrollOffset = 0;
         confirmClear = false;
         refreshRows();
+    }
+
+
+    private void drawJournalFrame(GuiGraphicsExtractor graphics) {
+        UiTheme.drawPanel(graphics, px, py, pw, ph);
     }
 
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX,
                                   int mouseY, float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(0, 0, width, height, 0xA9000000);
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX,
                                    int mouseY, float partialTick) {
-        UiTheme.drawPanel(graphics, px, py, pw, ph);
+        drawJournalFrame(graphics);
         boolean shadow = !UiTheme.light();
 
-        graphics.text(font, "NEXIUM", px + 16, py + 13, UiTheme.accent(), shadow);
-        graphics.text(font, "/ Журнал наказаний",
-                px + 16 + font.width("NEXIUM") + 6, py + 13, UiTheme.muted(), shadow);
-        graphics.fill(px + 10, py + 34, px + pw - 10, py + 35, UiTheme.sep());
+        String brand = "NEXIUM";
+        String section = "/ Журнал наказаний";
+        int titleX = px + 9;
+        int titleY = py + (20 - font.lineHeight) / 2;
+        graphics.text(font, brand, titleX, titleY, UiTheme.accent(), shadow);
+        graphics.text(font, section, titleX + font.width(brand) + 6,
+                titleY, UiTheme.muted(), shadow);
+        
 
-        int filterX = px + 14 + searchWidth + 8;
-        int sortX = filterX + 86;
-        graphics.text(font, "Фильтр: " + filterName(), filterX,
-                py + 53, UiTheme.accent(), shadow);
+        graphics.text(font, "Фильтр: " + filterName(), filterX(),
+                py + 32, UiTheme.accent(), shadow);
         graphics.text(font, "Сорт.: " + (oldestFirst ? "старые" : "новые"),
-                sortX, py + 53, UiTheme.muted(), shadow);
+                sortX(), py + 32, UiTheme.muted(), shadow);
 
         UiTheme.drawCard(graphics, px + 12, listTop - 3, pw - 24,
                 listBottom - listTop + 4, false);
@@ -164,42 +177,68 @@ public final class JournalScreen extends Screen {
                     ? "Записей не найдено" : "По запросу ничего не найдено";
             graphics.text(font, emptyText, px + 22, listTop + 10, UiTheme.muted(), shadow);
         } else {
-            for (int i = 0; i < visibleRows.size(); i++) {
-                PlayerRow row = visibleRows.get(i);
-                int y = listTop + i * ROW_HEIGHT;
-                boolean hovered = mouseX >= px + 16 && mouseX <= px + pw - 16
+            int viewportHeight = Math.max(0, listBottom - listTop);
+            int first = Math.max(0, scrollOffset / ROW_HEIGHT);
+            int last = Math.min(visibleRows.size(),
+                    (scrollOffset + viewportHeight + ROW_HEIGHT - 1) / ROW_HEIGHT);
+            int rowLeft = px + 16;
+            int rowRight = scrollbarX - 7;
+            graphics.enableScissor(rowLeft, listTop, rowRight, listBottom);
+            for (int i = first; i < last; i++) {
+                int y = listTop + i * ROW_HEIGHT - scrollOffset;
+                boolean hovered = mouseX >= rowLeft && mouseX < rowRight
                         && mouseY >= y && mouseY < y + ROW_HEIGHT;
-                if (hovered) graphics.fill(px + 16, y, px + pw - 16,
+                if (hovered) graphics.fill(rowLeft, y, rowRight,
                         y + ROW_HEIGHT - 1, UiTheme.surfaceRaised());
+                graphics.fill(rowLeft + 4, y + ROW_HEIGHT - 1,
+                        rowRight - 2, y + ROW_HEIGHT, UiTheme.sep());
+            }
+            graphics.disableScissor();
 
-                graphics.text(font, row.nick(), px + 22, y + 7,
-                        UiTheme.text(), shadow);
+            // Draw text in separate clipped passes. This avoids nested scissor regions
+            // and keeps long nicknames from colliding with the date/count column.
+            for (int i = first; i < last; i++) {
+                PlayerRow row = visibleRows.get(i);
+                int y = listTop + i * ROW_HEIGHT - scrollOffset;
                 String info = row.punishments() + " · " + formatDate(row.latestTimestamp());
-                graphics.text(font, info, px + pw - 22 - font.width(info),
-                        y + 7, UiTheme.muted(), shadow);
-                graphics.fill(px + 20, y + ROW_HEIGHT - 1,
-                        px + pw - 20, y + ROW_HEIGHT, UiTheme.sep());
+                int infoWidth = font.width(info);
+                int infoX = rowRight - 5 - infoWidth;
+                int nickX = px + 22;
+
+                graphics.enableScissor(nickX, listTop, Math.max(nickX, infoX - 8), listBottom);
+                graphics.text(font, row.nick(), nickX, y + 7, UiTheme.text(), shadow);
+                graphics.disableScissor();
+
+                graphics.enableScissor(Math.max(rowLeft + 72, infoX), listTop,
+                        rowRight - 4, listBottom);
+                graphics.text(font, info, infoX, y + 7, UiTheme.muted(), shadow);
+                graphics.disableScissor();
+            }
+
+            if (contentHeight > viewportHeight && viewportHeight > 0) {
+                int thumbHeight = Math.max(18, viewportHeight * viewportHeight / contentHeight);
+                int maxScroll = contentHeight - viewportHeight;
+                int thumbTravel = viewportHeight - thumbHeight;
+                int thumbY = listTop + (maxScroll == 0 ? 0
+                        : thumbTravel * scrollOffset / maxScroll);
+                graphics.fill(scrollbarX, listTop, scrollbarX + 3, listBottom, UiTheme.sep());
+                graphics.fill(scrollbarX, thumbY, scrollbarX + 3,
+                        thumbY + thumbHeight, UiTheme.accent());
             }
         }
 
-        String pageText = "Стр. " + (page + 1) + "/" + pageCount
-                + " · " + filteredCount;
-        graphics.text(font, pageText, px + 16, py + ph - 31, UiTheme.muted(), shadow);
+        graphics.text(font, "Записей: " + filteredCount,
+                px + 16, py + ph - 15, UiTheme.muted(), shadow);
 
-        graphics.text(font, "Обновить", px + pw - 202, py + ph - 31,
+        graphics.text(font, "Обновить", px + pw - 112, py + ph - 15,
                 UiTheme.accent(), shadow);
-        graphics.text(font, confirmClear ? "Подтвердить очистку" : "Очистить",
-                px + pw - 126, py + ph - 31,
+        graphics.text(font, confirmClear ? "Подтвердить" : "Очистить",
+                px + pw - 58, py + ph - 15,
                 confirmClear ? 0xFFFF7777 : UiTheme.muted(), shadow);
 
-        graphics.text(font, "На главную", px + 16, py + ph - 14,
-                UiTheme.text(), shadow);
-        graphics.text(font, "‹", px + pw - 58, py + ph - 16,
-                page > 0 ? UiTheme.text() : UiTheme.muted(), shadow);
-        graphics.text(font, "›", px + pw - 28, py + ph - 16,
-                page + 1 < pageCount ? UiTheme.text() : UiTheme.muted(), shadow);
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        ScreenTransition.draw(graphics, width, height);
     }
 
     @Override
@@ -208,40 +247,49 @@ public final class JournalScreen extends Screen {
         double mouseY = event.y();
         int button = event.button();
         if (button == 0) {
-            int filterX = px + 14 + searchWidth + 8;
-            if (mouseY >= py + 43 && mouseY <= py + 65
-                    && mouseX >= filterX && mouseX < filterX + 80) {
+            if (mouseY >= py + 42 && mouseY <= py + 62
+                    && mouseX >= filterX() && mouseX < filterX() + font.width("Фильтр: ДРУГОЕ") + 4) {
                 filter = (filter + 1) % 4;
-                page = 0;
+                scrollOffset = 0;
                 refreshRows();
                 return true;
             }
-            int sortX = filterX + 86;
-            if (mouseY >= py + 43 && mouseY <= py + 65
-                    && mouseX >= sortX && mouseX < sortX + 108) {
+            if (mouseY >= py + 42 && mouseY <= py + 62
+                    && mouseX >= sortX() && mouseX < sortX() + font.width("Сорт.: старые") + 4) {
                 oldestFirst = !oldestFirst;
-                page = 0;
+                scrollOffset = 0;
                 refreshRows();
                 return true;
             }
-            if (mouseY >= listTop && mouseY < listTop + visibleRows.size() * ROW_HEIGHT
-                    && mouseX >= px + 16 && mouseX <= px + pw - 16) {
-                int index = (int) ((mouseY - listTop) / ROW_HEIGHT);
+            if (mouseY >= listTop && mouseY < listBottom
+                    && mouseX >= scrollbarX - 4 && mouseX <= scrollbarX + 7) {
+                int viewportHeight = Math.max(0, listBottom - listTop);
+                int maxScroll = Math.max(0, contentHeight - viewportHeight);
+                if (maxScroll > 0) {
+                    double ratio = (mouseY - listTop) / (double) viewportHeight;
+                    scrollOffset = (int) Math.round(maxScroll * ratio);
+                    refreshRows();
+                }
+                return true;
+            }
+            if (mouseY >= listTop && mouseY < listBottom
+                    && mouseX >= px + 16 && mouseX < scrollbarX - 7) {
+                int index = (int) ((mouseY - listTop + scrollOffset) / ROW_HEIGHT);
                 if (index >= 0 && index < visibleRows.size()) {
                     minecraft.gui.setScreen(new PlayerDetailsScreen(this,
                             visibleRows.get(index).nick(), false));
                     return true;
                 }
             }
-            if (mouseY >= py + ph - 37 && mouseY <= py + ph - 20) {
-                if (mouseX >= px + pw - 210 && mouseX < px + pw - 132) {
+            if (mouseY >= py + ph - 21 && mouseY <= py + ph - 4) {
+                if (mouseX >= px + pw - 118 && mouseX < px + pw - 64) {
                     refreshFromDisk();
                     return true;
                 }
-                if (mouseX >= px + pw - 132 && mouseX < px + pw - 12) {
+                if (mouseX >= px + pw - 64 && mouseX < px + pw - 8) {
                     if (confirmClear) {
                         PunishLog.clear();
-                        page = 0;
+                        scrollOffset = 0;
                         confirmClear = false;
                         refreshRows();
                     } else {
@@ -249,23 +297,6 @@ public final class JournalScreen extends Screen {
                     }
                     return true;
                 }
-            }
-            if (mouseY >= py + ph - 20 && mouseY <= py + ph
-                    && mouseX >= px + 10 && mouseX < px + 110) {
-                NexiumTabs.open(this, NexiumTabs.HOME);
-                return true;
-            }
-            if (mouseY >= py + ph - 20 && mouseY <= py + ph
-                    && mouseX >= px + pw - 70 && mouseX < px + pw - 40) {
-                page = Math.max(0, page - 1);
-                refreshRows();
-                return true;
-            }
-            if (mouseY >= py + ph - 20 && mouseY <= py + ph
-                    && mouseX >= px + pw - 40 && mouseX <= px + pw - 10) {
-                page = Math.min(pageCount - 1, page + 1);
-                refreshRows();
-                return true;
             }
         }
         return super.mouseClicked(event, doubleClick);
@@ -275,11 +306,15 @@ public final class JournalScreen extends Screen {
     public boolean mouseScrolled(double mouseX, double mouseY,
                                  double horizontalAmount, double verticalAmount) {
         if (mouseX >= px + 8 && mouseX <= px + pw - 8
-                && mouseY >= listTop && mouseY <= listBottom && pageCount > 1) {
-            page = Math.max(0, Math.min(pageCount - 1,
-                    page - (int) Math.signum(verticalAmount)));
-            refreshRows();
-            return true;
+                && mouseY >= listTop && mouseY < listBottom) {
+            int viewportHeight = Math.max(0, listBottom - listTop);
+            int maxScroll = Math.max(0, contentHeight - viewportHeight);
+            if (maxScroll > 0) {
+                int delta = (int) Math.round(verticalAmount * ROW_HEIGHT * 2.0);
+                if (delta == 0) delta = (int) Math.signum(verticalAmount);
+                scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset - delta));
+                return true;
+            }
         }
         return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
     }
