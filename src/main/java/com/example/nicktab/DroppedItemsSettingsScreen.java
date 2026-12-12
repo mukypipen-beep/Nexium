@@ -87,7 +87,6 @@ public final class DroppedItemsSettingsScreen extends Screen {
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
                                   float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(0, 0, width, height, 0x58000000);
     }
 
     @Override
@@ -95,9 +94,9 @@ public final class DroppedItemsSettingsScreen extends Screen {
                                    float partialTick) {
         UiTheme.drawPanel(graphics, px, py, pw, ph);
         boolean shadow = !UiTheme.light();
-        graphics.text(font, "NEXIUM", px + u(20), py + u(19), UiTheme.accent(), shadow);
+        graphics.text(font, "NEXIUM", px + u(20), py + (20 - font.lineHeight) / 2, UiTheme.accent(), shadow);
         graphics.text(font, "/ Предметы", px + u(20) + font.width("NEXIUM") + u(7),
-                py + u(19), UiTheme.muted(), shadow);
+                py + (20 - font.lineHeight) / 2, UiTheme.muted(), shadow);
         
 
         int cardX = px + u(16);
