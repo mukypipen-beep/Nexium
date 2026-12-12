@@ -25,7 +25,7 @@ import java.util.List;
 
 public final class ScreenshotEditorScreen extends Screen {
     private enum Tool {
-        BRUSH, ARROW, RECTANGLE, HIGHLIGHT
+        BRUSH, ARROW, RECTANGLE, HIGHLIGHT, ERASER
     }
 
     private static final int[] COLORS = {
@@ -117,9 +117,8 @@ public final class ScreenshotEditorScreen extends Screen {
             sizeIndex = (sizeIndex + 1) % SIZES.length;
         }).bounds(x, y, buttonWidth, buttonHeight).build());
         y += buttonHeight + gap;
-        addRenderableWidget(Button.builder(Component.literal("Отмена"), b -> {
-            if (!marks.isEmpty()) marks.remove(marks.size() - 1);
-        }).bounds(x, y, buttonWidth, buttonHeight).build());
+        addRenderableWidget(Button.builder(Component.literal("Ластик"), b -> setTool(Tool.ERASER))
+            .bounds(x, y, buttonWidth, buttonHeight).build());
 
         int bottomY = height - 44;
         addRenderableWidget(Button.builder(Component.literal("Сохранить"), b -> saveImage())
@@ -191,6 +190,7 @@ public final class ScreenshotEditorScreen extends Screen {
             case ARROW -> "Стрелка";
             case RECTANGLE -> "Рамка";
             case HIGHLIGHT -> "Подсветка";
+            case ERASER -> "Ластик";
         };
         graphics.text(font, "Инструмент: " + toolName, panelX + 6, height - 70, UiTheme.text(), false);
         graphics.text(font, "Цвет: " + (colorIndex + 1), panelX + 6, height - 57, UiTheme.muted(), false);
@@ -317,6 +317,11 @@ public final class ScreenshotEditorScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (event.button() == 0 && insideImage(event.x(), event.y())) {
+            if (tool == Tool.ERASER) {
+                drawing = true;
+                eraseAt(toImagePoint(event.x(), event.y()));
+                return true;
+            }
             drawing = true;
             current = new Mark(tool, COLORS[colorIndex], SIZES[sizeIndex]);
             current.points.add(toImagePoint(event.x(), event.y()));
@@ -330,6 +335,10 @@ public final class ScreenshotEditorScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (drawing && tool == Tool.ERASER) {
+            if (insideImage(event.x(), event.y())) eraseAt(toImagePoint(event.x(), event.y()));
+            return true;
+        }
         if (drawing && current != null) {
             Point point = toImagePoint(event.x(), event.y());
             if (tool == Tool.BRUSH) {
@@ -357,6 +366,49 @@ public final class ScreenshotEditorScreen extends Screen {
             return true;
         }
         return super.mouseReleased(event);
+    }
+
+    private void eraseAt(Point cursor) {
+        double radius = Math.max(3.0, SIZES[sizeIndex] / 2.0);
+        marks.removeIf(mark -> markTouches(mark, cursor, radius));
+    }
+
+    private boolean markTouches(Mark mark, Point cursor, double radius) {
+        double threshold = radius + Math.max(1, mark.size / 2.0);
+        if (mark.tool == Tool.HIGHLIGHT && mark.points.size() >= 2) {
+            Point a = mark.points.get(0);
+            Point b = mark.points.get(mark.points.size() - 1);
+            return cursor.x >= Math.min(a.x, b.x) - radius
+                && cursor.x <= Math.max(a.x, b.x) + radius
+                && cursor.y >= Math.min(a.y, b.y) - radius
+                && cursor.y <= Math.max(a.y, b.y) + radius;
+        }
+        if (mark.tool == Tool.RECTANGLE && mark.points.size() >= 2) {
+            Point a = mark.points.get(0);
+            Point b = mark.points.get(mark.points.size() - 1);
+            double left = Math.min(a.x, b.x), right = Math.max(a.x, b.x);
+            double top = Math.min(a.y, b.y), bottom = Math.max(a.y, b.y);
+            return distanceToSegment(cursor, new Point(left, top), new Point(right, top)) <= threshold
+                || distanceToSegment(cursor, new Point(right, top), new Point(right, bottom)) <= threshold
+                || distanceToSegment(cursor, new Point(right, bottom), new Point(left, bottom)) <= threshold
+                || distanceToSegment(cursor, new Point(left, bottom), new Point(left, top)) <= threshold;
+        }
+        if (mark.points.size() == 1) {
+            Point p = mark.points.get(0);
+            return Math.hypot(cursor.x - p.x, cursor.y - p.y) <= threshold;
+        }
+        for (int i = 1; i < mark.points.size(); i++) {
+            if (distanceToSegment(cursor, mark.points.get(i - 1), mark.points.get(i)) <= threshold) return true;
+        }
+        return false;
+    }
+
+    private double distanceToSegment(Point p, Point a, Point b) {
+        double dx = b.x - a.x, dy = b.y - a.y;
+        double lengthSquared = dx * dx + dy * dy;
+        if (lengthSquared == 0) return Math.hypot(p.x - a.x, p.y - a.y);
+        double t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSquared));
+        return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
     }
 
     private void saveImage() {
