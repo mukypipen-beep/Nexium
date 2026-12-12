@@ -81,14 +81,6 @@ public final class RecorderScreen extends Screen {
 
     private void rebuildButtons() {
         clearWidgets();
-        List<RecorderService.CaptureDisplay> displays = RecorderService.captureDisplays();
-        String displayLabel = displays.isEmpty() ? "Экран недоступен"
-                : displays.get(RecorderService.selectedDisplayIndex()).label(RecorderService.selectedDisplayIndex(), displays.size());
-        int displayButtonWidth = Math.min(184, pw - 112);
-        addRenderableWidget(Button.builder(Component.literal(displayLabel), b -> {
-            RecorderService.nextCaptureDisplay();
-            rebuildButtons();
-        }).bounds(px + pw - displayButtonWidth - 14, py + 12, displayButtonWidth, 20).build());
         int gap = 6;
         int bw = Math.max(72, (pw - 32 - gap * 2) / 3);
         int y = py + 48;
@@ -99,8 +91,11 @@ public final class RecorderScreen extends Screen {
             notice = RecorderService.message(); noticeUntil = System.currentTimeMillis() + 2500L;
             rebuildButtons();
         }).bounds(startX, y, bw, 20).build());
-        addRenderableWidget(Button.builder(Component.literal(RecorderService.paused() ? "Продолжить" : "Пауза"), b -> {
-            RecorderService.pauseOrResume();
+        List<RecorderService.CaptureDisplay> displays = RecorderService.captureDisplays();
+        String displayLabel = displays.isEmpty() ? "Экран недоступен"
+                : displays.get(RecorderService.selectedDisplayIndex()).label(RecorderService.selectedDisplayIndex(), displays.size());
+        addRenderableWidget(Button.builder(Component.literal(displayLabel), b -> {
+            RecorderService.nextCaptureDisplay();
             rebuildButtons();
         }).bounds(startX + bw + gap, y, bw, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Кадры: " + RecorderService.captureFps()), b -> {
