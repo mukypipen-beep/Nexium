@@ -76,8 +76,8 @@ public final class SettingsScreen extends Screen {
                 "Акцент · " + ACCENT_NAMES[ModSettings.getAccent()],
                 () -> ModSettings.setAccent(ModSettings.getAccent() + 1));
         addToggle(rightX + inset, appearanceY + 44, controlW,
-                "Рамка · " + ModSettings.getFrameColorName(),
-                () -> ModSettings.setFrameColor(ModSettings.getFrameColorIndex() + 1));
+                "Фон рамки · " + ModSettings.panelBackgroundName(),
+                () -> ModSettings.setPanelBackground(ModSettings.panelBackgroundIndex() + 1));
         addTool(rightX + inset, appearanceY + 66, controlW,
                 "Настроить предметы", () -> minecraft.gui.setScreen(new DroppedItemsSettingsScreen(this)));
 
