@@ -30,33 +30,32 @@ jobs:
       - name: Build mod
         run: gradle build --no-daemon
 
-      - name: Verify icon assets
+      - name: Verify icon asset
         run: |
           python3 - <<'PY'
           import json, struct, zipfile, zlib
-          with zipfile.ZipFile('build/libs/contourium-1.0.9.jar') as jar:
+          with zipfile.ZipFile('build/libs/contourium-1.0.10.jar') as jar:
               meta = json.loads(jar.read('fabric.mod.json'))
-              icons = meta['icon']
-              assert isinstance(icons, dict) and {'128','64','32'} <= set(icons)
-              for size, path in icons.items():
-                  data = jar.read(path)
-                  assert data[:8] == bytes([137,80,78,71,13,10,26,10]), path
-                  width, height = struct.unpack('>II', data[16:24])
-                  assert (width, height) == (int(size), int(size)), (size, width, height)
-                  offset = 8
-                  while offset < len(data):
-                      length = struct.unpack('>I', data[offset:offset+4])[0]
-                      chunk_type = data[offset+4:offset+8]
-                      chunk_data = data[offset+8:offset+8+length]
-                      expected = struct.unpack('>I', data[offset+8+length:offset+12+length])[0]
-                      actual = zlib.crc32(chunk_type + chunk_data) & 0xffffffff
-                      assert actual == expected, f'{path}: corrupt PNG chunk'
-                      offset += 12 + length
-          print('All declared icon sizes are valid PNGs.')
+              icon = meta['icon']
+              assert isinstance(icon, str), 'Expected a single icon path'
+              data = jar.read(icon)
+              assert data[:8] == bytes([137,80,78,71,13,10,26,10]), icon
+              width, height = struct.unpack('>II', data[16:24])
+              assert width == height and width == 128, (width, height)
+              offset = 8
+              while offset < len(data):
+                  length = struct.unpack('>I', data[offset:offset+4])[0]
+                  chunk_type = data[offset+4:offset+8]
+                  chunk_data = data[offset+8:offset+8+length]
+                  expected = struct.unpack('>I', data[offset+8+length:offset+12+length])[0]
+                  actual = zlib.crc32(chunk_type + chunk_data) & 0xffffffff
+                  assert actual == expected, f'{icon}: corrupt PNG chunk'
+                  offset += 12 + length
+          print('Single-path 128x128 icon is a valid PNG.')
           PY
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
-          name: contourium-1.0.9
-          path: build/libs/contourium-1.0.9.jar
+          name: contourium-1.0.10
+          path: build/libs/contourium-1.0.10.jar
           if-no-files-found: error
