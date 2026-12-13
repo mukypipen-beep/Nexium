@@ -3,7 +3,7 @@ name: Build Contourium
 on:
   push:
     branches:
-      - contourium/mc-26.4-fabric
+      - contourium/mc-26.2-fabric
   workflow_dispatch:
 
 permissions:
@@ -25,7 +25,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.8.0'
+          gradle-version: '9.7.1'
 
       - name: Build mod
         run: gradle build --no-daemon
@@ -34,7 +34,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, struct, zipfile, zlib
-          with zipfile.ZipFile('build/libs/contourium-1.0.10.jar') as jar:
+          with zipfile.ZipFile('build/libs/contourium-1.0.11.jar') as jar:
               meta = json.loads(jar.read('fabric.mod.json'))
               icon = meta['icon']
               assert isinstance(icon, str), 'Expected a single icon path'
@@ -56,6 +56,6 @@ jobs:
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
-          name: contourium-1.0.10
-          path: build/libs/contourium-1.0.10.jar
+          name: contourium-1.0.11-mc-26.2
+          path: build/libs/contourium-1.0.11.jar
           if-no-files-found: error
