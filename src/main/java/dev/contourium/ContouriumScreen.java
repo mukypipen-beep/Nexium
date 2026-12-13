@@ -22,13 +22,13 @@ public final class ContouriumScreen extends Screen {
         settingButtons.clear();
         labels.clear();
 
-        int panelW = 310;
-        int panelH = 250;
+        int panelW = 340;
+        int panelH = 270;
         int left = (this.width - panelW) / 2;
         int top = Math.max(12, (this.height - panelH) / 2);
-        int x = this.width / 2 - 130;
+        int x = this.width / 2 - 140;
         int y = top + 35;
-        int w = 260;
+        int w = 280;
 
         addSettingButton(x, y, w,
                 () -> "Обводка: " + (ContouriumConfig.enabled ? "ВКЛ" : "ВЫКЛ"),
@@ -83,8 +83,8 @@ public final class ContouriumScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics) {
-        int panelW = 310;
-        int panelH = 250;
+        int panelW = 340;
+        int panelH = 270;
         int left = (this.width - panelW) / 2;
         int top = Math.max(12, (this.height - panelH) / 2);
 
@@ -93,9 +93,9 @@ public final class ContouriumScreen extends Screen {
         graphics.fill(left, top, left + panelW, top + 2, 0xFF55D6FF);
         graphics.centeredText(this.font, "CONTOURIUM", this.width / 2, top + 10, 0xFFFFFFFF);
         graphics.centeredText(this.font, "Нажимай кнопки, чтобы менять параметры", this.width / 2,
-                top + panelH - 28, 0xFFB8C5D6);
+                top + panelH - 25, 0xFFB8C5D6);
         graphics.centeredText(this.font, "Бинд: Настройки → Управление → Назначение клавиш → Разное",
-                this.width / 2, top + panelH - 15, 0xFF8FA3BA);
+                this.width / 2, top + panelH - 12, 0xFF8FA3BA);
 
         // Draw the vanilla widgets after the panel so they remain clickable and visible.
         super.extractRenderState(graphics);
