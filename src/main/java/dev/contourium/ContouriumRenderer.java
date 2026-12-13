@@ -1,5 +1,8 @@
 package dev.contourium;
 
+import java.util.HashSet;
+import java.util.Set;
+
 import net.minecraft.client.renderer.gizmos.DrawableGizmoPrimitives;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.phys.Vec3;
@@ -26,14 +29,24 @@ public final class ContouriumRenderer {
             float width = ContouriumConfig.width;
 
             DrawableGizmoPrimitives lines = new DrawableGizmoPrimitives();
+            Set<Vec3> corners = new HashSet<>();
             shape.forAllEdges((x1, y1, z1, x2, y2, z2) -> {
                 Vec3 start = new Vec3(blockPos.getX() + x1, blockPos.getY() + y1, blockPos.getZ() + z1);
                 Vec3 end = new Vec3(blockPos.getX() + x2, blockPos.getY() + y2, blockPos.getZ() + z2);
-                lines.addLine(start, end, glowColor, Math.min(20.0f, width * 2.2f));
+                corners.add(start);
+                corners.add(end);
+                lines.addLine(start, end, glowColor, Math.min(40.0f, width * 2.2f));
                 lines.addLine(start, end, color, width);
             });
 
-            // onTop=true is the renderer's explicit depth-bypass path for the x-ray option.
+            // Round endpoint caps overlap at shared vertices, preventing visible gaps at thick-line corners.
+            float capSize = width * 1.08f;
+            float glowCapSize = Math.min(40.0f, width * 2.35f);
+            for (Vec3 corner : corners) {
+                lines.addPoint(corner, glowColor, glowCapSize);
+                lines.addPoint(corner, color, capSize);
+            }
+
             lines.submit(context.submitNodeCollector(), camera, ContouriumConfig.xray);
             return false;
         });
