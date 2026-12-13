@@ -4,6 +4,7 @@
   "version": "${version}",
   "name": "Contourium",
   "description": "A client-side block outline customization mod.",
+  "icon": "assets/contourium/icon.png",
   "environment": "client",
   "entrypoints": {
     "client": [
