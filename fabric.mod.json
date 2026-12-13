@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "contourium",
+  "version": "${version}",
+  "name": "Contourium",
+  "description": "A client-side block outline customization mod.",
+  "icon": {
+    "32": "assets/contourium/icon-32.png",
+    "64": "assets/contourium/icon-64.png",
+    "128": "assets/contourium/icon.png"
+  },
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.contourium.ContouriumClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.4",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

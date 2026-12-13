@@ -11,11 +11,12 @@ Client-side Fabric mod for Minecraft 26.4. It replaces the vanilla block-target 
 - Normal/x-ray visibility, width 1–20, opacity, pulse, HEX/palette/rainbow/animated hue modes.
 - Palette color selection uses a slider with named, color-tinted labels; changes apply without closing the menu.
 - Settings persist in `.minecraft/config/contourium.properties`.
+- Mod icon metadata declares separate valid 128×128, 64×64 and 32×32 PNG assets for interfaces that select icon resolution from Fabric metadata.
 
 ## Build
 
-Requires Java 25 and Gradle 9.8.0. Run `gradle build`. The JAR is written to `build/libs/contourium-1.0.8.jar`.
+Requires Java 25 and Gradle 9.8.0. Run `gradle build`. The JAR is written to `build/libs/contourium-1.0.9.jar`.
 
 ## Validation
 
-GitHub Actions verifies compilation. In-game visual validation is still required. The gradient mode currently animates hue over time rather than producing a spatial gradient along each edge. Arbitrary HEX editing in the GUI is not implemented yet.
+The CI build validates compilation and verifies every declared icon asset is a valid PNG of the declared dimensions. Launcher profile icons are controlled by the launcher itself; a mod JAR cannot force every launcher to display a per-mod icon. In-game visual validation is still required.

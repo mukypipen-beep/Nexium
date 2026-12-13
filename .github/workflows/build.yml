@@ -30,9 +30,27 @@ jobs:
       - name: Build mod
         run: gradle build --no-daemon
 
+      - name: Verify icon assets
+        run: |
+          python3 - <<'PY'
+          import json, zipfile
+          from pathlib import Path
+          with zipfile.ZipFile('build/libs/contourium-1.0.9.jar') as jar:
+              meta = json.loads(jar.read('fabric.mod.json'))
+              icons = meta['icon']
+              assert isinstance(icons, dict) and {'128','64','32'} <= set(icons)
+              for size, path in icons.items():
+                  data = jar.read(path)
+                  assert data.startswith(b'\\x89PNG\\r\\n\\x1a\\n'), path
+                  from PIL import Image
+                  import io
+                  im = Image.open(io.BytesIO(data)); im.verify()
+                  assert im.size == (int(size), int(size)), (size, im.size)
+          print('All declared icon sizes are valid PNGs.')
+          PY
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
-          name: contourium-1.0.8
-          path: build/libs/contourium-1.0.8.jar
+          name: contourium-1.0.9
+          path: build/libs/contourium-1.0.9.jar
           if-no-files-found: error
