@@ -19,4 +19,4 @@ Requires Java 25 and Gradle 9.8.0. Run `gradle build`. The JAR is written to `bu
 
 ## Validation
 
-The CI build validates compilation and verifies every declared icon asset is a valid PNG of the declared dimensions. Launcher profile icons are controlled by the launcher itself; a mod JAR cannot force every launcher to display a per-mod icon. In-game visual validation is still required.
+The CI build validates compilation and verifies every declared icon asset is a valid PNG of the declared dimensions. Launcher profile icons are controlled by the launcher itself; a mod JAR cannot force every launcher to display a per-mod icon. The standalone icon artwork is also available at `src/main/resources/assets/contourium/icon.png`. In-game visual validation is still required.
