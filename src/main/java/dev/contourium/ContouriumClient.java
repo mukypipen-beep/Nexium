@@ -13,8 +13,8 @@ public final class ContouriumClient implements ClientModInitializer {
         ContouriumConfig.load();
         ContouriumRenderer.register();
 
-        // Minecraft 26.4 uses the key-code constructor; InputConstants.Type.KEYSYM
-        // is no longer part of this API.
+        // Registered through Fabric so it appears in Minecraft:
+        // Options -> Controls -> Key Binds -> Miscellaneous.
         openSettingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.contourium.open_settings",
                 77,
@@ -23,7 +23,9 @@ public final class ContouriumClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openSettingsKey.consumeClick()) {
-                if (client.player != null) client.setScreenAndShow(new ContouriumScreen());
+                if (client.player != null && client.screen == null) {
+                    client.setScreenAndShow(new ContouriumScreen());
+                }
             }
         });
     }

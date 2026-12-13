@@ -4,24 +4,17 @@ Client-side Fabric mod for Minecraft 26.4. It replaces the vanilla block-target 
 
 ## Features
 
-- Uses the real `VoxelShape`, not a full block-position cube. Stairs, slabs, fences, trapdoors and other non-cubic shapes retain their actual geometry.
-- Enumerates the shape's edges and renders them as lines.
-- Press **M** to open settings.
-- Normal visibility and x-ray visibility through the on-top gizmo rendering path.
-- Width 1–20, opacity and pulse.
-- HEX/palette/rainbow/animated hue-gradient color modes.
+- Uses actual block collision/outline shape geometry rather than a full block-position cube.
+- Press the configurable **Open Contourium settings** key to open the menu. Default: **M**.
+- The key is registered with Fabric and appears in **Options → Controls → Key Binds → Miscellaneous**. Rebind it there to any available key.
+- Menu buttons immediately update the selected setting and save it to config.
+- Normal/x-ray visibility, width 1–20, opacity, pulse, HEX/palette/rainbow/animated hue modes.
 - Settings persist in `.minecraft/config/contourium.properties`.
 
 ## Build
 
-Requires Java 25 and Gradle 9.8.0:
+Requires Java 25 and Gradle 9.8.0. Run `gradle build`. The JAR is written to `build/libs/contourium-1.0.4.jar`.
 
-```bash
-gradle build
-```
+## Validation
 
-The JAR is written to `build/libs/contourium-1.0.3.jar`.
-
-## Validation status
-
-The source is being validated by GitHub Actions. The current gradient mode animates hue over time rather than assigning a spatial colour gradient to each individual edge. The custom outline and x-ray rendering still require an in-game visual check.
+GitHub Actions verifies compilation. In-game visual validation is still required. The gradient mode currently animates hue over time rather than producing a spatial gradient along each edge. Arbitrary HEX editing in the GUI is not implemented yet.
