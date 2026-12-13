@@ -12,9 +12,21 @@ import java.util.Properties;
 public final class ContouriumConfig {
     public enum ColorMode { HEX, PALETTE, RAINBOW, GRADIENT }
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("contourium.properties");
+    private static final String[] PALETTE_NAMES = {
+        "Лазурный", "Небесный", "Синий", "Королевский синий", "Индиго", "Фиолетовый",
+        "Сиреневый", "Пурпурный", "Розовый", "Малиновый", "Красный", "Коралловый",
+        "Оранжевый", "Янтарный", "Золотой", "Жёлтый", "Лаймовый", "Зелёный",
+        "Изумрудный", "Мятный", "Бирюзовый", "Морская волна", "Белый", "Серебряный",
+        "Серый", "Графитовый", "Коричневый", "Бронзовый", "Персиковый", "Розовое золото",
+        "Ледяной", "Неоново-зелёный"
+    };
     private static final String[] PALETTE = {
-        "#55D6FF", "#A78BFA", "#34D399", "#FBBF24",
-        "#FB7185", "#F8FAFC", "#F97316", "#60A5FA"
+        "#55D6FF", "#38BDF8", "#2563EB", "#4169E1", "#4F46E5", "#7C3AED",
+        "#A78BFA", "#C026D3", "#EC4899", "#E11D48", "#EF4444", "#F87171",
+        "#F97316", "#F59E0B", "#FBBF24", "#FDE047", "#A3E635", "#22C55E",
+        "#10B981", "#6EE7B7", "#14B8A6", "#0D9488", "#FFFFFF", "#CBD5E1",
+        "#94A3B8", "#475569", "#92400E", "#B45309", "#FDBA74", "#F9A8D4",
+        "#BAE6FD", "#39FF14"
     };
 
     public static boolean enabled = true;
@@ -22,7 +34,7 @@ public final class ContouriumConfig {
     public static boolean pulse = true;
     public static int width = 3;
     public static float opacity = 1.0f;
-    public static ColorMode colorMode = ColorMode.HEX;
+    public static ColorMode colorMode = ColorMode.PALETTE;
     public static String hexColor = "#55D6FF";
     public static int paletteIndex = 0;
     public static float animationSpeed = 1.0f;
@@ -39,8 +51,8 @@ public final class ContouriumConfig {
             pulse = Boolean.parseBoolean(p.getProperty("pulse", "true"));
             width = clamp(parseInt(p.getProperty("width"), 3), 1, 20);
             opacity = clamp(parseFloat(p.getProperty("opacity"), 1.0f), 0.05f, 1.0f);
-            try { colorMode = ColorMode.valueOf(p.getProperty("colorMode", "HEX")); }
-            catch (IllegalArgumentException ignored) { colorMode = ColorMode.HEX; }
+            try { colorMode = ColorMode.valueOf(p.getProperty("colorMode", "PALETTE")); }
+            catch (IllegalArgumentException ignored) { colorMode = ColorMode.PALETTE; }
             hexColor = normalizeHex(p.getProperty("hexColor", "#55D6FF"));
             paletteIndex = Math.floorMod(parseInt(p.getProperty("paletteIndex"), 0), PALETTE.length);
             animationSpeed = clamp(parseFloat(p.getProperty("animationSpeed"), 1.0f), 0.1f, 5.0f);
@@ -92,19 +104,26 @@ public final class ContouriumConfig {
         return (Math.round(alpha * 255.0f) << 24) | (color(timeMs) & 0x00FFFFFF);
     }
 
-    public static String colorLabel() {
+    public static String colorModeLabel() {
         return switch (colorMode) {
-            case HEX -> "HEX " + hexColor;
-            case PALETTE -> "Palette " + (paletteIndex + 1);
-            case RAINBOW -> "Rainbow";
-            case GRADIENT -> "Gradient";
+            case HEX -> "Один цвет";
+            case PALETTE -> "Палитра";
+            case RAINBOW -> "Радуга";
+            case GRADIENT -> "Градиент";
         };
     }
 
-    public static void nextPreset() {
-        paletteIndex = (paletteIndex + 1) % PALETTE.length;
-        hexColor = PALETTE[paletteIndex];
+    public static String paletteColorLabel() {
+        return PALETTE_NAMES[paletteIndex] + "  " + PALETTE[paletteIndex];
     }
+
+    public static void stepPalette(int direction) {
+        paletteIndex = Math.floorMod(paletteIndex + direction, PALETTE.length);
+        hexColor = PALETTE[paletteIndex];
+        colorMode = ColorMode.PALETTE;
+    }
+
+    public static void nextPreset() { stepPalette(1); }
 
     private static int parseColor(String value) {
         try { return Integer.parseInt(normalizeHex(value).substring(1), 16); }
@@ -127,9 +146,7 @@ public final class ContouriumConfig {
             case 4 -> { r = x; b = c; }
             default -> { r = c; b = x; }
         }
-        return (Math.round((r + m) * 255) << 16) |
-               (Math.round((g + m) * 255) << 8) |
-                Math.round((b + m) * 255);
+        return (Math.round((r + m) * 255) << 16) | (Math.round((g + m) * 255) << 8) | Math.round((b + m) * 255);
     }
     private static int parseInt(String v, int d) { try { return Integer.parseInt(v); } catch (RuntimeException e) { return d; } }
     private static float parseFloat(String v, float d) { try { return Float.parseFloat(v); } catch (RuntimeException e) { return d; } }
