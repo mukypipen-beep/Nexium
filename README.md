@@ -7,13 +7,14 @@ Client-side Fabric mod for Minecraft 26.4. It replaces the vanilla block-target 
 - Uses actual block collision/outline shape geometry rather than a full block-position cube.
 - Press the configurable **Open Contourium settings** key to open the menu. Default: **M**.
 - The key is registered with Fabric and appears in **Options → Controls → Key Binds → Miscellaneous**. Rebind it there to any available key.
-- Menu buttons immediately update the selected setting and save it to config. The settings panel has been resized so the last control no longer collides with the footer.
+- Menu buttons and sliders immediately update the selected setting and save it to config.
 - Normal/x-ray visibility, width 1–20, opacity, pulse, HEX/palette/rainbow/animated hue modes.
+- Palette color selection uses a slider with named, color-tinted labels; changes apply without closing the menu.
 - Settings persist in `.minecraft/config/contourium.properties`.
 
 ## Build
 
-Requires Java 25 and Gradle 9.8.0. Run `gradle build`. The JAR is written to `build/libs/contourium-1.0.7.jar`.
+Requires Java 25 and Gradle 9.8.0. Run `gradle build`. The JAR is written to `build/libs/contourium-1.0.8.jar`.
 
 ## Validation
 

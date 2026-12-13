@@ -33,6 +33,6 @@ jobs:
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
-          name: contourium-1.0.7
-          path: build/libs/contourium-1.0.7.jar
+          name: contourium-1.0.8
+          path: build/libs/contourium-1.0.8.jar
           if-no-files-found: error

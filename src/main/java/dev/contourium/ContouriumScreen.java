@@ -2,7 +2,6 @@ package dev.contourium;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.IntConsumer;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSliderButton;
@@ -34,28 +33,26 @@ public final class ContouriumScreen extends Screen {
                 b -> { ContouriumConfig.xray = !ContouriumConfig.xray; updateToggle(b, "Рентген: ", ContouriumConfig.xray); });
 
         row += 34;
-        addButton(center - halfW, row, halfW, "Режим цвета: " + ContouriumConfig.colorModeLabel(),
-                b -> { ContouriumConfig.colorMode = ContouriumConfig.ColorMode.values()[Math.floorMod(ContouriumConfig.colorMode.ordinal()+1, ContouriumConfig.ColorMode.values().length)]; b.setMessage(Component.literal("Режим цвета: " + ContouriumConfig.colorModeLabel())); save(); });
-        addButton(center + 4, row, 34, "◀", b -> { ContouriumConfig.stepPalette(-1); updatePaletteButtons(); });
-        addButton(center + 42, row, 34, "▶", b -> { ContouriumConfig.stepPalette(1); updatePaletteButtons(); });
-        addButton(center + 80, row, 82, "Цвет", b -> { ContouriumConfig.colorMode = ContouriumConfig.ColorMode.PALETTE; save(); updatePaletteButtons(); });
+        addButton(center - halfW, row, 316, "Режим цвета: " + ContouriumConfig.colorModeLabel(),
+                b -> {
+                    ContouriumConfig.colorMode = ContouriumConfig.ColorMode.values()[
+                            Math.floorMod(ContouriumConfig.colorMode.ordinal() + 1, ContouriumConfig.ColorMode.values().length)];
+                    b.setMessage(Component.literal("Режим цвета: " + ContouriumConfig.colorModeLabel()));
+                    save();
+                });
 
-        row += 32;
-        addButton(center - halfW, row, 316, "Цвет: " + ContouriumConfig.paletteColorLabel(), b -> {
-            ContouriumConfig.colorMode = ContouriumConfig.ColorMode.PALETTE;
-            ContouriumConfig.stepPalette(1);
-            updatePaletteButtons();
-        });
+        row += 34;
+        addColorSlider(center - halfW, row, 316, 22);
 
-        row += 35;
+        row += 36;
         addSlider(center - halfW, row, 316, 20, "Толщина", ContouriumConfig.width / 20.0,
                 v -> ContouriumConfig.width = Math.max(1, Math.min(20, (int)Math.round(v * 19.0) + 1)), true);
 
-        row += 48;
+        row += 44;
         addSlider(center - halfW, row, 316, 20, "Прозрачность", ContouriumConfig.opacity,
                 v -> ContouriumConfig.opacity = (float)Math.max(0.05, Math.min(1.0, v)), false);
 
-        row += 48;
+        row += 44;
         addButton(center - halfW, row, halfW, "Пульсация: " + onOff(ContouriumConfig.pulse),
                 b -> { ContouriumConfig.pulse = !ContouriumConfig.pulse; b.setMessage(Component.literal("Пульсация: " + onOff(ContouriumConfig.pulse))); save(); });
         addButton(center + 4, row, halfW, "Сохранить и закрыть", b -> onClose());
@@ -67,15 +64,46 @@ public final class ContouriumScreen extends Screen {
         addRenderableWidget(button);
     }
 
-    private void addSlider(int x, int y, int w, int h, String name, double initial, java.util.function.DoubleConsumer apply, boolean integer) {
+    private void addColorSlider(int x, int y, int w, int h) {
+        double initial = ContouriumConfig.paletteIndex / (double)(ContouriumConfig.paletteSize() - 1);
+        AbstractSliderButton slider = new AbstractSliderButton(x, y, w, h, Component.empty(), initial) {
+            private int selectedIndex() {
+                return Math.max(0, Math.min(ContouriumConfig.paletteSize() - 1,
+                        (int)Math.round(value * (ContouriumConfig.paletteSize() - 1))));
+            }
+
+            @Override
+            protected void updateMessage() {
+                int index = selectedIndex();
+                Component label = Component.literal("Цвет: ")
+                        .append(Component.literal(ContouriumConfig.paletteColorName(index))
+                                .withStyle(style -> style.withColor(ContouriumConfig.paletteColorRgb(index))));
+                setMessage(label);
+            }
+
+            @Override
+            protected void applyValue() {
+                ContouriumConfig.setPaletteIndex(selectedIndex());
+                updateMessage();
+                save();
+            }
+        };
+        addRenderableWidget(slider);
+    }
+
+    private void addSlider(int x, int y, int w, int h, String name, double initial,
+                           java.util.function.DoubleConsumer apply, boolean integer) {
         AbstractSliderButton slider = new AbstractSliderButton(x, y, w, h, Component.literal(name), initial) {
-            @Override protected void updateMessage() {
+            @Override
+            protected void updateMessage() {
                 String valueText = integer
                         ? Integer.toString(Math.max(1, Math.min(20, (int)Math.round(value * 19.0) + 1))) + " px"
                         : Math.round(Math.max(0.05, value) * 100) + "%";
                 setMessage(Component.literal(name + ": " + valueText));
             }
-            @Override protected void applyValue() {
+
+            @Override
+            protected void applyValue() {
                 apply.accept(value);
                 save();
             }
@@ -83,20 +111,11 @@ public final class ContouriumScreen extends Screen {
         addRenderableWidget(slider);
     }
 
-    private void updatePaletteButtons() {
-        for (Button button : buttons) {
-            String text = button.getMessage().getString();
-            if (text.startsWith("Цвет: ") || text.equals("Цвет")) {
-                button.setMessage(Component.literal("Цвет: " + ContouriumConfig.paletteColorLabel()));
-            }
-        }
-        save();
-    }
-
     private static void updateToggle(Button b, String prefix, boolean enabled) {
         b.setMessage(Component.literal(prefix + onOff(enabled)));
         save();
     }
+
     private static String onOff(boolean value) { return value ? "ВКЛ" : "ВЫКЛ"; }
     private static void save() { ContouriumConfig.save(); }
 
@@ -116,7 +135,7 @@ public final class ContouriumScreen extends Screen {
         graphics.fill(left, top, left + panelW, top + panelH, 0xF01B2433);
         graphics.fill(left, top, left + panelW, top + 2, 0xFF55D6FF);
         graphics.centeredText(font, "CONTOURIUM", width / 2, top + 12, 0xFFFFFFFF);
-        graphics.centeredText(font, "Переключатели, стрелки и ползунки применяются сразу", width / 2,
+        graphics.centeredText(font, "Цвет и остальные параметры применяются сразу", width / 2,
                 top + panelH - 28, 0xFFB8C5D6);
         super.extractRenderState(graphics);
     }

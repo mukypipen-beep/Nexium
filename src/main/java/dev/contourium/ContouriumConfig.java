@@ -113,16 +113,18 @@ public final class ContouriumConfig {
         };
     }
 
-    public static String paletteColorLabel() {
-        return PALETTE_NAMES[paletteIndex] + "  " + PALETTE[paletteIndex];
-    }
+    public static int paletteSize() { return PALETTE.length; }
+    public static String paletteColorName(int index) { return PALETTE_NAMES[Math.floorMod(index, PALETTE_NAMES.length)]; }
+    public static int paletteColorRgb(int index) { return parseColor(PALETTE[Math.floorMod(index, PALETTE.length)]); }
+    public static String paletteColorLabel() { return paletteColorName(paletteIndex); }
 
-    public static void stepPalette(int direction) {
-        paletteIndex = Math.floorMod(paletteIndex + direction, PALETTE.length);
+    public static void setPaletteIndex(int index) {
+        paletteIndex = Math.floorMod(index, PALETTE.length);
         hexColor = PALETTE[paletteIndex];
         colorMode = ColorMode.PALETTE;
     }
 
+    public static void stepPalette(int direction) { setPaletteIndex(paletteIndex + direction); }
     public static void nextPreset() { stepPalette(1); }
 
     private static int parseColor(String value) {
