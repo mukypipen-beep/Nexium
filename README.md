@@ -13,7 +13,7 @@ Client-side Fabric mod for Minecraft 26.4. It replaces the vanilla block-target 
 
 ## Build
 
-Requires Java 25 and Gradle 9.8.0. Run `gradle build`. The JAR is written to `build/libs/contourium-1.0.5.jar`.
+Requires Java 25 and Gradle 9.8.0. Run `gradle build`. The JAR is written to `build/libs/contourium-1.0.6.jar`.
 
 ## Validation
 
