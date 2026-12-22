@@ -6,7 +6,6 @@ import com.example.nexium.network.NotebookUpdatePayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.cursor.Cursor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -15,6 +14,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
+
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,6 +35,7 @@ public final class NotebookScreen extends Screen {
     private List<List<Point>> turningPageStrokes = List.of();
     private List<List<Point>> turningUnderlayStrokes = List.of();
     private static final int PAGE_TURN_DURATION = 24;
+    private long notebookCursorHandle;
     private Point lastPoint;
     private static final int INK_DISTANCE_PER_UNIT = 280;
     private int inkDistance;
@@ -458,8 +459,9 @@ public final class NotebookScreen extends Screen {
         if (minecraft != null) {
             // Keep the notebook on the normal system pointer instead of allowing
             // item/screen cursor styles to replace it while this screen is open.
-            minecraft.getWindow().selectCursor(Cursor.DEFAULT);
             minecraft.getWindow().setAllowCursorChanges(false);
+            notebookCursorHandle = GLFW.glfwCreateStandardCursor(GLFW.GLFW_ARROW_CURSOR);
+            GLFW.glfwSetCursor(minecraft.getWindow().handle(), notebookCursorHandle);
         }
     }
 
@@ -509,8 +511,12 @@ public final class NotebookScreen extends Screen {
     public void onClose() {
         if (editable) { save(); syncToServer(); }
         if (minecraft != null) {
+            GLFW.glfwSetCursor(minecraft.getWindow().handle(), 0L);
+            if (notebookCursorHandle != 0L) {
+                GLFW.glfwDestroyCursor(notebookCursorHandle);
+                notebookCursorHandle = 0L;
+            }
             minecraft.getWindow().setAllowCursorChanges(true);
-            minecraft.getWindow().selectCursor(Cursor.DEFAULT);
         }
         super.onClose();
     }
