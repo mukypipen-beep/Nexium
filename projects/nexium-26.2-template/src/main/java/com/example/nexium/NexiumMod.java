@@ -7,7 +7,7 @@ public final class NexiumMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        ModItems.initialize();
         ModComponents.initialize();
+        ModItems.initialize();
     }
 }
