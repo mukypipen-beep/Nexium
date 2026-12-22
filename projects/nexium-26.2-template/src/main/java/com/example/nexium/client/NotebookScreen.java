@@ -7,7 +7,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -23,7 +23,7 @@ import java.util.List;
 
 public final class NotebookScreen extends Screen {
     private static final int INK_COLOR = 0xFF233F70;
-    private static final ResourceLocation NOTEBOOK_PAGE_TEXTURE = ResourceLocation.fromNamespaceAndPath("nexium_template", "textures/gui/notebook_page.png");
+    private static final Identifier NOTEBOOK_PAGE_TEXTURE = Identifier.fromNamespaceAndPath("nexium_template", "textures/gui/notebook_page.png");
     private final ItemStack notebook;
     private final boolean editable;
     private final boolean tornPageView;
