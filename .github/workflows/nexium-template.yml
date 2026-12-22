@@ -23,3 +23,11 @@ jobs:
       - name: Build mod
         working-directory: projects/nexium-26.2-template
         run: gradle build --no-daemon
+      - name: Upload mod JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexium-template-${{ github.sha }}
+          path: |
+            build/libs/*.jar
+            !build/libs/*-sources.jar
+          if-no-files-found: error
