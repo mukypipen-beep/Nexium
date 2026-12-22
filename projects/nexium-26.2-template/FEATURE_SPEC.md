@@ -53,6 +53,13 @@ This document records the first implementation scope for the separate Minecraft 
 - Page navigation must not alter saved drawings.
 - The exact gesture threshold and animation timing are implementation details to tune.
 
+### Opening the notebook
+- Right-click while holding the quill in the main hand opens the notebook UI, but only if a notebook is in the offhand.
+- If the offhand does not contain a notebook, right-click does nothing (no notebook UI and no quill action).
+- If the main hand does not contain the quill, this right-click opening behavior does not apply.
+- No separate keybind is required for opening the notebook.
+- While the notebook UI is open, right-click input is handled by the notebook UI for page-turn gestures and must not trigger the quill's normal use action.
+
 ## Open question before wiring the screen
 The notebook is required to be in the offhand and the quill in the main hand. Vanilla right-click uses the main-hand item first, so a separate keybind is likely needed to open the notebook screen without conflicting with quill use. The keybind has not been chosen yet.
 
