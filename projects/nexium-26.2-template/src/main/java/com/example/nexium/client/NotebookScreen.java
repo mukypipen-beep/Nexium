@@ -6,6 +6,7 @@ import com.example.nexium.network.NotebookUpdatePayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.cursor.Cursor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -452,6 +453,17 @@ public final class NotebookScreen extends Screen {
     }
 
     @Override
+    protected void init() {
+        super.init();
+        if (minecraft != null) {
+            // Keep the notebook on the normal system pointer instead of allowing
+            // item/screen cursor styles to replace it while this screen is open.
+            minecraft.getWindow().selectCursor(Cursor.DEFAULT);
+            minecraft.getWindow().setAllowCursorChanges(false);
+        }
+    }
+
+    @Override
     public void tick() {
         super.tick();
         if (pageTurnTicks > 0) pageTurnTicks--;
@@ -496,6 +508,10 @@ public final class NotebookScreen extends Screen {
     @Override
     public void onClose() {
         if (editable) { save(); syncToServer(); }
+        if (minecraft != null) {
+            minecraft.getWindow().setAllowCursorChanges(true);
+            minecraft.getWindow().selectCursor(Cursor.DEFAULT);
+        }
         super.onClose();
     }
 
