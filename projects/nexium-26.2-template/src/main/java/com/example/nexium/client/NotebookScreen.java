@@ -32,6 +32,7 @@ public final class NotebookScreen extends Screen {
     private int pageTurnTicks;
     private int pageTurnDirection = 1;
     private List<List<Point>> turningPageStrokes = List.of();
+    private List<List<Point>> turningUnderlayStrokes = List.of();
     private static final int PAGE_TURN_DURATION = 24;
     private Point lastPoint;
     private static final int INK_DISTANCE_PER_UNIT = 280;
@@ -124,8 +125,16 @@ public final class NotebookScreen extends Screen {
         int count = Math.max(1, Math.min(20, notebook.getOrDefault(ModComponents.NOTEBOOK_PAGE_COUNT, 1)));
         int nextPage = Math.max(0, Math.min(count - 1, page + direction));
         if (nextPage != page) {
-            // The animated sheet is always the page being left, in either direction.
-            turningPageStrokes = copyStrokes(pages.get(page));
+            if (direction < 0) {
+                // Backward: keep the current page underneath, then lower the
+                // destination page from top to bottom over it.
+                turningUnderlayStrokes = copyStrokes(pages.get(page));
+                turningPageStrokes = copyStrokes(pages.get(nextPage));
+            } else {
+                // Forward keeps the existing bottom-to-top page-turn behavior.
+                turningUnderlayStrokes = List.of();
+                turningPageStrokes = copyStrokes(pages.get(page));
+            }
             page = nextPage;
             pageTurnTicks = PAGE_TURN_DURATION;
             pageTurnDirection = Integer.signum(direction);
@@ -453,9 +462,19 @@ public final class NotebookScreen extends Screen {
                 int paper = (int) Math.sqrt(Math.max(0, 126 * 126 - y * y));
                 graphics.fill(cx - paper, cy + y, cx + paper, cy + y + 1, 0xFFE8D9B5);
             }
-            for (List<Point> stroke : pages.get(page)) drawStroke(graphics, stroke, cx, cy, null);
-            if (pageTurnTicks > 0) drawTurningPage(graphics, cx, cy, partialTick);
-            else turningPageStrokes = List.of();
+            if (pageTurnTicks > 0 && pageTurnDirection < 0) {
+                // The page being left remains visible until the descending
+                // destination sheet physically covers it.
+                for (List<Point> stroke : turningUnderlayStrokes) drawStroke(graphics, stroke, cx, cy, null);
+            } else {
+                for (List<Point> stroke : pages.get(page)) drawStroke(graphics, stroke, cx, cy, null);
+            }
+            if (pageTurnTicks > 0) {
+                drawTurningPage(graphics, cx, cy, partialTick);
+            } else {
+                turningPageStrokes = List.of();
+                turningUnderlayStrokes = List.of();
+            }
             drawBinding(graphics, cx, cy);
             graphics.text(font, "Страница " + (page + 1) + "/" +
                     notebook.getOrDefault(ModComponents.NOTEBOOK_PAGE_COUNT, 1), cx - 35, cy + 112, 0xFF30271D, false);
