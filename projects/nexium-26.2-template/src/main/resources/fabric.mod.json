@@ -4,6 +4,7 @@
   "version": "${version}",
   "name": "Template",
   "description": "A single-player drawing notebook prototype.",
+  "icon": "assets/nexium_template/icon.png",
   "environment": "client",
   "entrypoints": {
     "main": [
