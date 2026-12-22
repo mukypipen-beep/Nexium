@@ -1,4 +1,4 @@
-# Atelier of Witch Hat — feature specification
+# Template — feature specification
 
 This document records the first implementation scope for the separate Minecraft 26.2 Fabric project in this folder.
 
@@ -34,7 +34,7 @@ This document records the first implementation scope for the separate Minecraft 
 - The notebook stores up to 20 individual pages. A newly crafted notebook starts with 1 page.
 - Existing drawings must survive closing the screen, switching pages, and adding pages.
 
-## Round paper
+### Round paper
 - Crafting: 1 vanilla paper + shears produces 1 round paper sheet.
 - Shears are a reusable crafting tool and must not be consumed. This is implemented by a custom shapeless crafting recipe that returns the same shears stack to its input slot.
 - Round paper is used both to craft a notebook and to add pages to an existing notebook.
@@ -48,14 +48,14 @@ This document records the first implementation scope for the separate Minecraft 
 - Drawing requires all three conditions: notebook in offhand, quill in main hand, and at least one usable ink bottle in the hotbar.
 - Ink is consumed while drawing. Exact units-per-distance/rate remain to be tuned during testing.
 - Provide an eraser mode for local edits and a clear-page action for the current page only.
-- Ctrl+Z undoes the last drawing/erasing action; Ctrl+Y redoes it. Undo history is per page.
+- Ctrl+Z undoes the last drawing/erasing action; Ctrl+Y redoes it. Undo history is per page and session-only.
 - No zoom in the first version.
 - Show remaining ink in the top-right corner.
 
 ## Page navigation
 - Upward mouse gesture with right mouse button held: next page.
 - Downward gesture with right mouse button held: previous page.
-- Include a short page-turn animation around the notebook rings/binding.
+- A short page-turn fold animation is present; its visual quality and timing still need in-game testing.
 - Page navigation must not alter saved drawings.
 - The exact gesture threshold and animation timing are implementation details to tune.
 
@@ -70,11 +70,4 @@ This document records the first implementation scope for the separate Minecraft 
 - Do not add a separate keybind.
 - A right-click while the quill is in the main hand must open the notebook screen only when the notebook is in the offhand.
 - If the offhand does not contain the notebook, the interaction is consumed safely: no screen opens and no ordinary quill action runs.
-- Implement this by intercepting the quill's use interaction before its normal action, then opening the client screen when the offhand check passes.
-- While the notebook screen is open, right-click is reserved for the page-turn gesture and must not trigger a world interaction.
-
-## Explicitly deferred
-- Ink refill system and refill recipes.
-- Additional ink colors or magical properties.
-- Spell casting / magic-circle recognition.
-- Zoom and other advanced drawing tools.
+- Implement this by intercepting the quill's use interaction before its normal action, then opening the notebook screen on the client.
