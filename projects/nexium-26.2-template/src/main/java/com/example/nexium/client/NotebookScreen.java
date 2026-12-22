@@ -166,7 +166,7 @@ public final class NotebookScreen extends Screen {
             int ax = cx - 126 + a.x * 252 / 1000, ay = cy - 126 + a.y * 252 / 1000;
             int bx = cx - 126 + b.x * 252 / 1000, by = cy - 126 + b.y * 252 / 1000;
             int steps = Math.max(1, Math.max(Math.abs(bx - ax), Math.abs(by - ay)));
-            for (int n = 0; n <= steps; n++) {
+            for (int n = 0; n <= steps; n += 2) {
                 int px = ax + (bx - ax) * n / steps, py = ay + (by - ay) * n / steps;
                 int column = Math.max(0, Math.min(252, px - (cx - 126)));
                 if (foldEdgeAtX == null || py <= foldEdgeAtX[column]) graphics.fill(px - 1, py - 1, px + 2, py + 2, INK_COLOR);
