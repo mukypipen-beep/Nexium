@@ -325,7 +325,7 @@ public final class NotebookScreen extends Screen {
                 .getOrDefault(ModComponents.INK_AMOUNT, 100);
         graphics.text(font, "Чернила: " + ink + "/100", cx + 48, cy - 132, 0xFF24334A, false);
         graphics.text(font, "Страница " + (page + 1) + "/" +
-                notebook.getOrDefault(ModComponents.NOTEBOOK_PAGE_COUNT, 1), cx - 35, cy + 145, 0xFF30271D, false);
+                notebook.getOrDefault(ModComponents.NOTEBOOK_PAGE_COUNT, 1), cx - 35, cy + 112, 0xFF30271D, false);
     }
 
     @Override
