@@ -25,6 +25,8 @@ public final class NotebookScreen extends Screen {
     private boolean drawing;
     private boolean pageGesture;
     private double gestureStartY;
+    private int pageTurnTicks;
+    private int pageTurnDirection = 1;
     private Point lastPoint;
     private int inkDistance;
     private final List<List<String>> undo = new ArrayList<>();
@@ -101,8 +103,13 @@ public final class NotebookScreen extends Screen {
 
     private void changePage(int direction) {
         int count = Math.max(1, Math.min(20, notebook.getOrDefault(ModComponents.NOTEBOOK_PAGE_COUNT, 1)));
-        page = Math.max(0, Math.min(count - 1, page + direction));
-        save();
+        int nextPage = Math.max(0, Math.min(count - 1, page + direction));
+        if (nextPage != page) {
+            page = nextPage;
+            pageTurnTicks = 8;
+            pageTurnDirection = Integer.signum(direction);
+            save();
+        }
     }
 
     private void addPage() {
@@ -313,6 +320,12 @@ public final class NotebookScreen extends Screen {
     }
 
     @Override
+    public void tick() {
+        super.tick();
+        if (pageTurnTicks > 0) pageTurnTicks--;
+    }
+
+    @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         int cx = width / 2;
@@ -350,6 +363,17 @@ public final class NotebookScreen extends Screen {
                 int px = cx - 126 + p.x * 252 / 1000;
                 int py = cy - 126 + p.y * 252 / 1000;
                 graphics.fill(px - 1, py - 1, px + 2, py + 2, INK_COLOR);
+            }
+        }
+        if (pageTurnTicks > 0) {
+            double progress = 1.0 - pageTurnTicks / 8.0;
+            int curlWidth = (int) Math.round(24.0 * Math.sin(progress * Math.PI));
+            int curlOffset = pageTurnDirection > 0 ? curlWidth : -curlWidth;
+            int foldX = cx - 136 + curlOffset;
+            graphics.fill(foldX - 3, cy - 108, foldX + 5, cy + 108, 0x80523D2A);
+            if (curlWidth > 0) {
+                graphics.fill(foldX, cy - 108, foldX + curlWidth, cy + 108, 0xC9D8C49D);
+                graphics.fill(foldX + curlWidth - 2, cy - 108, foldX + curlWidth, cy + 108, 0xA06D573B);
             }
         }
         int bottleSlot = findInkBottle();
