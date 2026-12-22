@@ -25,33 +25,35 @@ if bbox is None:
 quill = quill.crop(bbox)
 fit_icon(quill).save(quill_path)
 
-# Ink bottle source is a UV atlas, not a usable flat item sprite. Isolate the
-# center/front bottle (including its label) and remove only the exterior
-# background connected to the crop boundary.
+# Use the dedicated bottle artwork from references/textures, not the old UV atlas.
 bottle_path = ROOT / "blue_ink_bottle.png"
-atlas = Image.open(bottle_path).convert("RGBA")
-if atlas.size != (1254, 1254):
-    raise RuntimeError(f"Unexpected ink bottle atlas size: {atlas.size}")
-bottle = atlas.crop((405, 380, 835, 875))
+reference_path = Path(__file__).resolve().parents[3] / "references/textures/Баночка.png"
+bottle = Image.open(reference_path).convert("RGBA")
 w, h = bottle.size
 px = bottle.load()
 seen = bytearray(w * h)
 queue = deque()
 
+def is_key_color(r, g, b):
+    # Remove the bright red, green, blue and magenta matte pixels around the
+    # supplied reference artwork without touching the dark purple glass.
+    return (
+        (r >= 170 and b >= 100 and g <= 90 and r - g >= 80)
+        or (r >= 170 and g <= 80 and b <= 110)
+        or (g >= 150 and r <= 120 and b <= 170)
+        or (b >= 170 and r <= 100 and g <= 150)
+    )
+
+# Strip chroma-key specks anywhere in the reference, including isolated ones.
+for y in range(h):
+    for x in range(w):
+        r, g, b, a = px[x, y]
+        if is_key_color(r, g, b):
+            px[x, y] = (0, 0, 0, 0)
+
 def is_background(x, y):
     r, g, b, a = px[x, y]
-    if a == 0:
-        return True
-    # Black atlas canvas and stray magenta/red/green keying pixels.
-    if max(r, g, b) <= 5:
-        return True
-    if r >= 170 and b >= 100 and g <= 90 and r - g >= 80:
-        return True
-    if r >= 170 and g <= 80 and b <= 110:
-        return True
-    if g >= 150 and r <= 120 and b <= 170:
-        return True
-    return False
+    return a == 0 or max(r, g, b) <= 5
 
 def add(x, y):
     i = y * w + x
@@ -59,6 +61,7 @@ def add(x, y):
         seen[i] = 1
         queue.append((x, y))
 
+# Remove the black matte only where it is connected to the image boundary.
 for x in range(w):
     add(x, 0); add(x, h - 1)
 for y in range(h):
@@ -73,6 +76,6 @@ while queue:
 
 bbox = bottle.getbbox()
 if bbox is None:
-    raise RuntimeError("Ink bottle extraction produced an empty image")
+    raise RuntimeError("Reference ink bottle extraction produced an empty image")
 bottle = bottle.crop(bbox)
 fit_icon(bottle).save(bottle_path)
