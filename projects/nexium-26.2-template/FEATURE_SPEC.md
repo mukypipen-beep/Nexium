@@ -2,6 +2,12 @@
 
 This document records the first implementation scope for the separate Minecraft 26.2 Fabric project in this folder.
 
+## Target environment
+- Single-player worlds only for the first release.
+- Persist notebook pages and ink amounts in item data so they survive world saves, game restarts, and moving items between slots.
+- Drawing input and notebook UI are client-side; item state must be saved through the normal world save path.
+- Multiplayer synchronization is explicitly out of scope for version 1.
+
 ## Core items
 
 ### Drawing quill
