@@ -10,5 +10,6 @@ public final class NexiumMod implements ModInitializer {
         ModComponents.initialize();
         ModItems.initialize();
         ModRecipes.initialize();
+        NotebookNetworking.initialize();
     }
 }
