@@ -1,11 +1,15 @@
 {
-  "type": "minecraft:crafting_shapeless",
-  "category": "misc",
-  "ingredients": [
-    "minecraft:feather",
-    "minecraft:rabbit_hide",
-    "minecraft:iron_nugget"
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "H  ",
+    " F ",
+    "  I"
   ],
+  "key": {
+    "H": "minecraft:rabbit_hide",
+    "F": "minecraft:feather",
+    "I": "minecraft:iron_nugget"
+  },
   "result": {
     "id": "nexium_template:quill",
     "count": 1
