@@ -315,10 +315,15 @@ public final class NotebookScreen extends Screen {
             int paper = (int) Math.sqrt(Math.max(0, 126 * 126 - y * y));
             graphics.fill(cx - paper, cy + y, cx + paper, cy + y + 1, 0xFFE8D9B5);
         }
-        // Small dark binding rings along the left edge of the round sheet.
-        for (int ringY : new int[]{-70, -24, 24, 70}) {
-            graphics.fill(cx - 143, cy + ringY - 5, cx - 134, cy + ringY + 5, 0xFF66503A);
-            graphics.fill(cx - 141, cy + ringY - 3, cx - 136, cy + ringY + 3, 0xFFC4B18D);
+        // Top binding strip with exactly two metal rings.
+        graphics.fill(cx - 76, cy - 146, cx + 76, cy - 128, 0xFF493321);
+        graphics.fill(cx - 73, cy - 143, cx + 73, cy - 131, 0xFF91653F);
+        graphics.fill(cx - 70, cy - 143, cx + 70, cy - 141, 0xFFB68A58);
+        for (int ringX : new int[]{cx - 44, cx + 44}) {
+            graphics.fill(ringX - 7, cy - 153, ringX + 7, cy - 131, 0xFF493F32);
+            graphics.fill(ringX - 5, cy - 151, ringX + 5, cy - 133, 0xFFC4B895);
+            graphics.fill(ringX - 2, cy - 148, ringX + 2, cy - 137, 0xFF594A36);
+            graphics.fill(ringX - 4, cy - 135, ringX + 4, cy - 131, 0xFFB3A17B);
         }
         // Round the paper by clipping drawing points to a circular working area.
         for (List<Point> stroke : pages.get(page)) {
