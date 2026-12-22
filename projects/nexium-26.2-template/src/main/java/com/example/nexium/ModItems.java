@@ -1,13 +1,11 @@
 package com.example.nexium;
 
 import com.example.nexium.item.QuillItem;
-import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 
 public final class ModItems {
@@ -34,11 +32,6 @@ public final class ModItems {
     }
 
     public static void initialize() {
-        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.INGREDIENTS).register(entries -> {
-            entries.accept(QUILL);
-            entries.accept(NOTEBOOK);
-            entries.accept(INK_BOTTLE);
-            entries.accept(ROUND_PAPER);
-        });
+
     }
 }
