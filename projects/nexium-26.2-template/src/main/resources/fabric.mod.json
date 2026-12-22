@@ -2,10 +2,13 @@
   "schemaVersion": 1,
   "id": "nexium_template",
   "version": "${version}",
-  "name": "Nexium Template",
-  "description": "A clean starting point for a client-side Minecraft 26.2 Fabric mod.",
+  "name": "Atelier of Witch Hat",
+  "description": "A single-player drawing notebook inspired by Atelier of Witch Hat.",
   "environment": "client",
   "entrypoints": {
+    "main": [
+      "com.example.nexium.NexiumMod"
+    ],
     "client": [
       "com.example.nexium.NexiumClient"
     ]
