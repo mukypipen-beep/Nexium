@@ -1,28 +1,38 @@
-# Nexium 26.2 — clean Fabric template
+# Atelier of Witch Hat — Minecraft 26.2 Fabric prototype
 
-This is an isolated, minimal client-side Fabric mod project for Minecraft 26.2.
-It does not modify the existing Nexium project at the repository root.
+This is an isolated single-player Fabric mod prototype. It does not modify the existing Nexium moderator mod at the repository root.
 
-## Requirements
-- JDK 25
-- Git
-- Internet access for Gradle dependency resolution
-
-## Build
-From the repository root, run:
-
-```powershell
-.gradlew.bat -p .\projects\nexium-26.2-template build
-```
-
-The JAR will be created in `projects/nexium-26.2-template/build/libs/`.
-
-## Initial state
+## Environment
 - Minecraft: 26.2
 - Fabric Loader: 0.19.3
 - Fabric API: 0.161.0+26.2
 - Fabric Loom: 1.17-SNAPSHOT
 - Java: 25
-- Mod ID: `nexium_template`
+- Mod version: 1.0.1
 
-No gameplay features have been added yet. This folder is intentionally separate from the existing mod.
+## Implemented in this prototype
+- Registered custom quill, round notebook, blue ink bottle, and round paper items.
+- Pixel-art item textures and an Atelier creative tab.
+- Quill right-click opens the notebook only when the notebook is in the offhand. Without the notebook, the quill consumes the interaction and does nothing.
+- A round notebook screen with freehand dark-blue strokes, local eraser, clear-page button, page navigation, and Ctrl+Z / Ctrl+Y history while the screen remains open.
+- Notebook drawings, current page, page count, and ink amounts use persistent item data components.
+- Ink is taken from the first non-empty ink bottle in hotbar order, left to right. The bottle shows a remaining-ink bar and tooltip.
+- Crafting recipes for the blue ink bottle and the notebook.
+
+## Not yet implemented
+- The round-paper recipe with reusable shears (the vanilla crafting recipe would consume the shears, so this needs a custom recipe).
+- Adding a round paper sheet to an existing notebook while preserving all page data.
+- A dedicated custom quill recipe; its ingredients have not been specified.
+- Animated page-turn effect around the rings.
+- Polished parchment texture and full manga-inspired cover/item artwork.
+- Persistent undo history after closing and reopening the notebook (the drawings themselves are persistent).
+- In-game compile and gameplay verification.
+
+## Build
+The project requires JDK 25 and Gradle 9.5.1. From this directory, run:
+
+```powershell
+gradle build
+```
+
+The output JAR is written to `build/libs/`.
