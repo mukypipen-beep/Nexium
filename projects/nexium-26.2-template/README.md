@@ -8,7 +8,7 @@ This is an isolated single-player Fabric mod prototype. It does not modify the e
 - Fabric API: 0.161.0+26.2
 - Fabric Loom: 1.17-SNAPSHOT
 - Java: 25
-- Mod version: 1.0.2
+- Mod version: 1.0.3
 
 ## Implemented in this prototype
 - Registered custom quill, round notebook, blue ink bottle, and round paper items.
@@ -19,9 +19,10 @@ This is an isolated single-player Fabric mod prototype. It does not modify the e
 - Notebook drawings, current page, page count, and ink amounts use persistent item data components.
 - Ink is taken from the first non-empty ink bottle in hotbar order, left to right. The bottle shows a remaining-ink bar and tooltip.
 - Crafting recipes for the blue ink bottle, notebook, and a shaped quill recipe (rabbit hide top-left, feather center, iron nugget bottom-right).
+- Round paper is crafted from one vanilla paper and one pair of shears in any two crafting-grid slots. The shears are returned unchanged and are not consumed.
 
 ## Not yet implemented
-- The round-paper recipe with reusable shears (this needs a custom recipe so shears are not consumed).
+
 - Animated page-turn effect around the rings.
 - Polished parchment texture and full manga-inspired cover/item artwork.
 - Persistent undo history after closing and reopening the notebook (the drawings themselves are persistent).
