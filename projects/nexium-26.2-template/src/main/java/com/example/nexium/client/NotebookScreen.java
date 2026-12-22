@@ -38,15 +38,20 @@ public final class NotebookScreen extends Screen {
     private final List<List<String>> undo = new ArrayList<>();
     private final List<List<String>> redo = new ArrayList<>();
 
-    public NotebookScreen(ItemStack notebook) { this(notebook, true); }
+    public NotebookScreen(ItemStack notebook) { this(notebook, true, false); }
 
-    public NotebookScreen(ItemStack notebook, boolean editable) {
+    public NotebookScreen(ItemStack notebook, boolean editable) { this(notebook, editable, false); }
+
+    public NotebookScreen(ItemStack notebook, boolean editable, boolean tornPage) {
         super(Component.literal("Круглый блокнот"));
         this.notebook = notebook;
         this.editable = editable;
         int count = Math.max(1, Math.min(20, notebook.getOrDefault(ModComponents.NOTEBOOK_PAGE_COUNT, 1)));
         this.page = Math.max(0, Math.min(count - 1, notebook.getOrDefault(ModComponents.NOTEBOOK_CURRENT_PAGE, 0)));
-        loadPages(notebook.getOrDefault(ModComponents.NOTEBOOK_DRAWINGS, ""));
+        String storedDrawing = tornPage
+                ? notebook.getOrDefault(ModComponents.TORN_PAGE_DRAWING, "") + "|" 
+                : notebook.getOrDefault(ModComponents.NOTEBOOK_DRAWINGS, "");
+        loadPages(storedDrawing);
         for (int i = 0; i < 20; i++) { undo.add(new ArrayList<>()); redo.add(new ArrayList<>()); }
     }
 
