@@ -73,4 +73,53 @@ bbox = bottle.getbbox()
 if bbox is None:
     raise RuntimeError("Reference ink bottle extraction produced an empty image")
 bottle = bottle.crop(bbox)
-fit_icon(bottle).save(bottle_path)
+
+# Keep the main connected silhouette only, then center its visible bounds on
+# the square item canvas. This prevents stray transparent-edge pixels from
+# shifting the icon in the hotbar and inventory.
+alpha = bottle.getchannel("A")
+mask = alpha.load()
+mw, mh = bottle.size
+visited = bytearray(mw * mh)
+components = []
+for yy in range(mh):
+    for xx in range(mw):
+        idx = yy * mw + xx
+        if visited[idx] or mask[xx, yy] == 0:
+            continue
+        stack = [(xx, yy)]
+        visited[idx] = 1
+        points = []
+        min_x = max_x = xx
+        min_y = max_y = yy
+        while stack:
+            cx, cy = stack.pop()
+            points.append((cx, cy))
+            min_x = min(min_x, cx); max_x = max(max_x, cx)
+            min_y = min(min_y, cy); max_y = max(max_y, cy)
+            for nx, ny in ((cx-1,cy),(cx+1,cy),(cx,cy-1),(cx,cy+1)):
+                if 0 <= nx < mw and 0 <= ny < mh:
+                    ni = ny * mw + nx
+                    if not visited[ni] and mask[nx, ny] > 0:
+                        visited[ni] = 1
+                        stack.append((nx, ny))
+        components.append((len(points), (min_x, min_y, max_x + 1, max_y + 1), points))
+
+if not components:
+    raise RuntimeError("No visible bottle pixels remained after background removal")
+components.sort(key=lambda item: item[0], reverse=True)
+largest = components[0]
+# Retain the dominant bottle shape; tiny isolated matte specks are discarded.
+clean = Image.new("RGBA", bottle.size, (0, 0, 0, 0))
+clean_pixels = clean.load()
+source_pixels = bottle.load()
+for _, _, points in components:
+    if len(points) >= max(8, largest[0] // 1000):
+        for xx, yy in points:
+            clean_pixels[xx, yy] = source_pixels[xx, yy]
+
+bbox = clean.getbbox()
+if bbox is None:
+    raise RuntimeError("Bottle silhouette cleanup produced an empty image")
+bottle = clean.crop(bbox)
+fit_icon(bottle, size=64).save(bottle_path)
