@@ -48,7 +48,7 @@ This document records the first implementation scope for the separate Minecraft 
 - Drawing requires all three conditions: notebook in offhand, quill in main hand, and at least one usable ink bottle in the hotbar.
 - Ink is consumed while drawing, with a minimum one-unit charge for a single-point stroke. The final feel still needs gameplay tuning.
 - Provide an eraser mode for local edits and a clear-page action for the current page only.
-- Ctrl+Z undoes the last drawing/erasing action; Ctrl+Y redoes it. Undo history is per page and session-only.
+- Ctrl+Z undoes the last drawing/erasing action; Ctrl+Y redoes it. Undo history is per page and session-only; undo/redo results are synced to the integrated server.
 - No zoom in the first version.
 - Show remaining ink in the top-right corner.
 
