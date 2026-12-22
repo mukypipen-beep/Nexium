@@ -12,6 +12,7 @@ import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
 
 import com.example.nexium.ModItems;
+import com.example.nexium.ModRecipes;
 
 public final class RoundPaperRecipe extends CustomRecipe {
     public static final RoundPaperRecipe INSTANCE = new RoundPaperRecipe();
