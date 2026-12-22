@@ -9,5 +9,6 @@ public final class NexiumMod implements ModInitializer {
     public void onInitialize() {
         ModComponents.initialize();
         ModItems.initialize();
+        ModRecipes.initialize();
     }
 }
