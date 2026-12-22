@@ -1,3 +1,6 @@
 {
-  "parent": "nexium_template:item/round_paper"
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "nexium_template:item/torn_page"
+  }
 }

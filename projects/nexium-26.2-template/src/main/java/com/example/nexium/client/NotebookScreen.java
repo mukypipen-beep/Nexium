@@ -22,6 +22,7 @@ public final class NotebookScreen extends Screen {
     private static final int INK_COLOR = 0xFF233F70;
     private final ItemStack notebook;
     private final boolean editable;
+    private final boolean tornPageView;
     private final List<List<List<Point>>> pages = new ArrayList<>();
     private int page;
     private boolean drawing;
@@ -46,6 +47,7 @@ public final class NotebookScreen extends Screen {
         super(Component.literal("Круглый блокнот"));
         this.notebook = notebook;
         this.editable = editable;
+        this.tornPageView = tornPage;
         int count = Math.max(1, Math.min(20, notebook.getOrDefault(ModComponents.NOTEBOOK_PAGE_COUNT, 1)));
         this.page = Math.max(0, Math.min(count - 1, notebook.getOrDefault(ModComponents.NOTEBOOK_CURRENT_PAGE, 0)));
         String storedDrawing = tornPage
@@ -209,6 +211,23 @@ public final class NotebookScreen extends Screen {
             graphics.fill(cx + x, edge - 1, cx + x + 1, edge + shade, 0x704A3827);
             graphics.fill(cx + x, edge + shade, cx + x + 1, edge + shade + 1, 0xBFE0D0AD);
         }
+    }
+
+    private void drawTornSheet(GuiGraphicsExtractor graphics, int cx, int cy) {
+        // Irregular paper edge: small missing bites make it read as a torn-out sheet.
+        for (int y = -126; y <= 126; y++) {
+            int half = (int) Math.sqrt(Math.max(0, 126 * 126 - y * y));
+            int notch = (Math.abs(y % 29) < 2 ? 5 : (Math.abs(y % 43) < 2 ? 3 : 0));
+            int left = -half + notch;
+            int right = half - notch;
+            if (left >= right) continue;
+            graphics.fill(cx + left, cy + y, cx + right, cy + y + 1, 0xFF79563A);
+            graphics.fill(cx + left + 2, cy + y, cx + right - 2, cy + y + 1, 0xFFC49A62);
+            graphics.fill(cx + left + 5, cy + y, cx + right - 5, cy + y + 1, 0xFFE8D9B5);
+        }
+        // Slight warm paper grain along the edge, without a notebook cover or binding.
+        graphics.fill(cx - 82, cy - 116, cx + 82, cy - 115, 0x28FFFFFF);
+        graphics.fill(cx - 96, cy + 112, cx + 73, cy + 113, 0x22805A32);
     }
 
     private void drawBinding(GuiGraphicsExtractor graphics, int cx, int cy) {
@@ -423,20 +442,25 @@ public final class NotebookScreen extends Screen {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         int cx = width / 2;
         int cy = height / 2 - 8;
-        for (int y = -140; y <= 140; y++) {
-            int outer = (int) Math.sqrt(Math.max(0, 140 * 140 - y * y));
-            int inner = (int) Math.sqrt(Math.max(0, 133 * 133 - y * y));
-            graphics.fill(cx - outer, cy + y, cx + outer, cy + y + 1, 0xFF594630);
-            graphics.fill(cx - inner, cy + y, cx + inner, cy + y + 1, 0xFFBDA77C);
-            int paper = (int) Math.sqrt(Math.max(0, 126 * 126 - y * y));
-            graphics.fill(cx - paper, cy + y, cx + paper, cy + y + 1, 0xFFE8D9B5);
+        if (tornPageView) {
+            drawTornSheet(graphics, cx, cy);
+            for (List<Point> stroke : pages.get(page)) drawStroke(graphics, stroke, cx, cy, null);
+        } else {
+            for (int y = -140; y <= 140; y++) {
+                int outer = (int) Math.sqrt(Math.max(0, 140 * 140 - y * y));
+                int inner = (int) Math.sqrt(Math.max(0, 133 * 133 - y * y));
+                graphics.fill(cx - outer, cy + y, cx + outer, cy + y + 1, 0xFF594630);
+                graphics.fill(cx - inner, cy + y, cx + inner, cy + y + 1, 0xFFBDA77C);
+                int paper = (int) Math.sqrt(Math.max(0, 126 * 126 - y * y));
+                graphics.fill(cx - paper, cy + y, cx + paper, cy + y + 1, 0xFFE8D9B5);
+            }
+            for (List<Point> stroke : pages.get(page)) drawStroke(graphics, stroke, cx, cy, null);
+            if (pageTurnTicks > 0) drawTurningPage(graphics, cx, cy, partialTick);
+            else turningPageStrokes = List.of();
+            drawBinding(graphics, cx, cy);
+            graphics.text(font, "Страница " + (page + 1) + "/" +
+                    notebook.getOrDefault(ModComponents.NOTEBOOK_PAGE_COUNT, 1), cx - 35, cy + 112, 0xFF30271D, false);
         }
-        for (List<Point> stroke : pages.get(page)) drawStroke(graphics, stroke, cx, cy, null);
-        if (pageTurnTicks > 0) drawTurningPage(graphics, cx, cy, partialTick);
-        else turningPageStrokes = List.of();
-        drawBinding(graphics, cx, cy);
-        graphics.text(font, "Страница " + (page + 1) + "/" +
-                notebook.getOrDefault(ModComponents.NOTEBOOK_PAGE_COUNT, 1), cx - 35, cy + 112, 0xFF30271D, false);
     }
 
     @Override
