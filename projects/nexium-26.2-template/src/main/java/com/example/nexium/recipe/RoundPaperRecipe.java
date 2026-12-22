@@ -1,6 +1,9 @@
 package com.example.nexium.recipe;
 
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.NonNullList;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
@@ -12,6 +15,9 @@ import com.example.nexium.ModItems;
 
 public final class RoundPaperRecipe extends CustomRecipe {
     public static final RoundPaperRecipe INSTANCE = new RoundPaperRecipe();
+    public static final MapCodec<RoundPaperRecipe> CODEC = MapCodec.unit(INSTANCE);
+    public static final StreamCodec<RegistryFriendlyByteBuf, RoundPaperRecipe> STREAM_CODEC =
+            StreamCodec.unit(INSTANCE);
 
     private RoundPaperRecipe() {}
 
