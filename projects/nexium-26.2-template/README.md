@@ -8,7 +8,7 @@ This is an isolated single-player Fabric mod prototype. It does not modify the e
 - Fabric API: 0.161.0+26.2
 - Fabric Loom: 1.17-SNAPSHOT
 - Java: 25
-- Mod version: 1.0.7
+- Mod version: 1.0.8
 - In-game mod name: Template
 
 ## Implemented
@@ -25,7 +25,7 @@ This is an isolated single-player Fabric mod prototype. It does not modify the e
 
 ## Known limitations before in-game verification
 - Undo history is session-only; drawings themselves persist on the notebook item.
-- Ink consumption rate and drawing feel still need gameplay tuning.
+- Ink is now charged in fixed distance units, including a minimum charge for a single-point stroke; the final feel still needs gameplay tuning.
 - The current CI build verifies compilation and JAR packaging, not actual Minecraft gameplay. Test the mod in a clean Minecraft 26.2 Fabric instance before treating it as fully verified.
 
 ## Build
@@ -35,4 +35,4 @@ Requires JDK 25 and Gradle 9.5.1. From this directory, run:
 gradle build
 ```
 
-The output JAR is written to `build/libs/template-1.0.7.jar`.
+The output JAR is written to `build/libs/template-1.0.8.jar`.
