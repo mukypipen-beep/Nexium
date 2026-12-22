@@ -25,6 +25,7 @@ public final class NotebookScreen extends Screen {
     private int page;
     private boolean drawing;
     private boolean pageGesture;
+    private boolean pageFlippedThisPress;
     private double gestureStartY;
     private int pageTurnTicks;
     private int pageTurnDirection = 1;
@@ -152,8 +153,10 @@ public final class NotebookScreen extends Screen {
     private void drawTurningPage(GuiGraphicsExtractor graphics, int cx, int cy) {
         double progress = 1.0 - Math.max(0.0, pageTurnTicks - 0.5) / (double) PAGE_TURN_DURATION;
         progress = progress * progress * (3.0 - 2.0 * progress);
+        if (pageTurnDirection < 0) progress = 1.0 - progress;
         int radius = 126;
-        double curl = Math.sin(progress * Math.PI) * 30.0;
+        // Keep the fold shallow: a broad curl reads as a tube instead of a sheet.
+        double curl = Math.sin(progress * Math.PI) * 5.0;
         double[] foldEdgeAtX = new double[253];
         for (int x = -radius; x <= radius; x++) {
             double circleHeight = Math.sqrt(Math.max(0.0, radius * radius - x * x));
@@ -171,14 +174,11 @@ public final class NotebookScreen extends Screen {
         for (int x = -radius; x <= radius; x++) {
             int edge = (int)Math.round(foldEdgeAtX[x + radius]);
             double shape = 1.0 - (x * x) / (double)(radius * radius);
-            int depth = (int)Math.round((13.0 + curl * 0.55) * shape);
-            if (depth > 0) {
-                // The moving curved lip exposes the reverse of the sheet as it folds upward.
-                graphics.fill(cx + x, edge - 2, cx + x + 1, edge + 2, 0xA04A3827);
-                graphics.fill(cx + x, edge + 2, cx + x + 1, edge + 2 + depth / 3, 0xFFE0D0AD);
-                graphics.fill(cx + x, edge + 2 + depth / 3, cx + x + 1, edge + 2 + depth, 0xFFC2AE89);
-                graphics.fill(cx + x, edge + depth, cx + x + 1, edge + depth + 3, 0x80503C29);
-            }
+            if (shape <= 0.0) continue;
+            // A narrow shaded crease follows the sheet edge; no thick extrusion/tube.
+            int shade = Math.max(1, (int)Math.round(2.0 + curl * 0.25 * shape));
+            graphics.fill(cx + x, edge - 1, cx + x + 1, edge + shade, 0x704A3827);
+            graphics.fill(cx + x, edge + shade, cx + x + 1, edge + shade + 1, 0xBFE0D0AD);
         }
     }
 
@@ -291,6 +291,7 @@ public final class NotebookScreen extends Screen {
         int button = event.button();
         if (button == 1) {
             pageGesture = true;
+            pageFlippedThisPress = false;
             gestureStartY = mouseY;
             return true;
         }
@@ -314,9 +315,9 @@ public final class NotebookScreen extends Screen {
         int button = event.button();
         if (button == 1 && pageGesture) {
             double delta = mouseY - gestureStartY;
-            if (Math.abs(delta) > 35) {
+            if (!pageFlippedThisPress && Math.abs(delta) > 35) {
                 changePage(delta < 0 ? 1 : -1);
-                gestureStartY = mouseY;
+                pageFlippedThisPress = true;
             }
             return true;
         }
@@ -341,7 +342,7 @@ public final class NotebookScreen extends Screen {
     public boolean mouseReleased(MouseButtonEvent event) {
         int button = event.button();
         if (button == 0) { drawing = false; lastPoint = null; save(); syncToServer(); return true; }
-        if (button == 1) { pageGesture = false; return true; }
+        if (button == 1) { pageGesture = false; pageFlippedThisPress = false; return true; }
         return super.mouseReleased(event);
     }
 
