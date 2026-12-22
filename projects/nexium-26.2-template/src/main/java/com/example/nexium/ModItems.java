@@ -3,6 +3,7 @@ package com.example.nexium;
 import com.example.nexium.item.QuillItem;
 import com.example.nexium.item.InkBottleItem;
 import com.example.nexium.item.NotebookItem;
+import com.example.nexium.item.TornPageItem;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -22,7 +23,7 @@ public final class ModItems {
                     .component(ModComponents.NOTEBOOK_PAGE_COUNT, 1)
                     .component(ModComponents.NOTEBOOK_CURRENT_PAGE, 0)
                     .component(ModComponents.NOTEBOOK_DRAWINGS, ""));
-    public static final Item TORN_PAGE = register("torn_page", Item::new, new Item.Properties().stacksTo(1));
+    public static final Item TORN_PAGE = register("torn_page", TornPageItem::new, new Item.Properties().stacksTo(1));
     public static final Item INK_BOTTLE = register("blue_ink_bottle", InkBottleItem::new,
             new Item.Properties().stacksTo(16).component(ModComponents.INK_AMOUNT, 100));
     public static final Item ROUND_PAPER = register("round_paper", Item::new,
@@ -41,6 +42,7 @@ public final class ModItems {
                 output.accept(NOTEBOOK);
                 output.accept(INK_BOTTLE);
                 output.accept(ROUND_PAPER);
+                output.accept(TORN_PAGE);
             })
             .build();
 
