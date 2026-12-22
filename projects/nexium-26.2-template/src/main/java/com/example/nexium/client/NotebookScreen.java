@@ -6,6 +6,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -210,7 +212,10 @@ public final class NotebookScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (button == 1) {
             pageGesture = true;
             gestureStartY = mouseY;
@@ -224,11 +229,14 @@ public final class NotebookScreen extends Screen {
             inkDistance = 0;
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (button == 1 && pageGesture) {
             double delta = mouseY - gestureStartY;
             if (Math.abs(delta) > 35) {
@@ -255,7 +263,7 @@ public final class NotebookScreen extends Screen {
             save();
             return true;
         }
-        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+        return super.mouseDragged(event, dragX, dragY);
     }
 
     private void eraseNear(Point point) {
@@ -266,23 +274,24 @@ public final class NotebookScreen extends Screen {
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+    public boolean mouseReleased(MouseButtonEvent event) {
+        int button = event.button();
         if (button == 0) { drawing = false; lastPoint = null; save(); return true; }
         if (button == 1) { pageGesture = false; return true; }
-        return super.mouseReleased(mouseX, mouseY, button);
+        return super.mouseReleased(event);
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if ((modifiers & GLFW.MOD_CONTROL) != 0 && keyCode == GLFW.GLFW_KEY_Z) {
+    public boolean keyPressed(KeyEvent event) {
+        if (event.hasControlDown() && event.input() == GLFW.GLFW_KEY_Z) {
             undoPage();
             return true;
         }
-        if ((modifiers & GLFW.MOD_CONTROL) != 0 && keyCode == GLFW.GLFW_KEY_Y) {
+        if (event.hasControlDown() && event.input() == GLFW.GLFW_KEY_Y) {
             redoPage();
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     private void undoPage() {
@@ -304,8 +313,8 @@ public final class NotebookScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics) {
-        super.extractRenderState(graphics);
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         int cx = width / 2;
         int cy = height / 2 - 8;
         for (int y = -140; y <= 140; y++) {
