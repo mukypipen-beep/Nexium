@@ -28,6 +28,6 @@ jobs:
         with:
           name: nexium-template-${{ github.sha }}
           path: |
-            build/libs/*.jar
-            !build/libs/*-sources.jar
+            projects/nexium-26.2-template/build/libs/*.jar
+            !projects/nexium-26.2-template/build/libs/*-sources.jar
           if-no-files-found: error
