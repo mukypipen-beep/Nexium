@@ -44,16 +44,11 @@ def is_key_color(r, g, b):
         or (b >= 170 and r <= 100 and g <= 150)
     )
 
-# Strip chroma-key specks anywhere in the reference, including isolated ones.
-for y in range(h):
-    for x in range(w):
-        r, g, b, a = px[x, y]
-        if is_key_color(r, g, b):
-            px[x, y] = (0, 0, 0, 0)
-
+# Flood-fill the matte from the outside. This preserves genuine bottle pixels
+# even when their colors resemble the bright chroma-key fringe.
 def is_background(x, y):
     r, g, b, a = px[x, y]
-    return a == 0 or max(r, g, b) <= 5
+    return a == 0 or max(r, g, b) <= 5 or is_key_color(r, g, b)
 
 def add(x, y):
     i = y * w + x
