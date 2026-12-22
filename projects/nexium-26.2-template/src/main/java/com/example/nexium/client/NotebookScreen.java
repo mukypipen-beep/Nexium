@@ -83,21 +83,44 @@ public final class NotebookScreen extends Screen {
         int top = height / 2 + 132;
         addRenderableWidget(Button.builder(Component.literal(eraser ? "Перо" : "Ластик"),
                 button -> { eraser = !eraser; button.setMessage(Component.literal(eraser ? "Перо" : "Ластик")); })
-                .bounds(left - 80, top, 72, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Очистить лист"), button -> {
+                .bounds(left - 120, top, 68, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Очистить"), button -> {
             rememberPage();
             pages.get(page).clear();
             save();
-        }).bounds(left, top, 100, 20).build());
+        }).bounds(left - 48, top, 76, 20).build());
         addRenderableWidget(Button.builder(Component.literal("←"), button -> changePage(-1))
-                .bounds(left + 108, top, 20, 20).build());
+                .bounds(left + 32, top, 20, 20).build());
         addRenderableWidget(Button.builder(Component.literal("→"), button -> changePage(1))
-                .bounds(left + 132, top, 20, 20).build());
+                .bounds(left + 56, top, 20, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("+ Лист"), button -> addPage())
+                .bounds(left + 84, top, 76, 20).build());
     }
 
     private void changePage(int direction) {
         int count = Math.max(1, Math.min(20, notebook.getOrDefault(ModComponents.NOTEBOOK_PAGE_COUNT, 1)));
         page = Math.max(0, Math.min(count - 1, page + direction));
+        save();
+    }
+
+    private void addPage() {
+        int count = Math.max(1, Math.min(20, notebook.getOrDefault(ModComponents.NOTEBOOK_PAGE_COUNT, 1)));
+        if (count >= 20 || minecraft == null || minecraft.player == null) return;
+
+        Inventory inventory = minecraft.player.getInventory();
+        int paperSlot = -1;
+        for (int slot = 0; slot < 9; slot++) {
+            if (inventory.getItem(slot).is(ModItems.ROUND_PAPER)) {
+                paperSlot = slot;
+                break;
+            }
+        }
+        if (paperSlot < 0) return;
+
+        ItemStack paper = inventory.getItem(paperSlot);
+        paper.shrink(1);
+        notebook.set(ModComponents.NOTEBOOK_PAGE_COUNT, count + 1);
+        page = count;
         save();
     }
 
