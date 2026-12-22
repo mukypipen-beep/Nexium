@@ -31,6 +31,12 @@ public final class ModComponents {
             DataComponentType.<String>builder().persistent(Codec.STRING).build()
     );
 
+    public static final DataComponentType<String> TORN_PAGE_DRAWING = Registry.register(
+            BuiltInRegistries.DATA_COMPONENT_TYPE,
+            Identifier.fromNamespaceAndPath(NexiumMod.MOD_ID, "torn_page_drawing"),
+            DataComponentType.<String>builder().persistent(Codec.STRING).build()
+    );
+
     private ModComponents() {}
 
     public static void initialize() {}
