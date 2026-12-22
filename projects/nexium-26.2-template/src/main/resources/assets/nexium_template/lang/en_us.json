@@ -1,3 +1,6 @@
 {
-  "key.nexium_template.open": "Open Nexium"
+  "item.nexium_template.quill": "Drawing Quill",
+  "item.nexium_template.round_notebook": "Round Notebook",
+  "item.nexium_template.blue_ink_bottle": "Blue Ink Bottle",
+  "item.nexium_template.round_paper": "Round Paper"
 }
