@@ -126,10 +126,10 @@ public final class NotebookScreen extends Screen {
         int nextPage = Math.max(0, Math.min(count - 1, page + direction));
         if (nextPage != page) {
             if (direction < 0) {
-                // Backward: keep the current page underneath, then lower the
-                // destination page from top to bottom over it.
-                turningUnderlayStrokes = copyStrokes(pages.get(page));
-                turningPageStrokes = copyStrokes(pages.get(nextPage));
+                // Backward: reveal the destination page underneath while the
+                // current page (the one being left) retreats from top to bottom.
+                turningUnderlayStrokes = copyStrokes(pages.get(nextPage));
+                turningPageStrokes = copyStrokes(pages.get(page));
             } else {
                 // Forward keeps the existing bottom-to-top page-turn behavior.
                 turningUnderlayStrokes = List.of();
@@ -170,12 +170,16 @@ public final class NotebookScreen extends Screen {
     }
 
     private void drawStroke(GuiGraphicsExtractor graphics, List<Point> stroke, int cx, int cy, double[] foldEdgeAtX) {
+        drawStroke(graphics, stroke, cx, cy, foldEdgeAtX, false);
+    }
+
+    private void drawStroke(GuiGraphicsExtractor graphics, List<Point> stroke, int cx, int cy, double[] foldEdgeAtX, boolean drawBelowFold) {
         if (stroke.size() == 1) {
             Point p = stroke.get(0);
             int px = cx - 126 + p.x * 252 / 1000;
             int py = cy - 126 + p.y * 252 / 1000;
             int column = Math.max(0, Math.min(252, px - (cx - 126)));
-            if (foldEdgeAtX == null || py <= foldEdgeAtX[column]) graphics.fill(px - 1, py - 1, px + 2, py + 2, INK_COLOR);
+            if (foldEdgeAtX == null || (drawBelowFold ? py >= foldEdgeAtX[column] : py <= foldEdgeAtX[column])) graphics.fill(px - 1, py - 1, px + 2, py + 2, INK_COLOR);
             return;
         }
         for (int i = 1; i < stroke.size(); i++) {
@@ -186,7 +190,7 @@ public final class NotebookScreen extends Screen {
             for (int n = 0; n <= steps; n += 2) {
                 int px = ax + (bx - ax) * n / steps, py = ay + (by - ay) * n / steps;
                 int column = Math.max(0, Math.min(252, px - (cx - 126)));
-                if (foldEdgeAtX == null || py <= foldEdgeAtX[column]) graphics.fill(px - 1, py - 1, px + 2, py + 2, INK_COLOR);
+                if (foldEdgeAtX == null || (drawBelowFold ? py >= foldEdgeAtX[column] : py <= foldEdgeAtX[column])) graphics.fill(px - 1, py - 1, px + 2, py + 2, INK_COLOR);
             }
         }
     }
@@ -207,14 +211,22 @@ public final class NotebookScreen extends Screen {
                     : -radius + progress * radius * 2.0 + curl * shape;
             double edgeY = Math.min(circleHeight, Math.max(-circleHeight, curvedEdge));
             foldEdgeAtX[x + radius] = cy + edgeY;
-            int top = (int)Math.ceil(cy - circleHeight), edge = (int)Math.floor(cy + edgeY);
-            if (edge >= top) {
-                graphics.fill(cx + x, top, cx + x + 1, edge + 1, 0xFFE8D9B5);
-                // A subtle highlight makes the still-flat part read as a real sheet.
-                graphics.fill(cx + x, top, cx + x + 1, Math.min(edge + 1, top + 2), 0x30FFFFFF);
+            int top = (int)Math.ceil(cy - circleHeight), bottom = (int)Math.floor(cy + circleHeight);
+            int edge = (int)Math.floor(cy + edgeY);
+            if (pageTurnDirection > 0) {
+                if (edge >= top) {
+                    graphics.fill(cx + x, top, cx + x + 1, edge + 1, 0xFFE8D9B5);
+                    graphics.fill(cx + x, top, cx + x + 1, Math.min(edge + 1, top + 2), 0x30FFFFFF);
+                }
+            } else if (bottom >= edge) {
+                // The old page remains below the moving fold and shrinks away.
+                graphics.fill(cx + x, edge, cx + x + 1, bottom + 1, 0xFFE8D9B5);
+                graphics.fill(cx + x, Math.max(edge, bottom - 2), cx + x + 1, bottom + 1, 0x30FFFFFF);
             }
         }
-        for (List<Point> stroke : turningPageStrokes) drawStroke(graphics, stroke, cx, cy, foldEdgeAtX);
+        for (List<Point> stroke : turningPageStrokes) {
+            drawStroke(graphics, stroke, cx, cy, foldEdgeAtX, pageTurnDirection < 0);
+        }
         for (int x = -radius; x <= radius; x++) {
             int edge = (int)Math.round(foldEdgeAtX[x + radius]);
             double shape = 1.0 - (x * x) / (double)(radius * radius);
