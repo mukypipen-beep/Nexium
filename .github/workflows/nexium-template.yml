@@ -1,4 +1,4 @@
-name: Nexium 26.2 template build
+name: Template 26.2 build
 
 on:
   push:
@@ -26,7 +26,7 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: nexium-template-${{ github.sha }}
+          name: template-${{ github.sha }}
           path: |
             projects/nexium-26.2-template/build/libs/*.jar
             !projects/nexium-26.2-template/build/libs/*-sources.jar
