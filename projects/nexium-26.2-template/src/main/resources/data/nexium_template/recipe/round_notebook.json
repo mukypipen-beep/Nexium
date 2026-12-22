@@ -2,13 +2,13 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "LNL",
+    "NLN",
     " P ",
-    "  N"
+    " L "
   ],
   "key": {
-    "L": "minecraft:leather",
     "N": "minecraft:iron_nugget",
+    "L": "minecraft:leather",
     "P": "nexium_template:round_paper"
   },
   "result": {
