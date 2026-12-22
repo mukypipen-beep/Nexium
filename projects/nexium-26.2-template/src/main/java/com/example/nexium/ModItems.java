@@ -53,6 +53,6 @@ public final class ModItems {
     }
 
     public static void initialize() {
-
+        Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, TAB_KEY, TAB);
     }
 }
