@@ -23,7 +23,6 @@ public final class NotebookScreen extends Screen {
     private final ItemStack notebook;
     private final List<List<List<Point>>> pages = new ArrayList<>();
     private int page;
-    private boolean eraser;
     private boolean drawing;
     private boolean pageGesture;
     private double gestureStartY;
@@ -106,27 +105,6 @@ public final class NotebookScreen extends Screen {
         ));
     }
 
-    @Override
-    protected void init() {
-        int left = width / 2 - 150;
-        int top = height / 2 + 132;
-        addRenderableWidget(Button.builder(Component.literal(eraser ? "Перо" : "Ластик"),
-                button -> { eraser = !eraser; button.setMessage(Component.literal(eraser ? "Перо" : "Ластик")); })
-                .bounds(left - 120, top, 68, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Очистить"), button -> {
-            rememberPage();
-            pages.get(page).clear();
-            save();
-            syncToServer();
-        }).bounds(left - 48, top, 76, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("←"), button -> changePage(-1))
-                .bounds(left + 32, top, 20, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("→"), button -> changePage(1))
-                .bounds(left + 56, top, 20, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("+ Лист"), button -> addPage())
-                .bounds(left + 84, top, 76, 20).build());
-    }
-
     private void changePage(int direction) {
         int count = Math.max(1, Math.min(20, notebook.getOrDefault(ModComponents.NOTEBOOK_PAGE_COUNT, 1)));
         int nextPage = Math.max(0, Math.min(count - 1, page + direction));
@@ -137,28 +115,6 @@ public final class NotebookScreen extends Screen {
             save();
             syncToServer();
         }
-    }
-
-    private void addPage() {
-        int count = Math.max(1, Math.min(20, notebook.getOrDefault(ModComponents.NOTEBOOK_PAGE_COUNT, 1)));
-        if (count >= 20 || minecraft == null || minecraft.player == null) return;
-
-        Inventory inventory = minecraft.player.getInventory();
-        int paperSlot = -1;
-        for (int slot = 0; slot < 9; slot++) {
-            if (inventory.getItem(slot).is(ModItems.ROUND_PAPER)) {
-                paperSlot = slot;
-                break;
-            }
-        }
-        if (paperSlot < 0) return;
-
-        ItemStack paper = inventory.getItem(paperSlot);
-        paper.shrink(1);
-        notebook.set(ModComponents.NOTEBOOK_PAGE_COUNT, count + 1);
-        page = count;
-        save();
-        syncToServer();
     }
 
     private String encodePage(List<List<Point>> strokes) {
@@ -256,17 +212,13 @@ public final class NotebookScreen extends Screen {
             gestureStartY = mouseY;
             return true;
         }
-        if (button == 0 && insidePaper(mouseX, mouseY) && (eraser ? canEdit() : canDraw())) {
+        if (button == 0 && insidePaper(mouseX, mouseY) && canDraw()) {
             rememberPage();
             drawing = true;
             lastPoint = point(mouseX, mouseY);
-            if (eraser) {
-                eraseNear(lastPoint);
-            } else {
-                pages.get(page).add(new ArrayList<>(List.of(lastPoint)));
-                inkDistance = 0;
-                consumeInk(INK_DISTANCE_PER_UNIT);
-            }
+            pages.get(page).add(new ArrayList<>(List.of(lastPoint)));
+            inkDistance = 0;
+            consumeInk(INK_DISTANCE_PER_UNIT);
             save();
             return true;
         }
@@ -286,32 +238,21 @@ public final class NotebookScreen extends Screen {
             }
             return true;
         }
-        if (button == 0 && drawing && (eraser ? canEdit() : canDraw()) && insidePaper(mouseX, mouseY)) {
+        if (button == 0 && drawing && canDraw() && insidePaper(mouseX, mouseY)) {
             Point next = point(mouseX, mouseY);
-            if (!eraser && lastPoint != null) {
+            if (lastPoint != null) {
                 int dx = next.x - lastPoint.x;
                 int dy = next.y - lastPoint.y;
                 int distance = (int) Math.sqrt(dx * dx + dy * dy);
                 consumeInk(distance);
             }
-            if (eraser) {
-                eraseNear(next);
-            } else {
-                List<Point> stroke = pages.get(page).get(pages.get(page).size() - 1);
-                stroke.add(next);
-            }
+            List<Point> stroke = pages.get(page).get(pages.get(page).size() - 1);
+            stroke.add(next);
             lastPoint = next;
             save();
             return true;
         }
         return super.mouseDragged(event, dragX, dragY);
-    }
-
-    private void eraseNear(Point point) {
-        for (List<Point> stroke : pages.get(page)) {
-            stroke.removeIf(p -> Math.abs(p.x - point.x) < 28 && Math.abs(p.y - point.y) < 28);
-        }
-        pages.get(page).removeIf(List::isEmpty);
     }
 
     @Override
