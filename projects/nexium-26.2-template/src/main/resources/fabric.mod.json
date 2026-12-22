@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "id": "nexium_template",
   "version": "${version}",
-  "name": "Atelier of Witch Hat",
-  "description": "A single-player drawing notebook inspired by Atelier of Witch Hat.",
+  "name": "Template",
+  "description": "A single-player drawing notebook prototype.",
   "environment": "client",
   "entrypoints": {
     "main": [
