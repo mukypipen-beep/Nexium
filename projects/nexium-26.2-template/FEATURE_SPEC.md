@@ -36,7 +36,7 @@ This document records the first implementation scope for the separate Minecraft 
 
 ## Round paper
 - Crafting: 1 vanilla paper + shears produces 1 round paper sheet.
-- Shears are a reusable crafting tool and must not be consumed.
+- Shears are a reusable crafting tool and must not be consumed. This is implemented by a custom shapeless crafting recipe that returns the same shears stack to its input slot.
 - Round paper is used both to craft a notebook and to add pages to an existing notebook.
 - Adding a page must preserve all existing notebook page data. The current prototype adds a page from the notebook screen by consuming one round paper from the hotbar; crafting-grid page insertion is not implemented yet.
 - Maximum page count: 20.
