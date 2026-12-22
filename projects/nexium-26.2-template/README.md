@@ -8,16 +8,16 @@ This is an isolated single-player Fabric mod prototype. It does not modify the e
 - Fabric API: 0.161.0+26.2
 - Fabric Loom: 1.17-SNAPSHOT
 - Java: 25
-- Mod version: 1.0.10
+- Mod version: 1.0.11
 - In-game mod name: Template
 
 ## Implemented
 - Registered custom quill, round notebook, blue ink bottle, and round paper items.
 - Pixel-art item textures and a separate Atelier creative tab.
 - Quill right-click opens the notebook only when the notebook is in the offhand. Without the notebook, the quill consumes the interaction and does nothing.
-- Round notebook screen with freehand dark-blue strokes, local eraser, clear-page button, page navigation, and Ctrl+Z / Ctrl+Y history while the screen remains open.
+- Round notebook screen with freehand dark-blue strokes and Ctrl+Z / Ctrl+Y history while the screen remains open. The screen has no eraser, clear, arrow, or add-page buttons.
 - Right-mouse vertical gesture: upward for next page, downward for previous page; a short fold animation plays during page changes.
-- Add a page from the notebook screen using one round paper sheet from the hotbar; the new page is appended without changing existing drawings. Maximum: 20 pages.
+- Add a page at a crafting table by combining one notebook and one round paper in any two grid slots. The custom recipe preserves all existing drawings, adds one blank page, and selects it. Maximum: 20 pages.
 - Notebook drawings, current page, page count, and ink amounts use persistent item data components and are synced to the integrated single-player server after drawing, erasing, page changes, undo, redo, and closing the notebook.
 - Ink is taken from the first non-empty ink bottle in hotbar order, left to right. The bottle shows a remaining-ink bar and tooltip.
 - Crafting recipes for the blue ink bottle, notebook, and a shaped quill recipe (rabbit hide top-left, feather center, iron nugget bottom-right).
