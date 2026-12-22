@@ -28,6 +28,8 @@ public final class NotebookScreen extends Screen {
     private double gestureStartY;
     private int pageTurnTicks;
     private int pageTurnDirection = 1;
+    private List<List<Point>> turningPageStrokes = List.of();
+    private static final int PAGE_TURN_DURATION = 18;
     private Point lastPoint;
     private static final int INK_DISTANCE_PER_UNIT = 280;
     private int inkDistance;
@@ -109,11 +111,86 @@ public final class NotebookScreen extends Screen {
         int count = Math.max(1, Math.min(20, notebook.getOrDefault(ModComponents.NOTEBOOK_PAGE_COUNT, 1)));
         int nextPage = Math.max(0, Math.min(count - 1, page + direction));
         if (nextPage != page) {
+            turningPageStrokes = copyStrokes(pages.get(page));
             page = nextPage;
-            pageTurnTicks = 8;
+            pageTurnTicks = PAGE_TURN_DURATION;
             pageTurnDirection = Integer.signum(direction);
             save();
             syncToServer();
+        }
+    }
+
+
+    private List<List<Point>> copyStrokes(List<List<Point>> source) {
+        List<List<Point>> copy = new ArrayList<>();
+        for (List<Point> stroke : source) copy.add(new ArrayList<>(stroke));
+        return copy;
+    }
+
+    private void drawStroke(GuiGraphicsExtractor graphics, List<Point> stroke, int cx, int cy, double[] foldEdgeAtX) {
+        if (stroke.size() == 1) {
+            Point p = stroke.get(0);
+            int px = cx - 126 + p.x * 252 / 1000;
+            int py = cy - 126 + p.y * 252 / 1000;
+            int column = Math.max(0, Math.min(252, px - (cx - 126)));
+            if (foldEdgeAtX == null || py <= foldEdgeAtX[column]) graphics.fill(px - 1, py - 1, px + 2, py + 2, INK_COLOR);
+            return;
+        }
+        for (int i = 1; i < stroke.size(); i++) {
+            Point a = stroke.get(i - 1), b = stroke.get(i);
+            int ax = cx - 126 + a.x * 252 / 1000, ay = cy - 126 + a.y * 252 / 1000;
+            int bx = cx - 126 + b.x * 252 / 1000, by = cy - 126 + b.y * 252 / 1000;
+            int steps = Math.max(1, Math.max(Math.abs(bx - ax), Math.abs(by - ay)));
+            for (int n = 0; n <= steps; n++) {
+                int px = ax + (bx - ax) * n / steps, py = ay + (by - ay) * n / steps;
+                int column = Math.max(0, Math.min(252, px - (cx - 126)));
+                if (foldEdgeAtX == null || py <= foldEdgeAtX[column]) graphics.fill(px - 1, py - 1, px + 2, py + 2, INK_COLOR);
+            }
+        }
+    }
+
+    private void drawTurningPage(GuiGraphicsExtractor graphics, int cx, int cy) {
+        double progress = 1.0 - pageTurnTicks / (double) PAGE_TURN_DURATION;
+        progress = progress * progress * (3.0 - 2.0 * progress);
+        int radius = 126;
+        double curl = Math.sin(progress * Math.PI) * 19.0;
+        double[] foldEdgeAtX = new double[253];
+        for (int x = -radius; x <= radius; x++) {
+            double circleHeight = Math.sqrt(Math.max(0.0, radius * radius - x * x));
+            double curvedEdge = radius - progress * radius - curl * (1.0 - (x * x) / (double)(radius * radius));
+            double edgeY = Math.min(circleHeight, Math.max(-circleHeight, curvedEdge));
+            foldEdgeAtX[x + radius] = cy + edgeY;
+            int top = (int)Math.ceil(cy - circleHeight), edge = (int)Math.floor(cy + edgeY);
+            if (edge >= top) graphics.fill(cx + x, top, cx + x + 1, edge + 1, 0xFFE8D9B5);
+        }
+        for (List<Point> stroke : turningPageStrokes) drawStroke(graphics, stroke, cx, cy, foldEdgeAtX);
+        for (int x = -radius; x <= radius; x++) {
+            int edge = (int)Math.round(foldEdgeAtX[x + radius]);
+            double shape = 1.0 - (x * x) / (double)(radius * radius);
+            int lip = (int)Math.round(curl * shape);
+            if (lip > 0) {
+                graphics.fill(cx + x, edge - 1, cx + x + 1, edge + 2, 0x704A3827);
+                graphics.fill(cx + x, edge + 2, cx + x + 1, edge + 2 + lip / 2, 0xB8D7C49F);
+                graphics.fill(cx + x, edge + 2 + lip / 2, cx + x + 1, edge + 3 + lip, 0xD0B79D73);
+                graphics.fill(cx + x, edge + 3 + lip, cx + x + 1, edge + 5 + lip, 0x60463829);
+            }
+        }
+    }
+
+    private void drawBinding(GuiGraphicsExtractor graphics, int cx, int cy) {
+        for (int y = -139; y <= -108; y++) {
+            double circleHalfWidth = Math.sqrt(Math.max(0.0, 140.0 * 140.0 - y * y));
+            int half = Math.max(0, (int)Math.floor(Math.min(82.0, circleHalfWidth - 2.0)));
+            if (half <= 0) continue;
+            int color = y < -134 ? 0xFF60402D : (y < -116 ? 0xFF805437 : 0xFF68452F);
+            graphics.fill(cx - half, cy + y, cx + half, cy + y + 1, color);
+            if (y >= -132 && y <= -113) graphics.fill(cx - half + 3, cy + y, cx + half - 3, cy + y + 1, 0xFF986A45);
+        }
+        for (int ringX : new int[]{cx - 34, cx + 34}) {
+            graphics.fill(ringX - 7, cy - 148, ringX + 7, cy - 111, 0xFF493F32);
+            graphics.fill(ringX - 5, cy - 146, ringX + 5, cy - 113, 0xFFC4B895);
+            graphics.fill(ringX - 2, cy - 143, ringX + 2, cy - 119, 0xFF594A36);
+            graphics.fill(ringX - 4, cy - 116, ringX + 4, cy - 111, 0xFFB3A17B);
         }
     }
 
@@ -315,49 +392,10 @@ public final class NotebookScreen extends Screen {
             int paper = (int) Math.sqrt(Math.max(0, 126 * 126 - y * y));
             graphics.fill(cx - paper, cy + y, cx + paper, cy + y + 1, 0xFFE8D9B5);
         }
-        // Top binding strip with exactly two metal rings.
-        graphics.fill(cx - 76, cy - 146, cx + 76, cy - 128, 0xFF493321);
-        graphics.fill(cx - 73, cy - 143, cx + 73, cy - 131, 0xFF91653F);
-        graphics.fill(cx - 70, cy - 143, cx + 70, cy - 141, 0xFFB68A58);
-        for (int ringX : new int[]{cx - 44, cx + 44}) {
-            graphics.fill(ringX - 7, cy - 153, ringX + 7, cy - 131, 0xFF493F32);
-            graphics.fill(ringX - 5, cy - 151, ringX + 5, cy - 133, 0xFFC4B895);
-            graphics.fill(ringX - 2, cy - 148, ringX + 2, cy - 137, 0xFF594A36);
-            graphics.fill(ringX - 4, cy - 135, ringX + 4, cy - 131, 0xFFB3A17B);
-        }
-        // Round the paper by clipping drawing points to a circular working area.
-        for (List<Point> stroke : pages.get(page)) {
-            for (int i = 1; i < stroke.size(); i++) {
-                Point a = stroke.get(i - 1), b = stroke.get(i);
-                int ax = cx - 126 + a.x * 252 / 1000;
-                int ay = cy - 126 + a.y * 252 / 1000;
-                int bx = cx - 126 + b.x * 252 / 1000;
-                int by = cy - 126 + b.y * 252 / 1000;
-                int steps = Math.max(1, Math.max(Math.abs(bx - ax), Math.abs(by - ay)));
-                for (int s = 0; s <= steps; s++) {
-                    int px = ax + (bx - ax) * s / steps;
-                    int py = ay + (by - ay) * s / steps;
-                    graphics.fill(px - 1, py - 1, px + 2, py + 2, INK_COLOR);
-                }
-            }
-            if (stroke.size() == 1) {
-                Point p = stroke.get(0);
-                int px = cx - 126 + p.x * 252 / 1000;
-                int py = cy - 126 + p.y * 252 / 1000;
-                graphics.fill(px - 1, py - 1, px + 2, py + 2, INK_COLOR);
-            }
-        }
-        if (pageTurnTicks > 0) {
-            double progress = 1.0 - pageTurnTicks / 8.0;
-            int curlWidth = (int) Math.round(24.0 * Math.sin(progress * Math.PI));
-            int curlOffset = pageTurnDirection > 0 ? curlWidth : -curlWidth;
-            int foldX = cx - 136 + curlOffset;
-            graphics.fill(foldX - 3, cy - 108, foldX + 5, cy + 108, 0x80523D2A);
-            if (curlWidth > 0) {
-                graphics.fill(foldX, cy - 108, foldX + curlWidth, cy + 108, 0xC9D8C49D);
-                graphics.fill(foldX + curlWidth - 2, cy - 108, foldX + curlWidth, cy + 108, 0xA06D573B);
-            }
-        }
+        for (List<Point> stroke : pages.get(page)) drawStroke(graphics, stroke, cx, cy, null);
+        if (pageTurnTicks > 0 && !turningPageStrokes.isEmpty()) drawTurningPage(graphics, cx, cy);
+        else turningPageStrokes = List.of();
+        drawBinding(graphics, cx, cy);
         int bottleSlot = findInkBottle();
         int ink = bottleSlot < 0 ? 0 : minecraft.player.getInventory().getItem(bottleSlot)
                 .getOrDefault(ModComponents.INK_AMOUNT, 100);
