@@ -28,6 +28,7 @@ public final class NotebookScreen extends Screen {
     private int pageTurnTicks;
     private int pageTurnDirection = 1;
     private Point lastPoint;
+    private static final int INK_DISTANCE_PER_UNIT = 280;
     private int inkDistance;
     private final List<List<String>> undo = new ArrayList<>();
     private final List<List<String>> redo = new ArrayList<>();
@@ -207,7 +208,7 @@ public final class NotebookScreen extends Screen {
 
     private void consumeInk(int distance) {
         inkDistance += distance;
-        int units = inkDistance / 28;
+        int units = inkDistance / INK_DISTANCE_PER_UNIT;
         if (units <= 0 || minecraft == null || minecraft.player == null) return;
         int slot = findInkBottle();
         if (slot < 0) return;
@@ -215,7 +216,7 @@ public final class NotebookScreen extends Screen {
         int amount = bottle.getOrDefault(ModComponents.INK_AMOUNT, 100);
         int used = Math.min(units, amount);
         bottle.set(ModComponents.INK_AMOUNT, amount - used);
-        inkDistance -= used * 28;
+        inkDistance -= used * INK_DISTANCE_PER_UNIT;
     }
 
     @Override
@@ -232,8 +233,14 @@ public final class NotebookScreen extends Screen {
             rememberPage();
             drawing = true;
             lastPoint = point(mouseX, mouseY);
-            pages.get(page).add(new ArrayList<>(List.of(lastPoint)));
-            inkDistance = 0;
+            if (eraser) {
+                eraseNear(lastPoint);
+            } else {
+                pages.get(page).add(new ArrayList<>(List.of(lastPoint)));
+                inkDistance = 0;
+                consumeInk(INK_DISTANCE_PER_UNIT);
+            }
+            save();
             return true;
         }
         return super.mouseClicked(event, doubleClick);
@@ -258,7 +265,7 @@ public final class NotebookScreen extends Screen {
                 int dx = next.x - lastPoint.x;
                 int dy = next.y - lastPoint.y;
                 int distance = (int) Math.sqrt(dx * dx + dy * dy);
-                consumeInk(distance / 10);
+                consumeInk(distance);
             }
             if (eraser) {
                 eraseNear(next);
