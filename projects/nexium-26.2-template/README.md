@@ -8,21 +8,20 @@ This is an isolated single-player Fabric mod prototype. It does not modify the e
 - Fabric API: 0.161.0+26.2
 - Fabric Loom: 1.17-SNAPSHOT
 - Java: 25
-- Mod version: 1.0.1
+- Mod version: 1.0.2
 
 ## Implemented in this prototype
 - Registered custom quill, round notebook, blue ink bottle, and round paper items.
 - Pixel-art item textures and an Atelier creative tab.
 - Quill right-click opens the notebook only when the notebook is in the offhand. Without the notebook, the quill consumes the interaction and does nothing.
 - A round notebook screen with freehand dark-blue strokes, local eraser, clear-page button, page navigation, and Ctrl+Z / Ctrl+Y history while the screen remains open.
+- Add a page from the notebook screen using one round paper sheet from the hotbar; the new page is appended without changing existing drawings. Maximum: 20 pages.
 - Notebook drawings, current page, page count, and ink amounts use persistent item data components.
 - Ink is taken from the first non-empty ink bottle in hotbar order, left to right. The bottle shows a remaining-ink bar and tooltip.
-- Crafting recipes for the blue ink bottle and the notebook.
+- Crafting recipes for the blue ink bottle, notebook, and a shaped quill recipe (rabbit hide top-left, feather center, iron nugget bottom-right).
 
 ## Not yet implemented
-- The round-paper recipe with reusable shears (the vanilla crafting recipe would consume the shears, so this needs a custom recipe).
-- Adding a round paper sheet to an existing notebook while preserving all page data.
-- A dedicated custom quill recipe; its ingredients have not been specified.
+- The round-paper recipe with reusable shears (this needs a custom recipe so shears are not consumed).
 - Animated page-turn effect around the rings.
 - Polished parchment texture and full manga-inspired cover/item artwork.
 - Persistent undo history after closing and reopening the notebook (the drawings themselves are persistent).
