@@ -214,20 +214,16 @@ public final class NotebookScreen extends Screen {
     }
 
     private void drawTornSheet(GuiGraphicsExtractor graphics, int cx, int cy) {
-        // Irregular paper edge: small missing bites make it read as a torn-out sheet.
+        // A clean round sheet, matching the round-paper item rather than the notebook cover.
         for (int y = -126; y <= 126; y++) {
-            int half = (int) Math.sqrt(Math.max(0, 126 * 126 - y * y));
-            int notch = (Math.abs(y % 29) < 2 ? 5 : (Math.abs(y % 43) < 2 ? 3 : 0));
-            int left = -half + notch;
-            int right = half - notch;
-            if (left >= right) continue;
-            graphics.fill(cx + left, cy + y, cx + right, cy + y + 1, 0xFF79563A);
-            graphics.fill(cx + left + 2, cy + y, cx + right - 2, cy + y + 1, 0xFFC49A62);
-            graphics.fill(cx + left + 5, cy + y, cx + right - 5, cy + y + 1, 0xFFE8D9B5);
+            int outer = (int) Math.sqrt(Math.max(0, 126 * 126 - y * y));
+            int ring = (int) Math.sqrt(Math.max(0, 120 * 120 - y * y));
+            int inner = (int) Math.sqrt(Math.max(0, 114 * 114 - y * y));
+            graphics.fill(cx - outer, cy + y, cx + outer, cy + y + 1, 0xFF795B3B);
+            graphics.fill(cx - ring, cy + y, cx + ring, cy + y + 1, 0xFFC49B64);
+            graphics.fill(cx - inner, cy + y, cx + inner, cy + y + 1, 0xFFE8D9B5);
         }
-        // Slight warm paper grain along the edge, without a notebook cover or binding.
-        graphics.fill(cx - 82, cy - 116, cx + 82, cy - 115, 0x28FFFFFF);
-        graphics.fill(cx - 96, cy + 112, cx + 73, cy + 113, 0x22805A32);
+        graphics.fill(cx - 78, cy - 103, cx + 78, cy - 102, 0x28FFFFFF);
     }
 
     private void drawBinding(GuiGraphicsExtractor graphics, int cx, int cy) {
