@@ -187,15 +187,15 @@ public final class NotebookScreen extends Screen {
         progress = progress * progress * (3.0 - 2.0 * progress);
         int radius = 126;
         // Forward: the fold travels bottom-to-top. Backward: it travels top-to-bottom.
-        double edgeProgress = pageTurnDirection > 0 ? progress : 1.0 - progress;
         // Keep the fold shallow: a broad curl reads as a tube instead of a sheet.
         double curl = Math.sin(progress * Math.PI) * 5.0;
         double[] foldEdgeAtX = new double[253];
         for (int x = -radius; x <= radius; x++) {
             double circleHeight = Math.sqrt(Math.max(0.0, radius * radius - x * x));
-            double directionSign = pageTurnDirection > 0 ? -1.0 : 1.0;
-            double curvedEdge = -radius + edgeProgress * radius * 2.0
-                    + directionSign * curl * (1.0 - (x * x) / (double)(radius * radius));
+            double shape = 1.0 - (x * x) / (double)(radius * radius);
+            double curvedEdge = pageTurnDirection > 0
+                    ? radius - progress * radius * 2.0 - curl * shape
+                    : -radius + progress * radius * 2.0 + curl * shape;
             double edgeY = Math.min(circleHeight, Math.max(-circleHeight, curvedEdge));
             foldEdgeAtX[x + radius] = cy + edgeY;
             int top = (int)Math.ceil(cy - circleHeight), edge = (int)Math.floor(cy + edgeY);
