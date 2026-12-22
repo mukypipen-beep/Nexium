@@ -43,7 +43,7 @@ def is_background(x, y):
     if a == 0:
         return True
     # Black atlas canvas and stray magenta/red/green keying pixels.
-    if max(r, g, b) <= 24:
+    if max(r, g, b) <= 5:
         return True
     if r >= 170 and b >= 100 and g <= 90 and r - g >= 80:
         return True
