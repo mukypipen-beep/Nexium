@@ -25,8 +25,8 @@ public final class NotebookScreen extends Screen {
     private double gestureStartY;
     private Point lastPoint;
     private int inkDistance;
-    private final List<List<Point>> undo = new ArrayList<>();
-    private final List<List<Point>> redo = new ArrayList<>();
+    private final List<List<String>> undo = new ArrayList<>();
+    private final List<List<String>> redo = new ArrayList<>();
 
     public NotebookScreen(ItemStack notebook) {
         super(Component.literal("Круглый блокнот"));
@@ -34,6 +34,7 @@ public final class NotebookScreen extends Screen {
         int count = Math.max(1, Math.min(20, notebook.getOrDefault(ModComponents.NOTEBOOK_PAGE_COUNT, 1)));
         this.page = Math.max(0, Math.min(count - 1, notebook.getOrDefault(ModComponents.NOTEBOOK_CURRENT_PAGE, 0)));
         loadPages(notebook.getOrDefault(ModComponents.NOTEBOOK_DRAWINGS, ""));
+        for (int i = 0; i < 20; i++) { undo.add(new ArrayList<>()); redo.add(new ArrayList<>()); }
     }
 
     private void loadPages(String raw) {
@@ -100,14 +101,42 @@ public final class NotebookScreen extends Screen {
         save();
     }
 
-    private void rememberPage() {
-        if (!pages.get(page).isEmpty()) {
-            List<Point> snapshot = new ArrayList<>();
-            for (List<Point> stroke : pages.get(page)) snapshot.addAll(stroke);
-            undo.add(snapshot);
-            if (undo.size() > 30) undo.remove(0);
-            redo.clear();
+    private String encodePage(List<List<Point>> strokes) {
+        StringBuilder out = new StringBuilder();
+        for (int s = 0; s < strokes.size(); s++) {
+            if (s > 0) out.append(';');
+            List<Point> stroke = strokes.get(s);
+            for (int i = 0; i < stroke.size(); i++) {
+                if (i > 0) out.append(',');
+                Point p = stroke.get(i);
+                out.append(p.x).append(':').append(p.y);
+            }
         }
+        return out.toString();
+    }
+
+    private List<List<Point>> decodePage(String raw) {
+        List<List<Point>> result = new ArrayList<>();
+        if (raw.isBlank()) return result;
+        for (String strokeText : raw.split(";")) {
+            List<Point> stroke = new ArrayList<>();
+            for (String pair : strokeText.split(",")) {
+                String[] xy = pair.split(":");
+                if (xy.length == 2) {
+                    try { stroke.add(new Point(Integer.parseInt(xy[0]), Integer.parseInt(xy[1]))); }
+                    catch (NumberFormatException ignored) {}
+                }
+            }
+            if (!stroke.isEmpty()) result.add(stroke);
+        }
+        return result;
+    }
+
+    private void rememberPage() {
+        List<String> history = undo.get(page);
+        history.add(encodePage(pages.get(page)));
+        if (history.size() > 40) history.remove(0);
+        redo.get(page).clear();
     }
 
     private int findInkBottle() {
@@ -122,12 +151,13 @@ public final class NotebookScreen extends Screen {
         return -1;
     }
 
-    private boolean canDraw() {
+    private boolean canEdit() {
         return minecraft != null && minecraft.player != null
                 && minecraft.player.getMainHandItem().is(ModItems.QUILL)
-                && minecraft.player.getOffhandItem().is(ModItems.NOTEBOOK)
-                && findInkBottle() >= 0;
+                && minecraft.player.getOffhandItem().is(ModItems.NOTEBOOK);
     }
+
+    private boolean canDraw() { return canEdit() && findInkBottle() >= 0; }
 
     private boolean insidePaper(double x, double y) {
         double cx = width / 2.0;
@@ -163,7 +193,7 @@ public final class NotebookScreen extends Screen {
             gestureStartY = mouseY;
             return true;
         }
-        if (button == 0 && insidePaper(mouseX, mouseY) && canDraw()) {
+        if (button == 0 && insidePaper(mouseX, mouseY) && (eraser ? canEdit() : canDraw())) {
             rememberPage();
             drawing = true;
             lastPoint = point(mouseX, mouseY);
@@ -184,9 +214,9 @@ public final class NotebookScreen extends Screen {
             }
             return true;
         }
-        if (button == 0 && drawing && canDraw() && insidePaper(mouseX, mouseY)) {
+        if (button == 0 && drawing && (eraser ? canEdit() : canDraw()) && insidePaper(mouseX, mouseY)) {
             Point next = point(mouseX, mouseY);
-            if (lastPoint != null) {
+            if (!eraser && lastPoint != null) {
                 int dx = next.x - lastPoint.x;
                 int dy = next.y - lastPoint.y;
                 int distance = (int) Math.sqrt(dx * dx + dy * dy);
@@ -233,19 +263,19 @@ public final class NotebookScreen extends Screen {
     }
 
     private void undoPage() {
-        // Undo is deliberately scoped to the current page.
-        if (!undo.isEmpty()) {
-            pages.get(page).clear();
-            List<Point> flat = undo.remove(undo.size() - 1);
-            if (!flat.isEmpty()) pages.get(page).add(new ArrayList<>(flat));
+        List<String> history = undo.get(page);
+        if (!history.isEmpty()) {
+            redo.get(page).add(encodePage(pages.get(page)));
+            pages.set(page, decodePage(history.remove(history.size() - 1)));
             save();
         }
     }
 
     private void redoPage() {
-        if (!redo.isEmpty()) {
-            pages.get(page).clear();
-            pages.get(page).add(new ArrayList<>(redo.remove(redo.size() - 1)));
+        List<String> history = redo.get(page);
+        if (!history.isEmpty()) {
+            undo.get(page).add(encodePage(pages.get(page)));
+            pages.set(page, decodePage(history.remove(history.size() - 1)));
             save();
         }
     }
@@ -255,9 +285,19 @@ public final class NotebookScreen extends Screen {
         super.extractRenderState(graphics);
         int cx = width / 2;
         int cy = height / 2 - 8;
-        graphics.fill(cx - 155, cy - 145, cx + 155, cy + 145, 0xFF473B30);
-        graphics.fill(cx - 148, cy - 138, cx + 148, cy + 138, 0xFFBDA77C);
-        graphics.fill(cx - 139, cy - 129, cx + 139, cy + 129, 0xFFE8D9B5);
+        for (int y = -140; y <= 140; y++) {
+            int outer = (int) Math.sqrt(Math.max(0, 140 * 140 - y * y));
+            int inner = (int) Math.sqrt(Math.max(0, 133 * 133 - y * y));
+            graphics.fill(cx - outer, cy + y, cx + outer, cy + y + 1, 0xFF594630);
+            graphics.fill(cx - inner, cy + y, cx + inner, cy + y + 1, 0xFFBDA77C);
+            int paper = (int) Math.sqrt(Math.max(0, 126 * 126 - y * y));
+            graphics.fill(cx - paper, cy + y, cx + paper, cy + y + 1, 0xFFE8D9B5);
+        }
+        // Small dark binding rings along the left edge of the round sheet.
+        for (int ringY : new int[]{-70, -24, 24, 70}) {
+            graphics.fill(cx - 143, cy + ringY - 5, cx - 134, cy + ringY + 5, 0xFF66503A);
+            graphics.fill(cx - 141, cy + ringY - 3, cx - 136, cy + ringY + 3, 0xFFC4B18D);
+        }
         // Round the paper by clipping drawing points to a circular working area.
         for (List<Point> stroke : pages.get(page)) {
             for (int i = 1; i < stroke.size(); i++) {
