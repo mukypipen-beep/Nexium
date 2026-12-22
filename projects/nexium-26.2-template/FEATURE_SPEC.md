@@ -60,8 +60,12 @@ This document records the first implementation scope for the separate Minecraft 
 - No separate keybind is required for opening the notebook.
 - While the notebook UI is open, right-click input is handled by the notebook UI for page-turn gestures and must not trigger the quill's normal use action.
 
-## Open question before wiring the screen
-The notebook is required to be in the offhand and the quill in the main hand. Vanilla right-click uses the main-hand item first, so a separate keybind is likely needed to open the notebook screen without conflicting with quill use. The keybind has not been chosen yet.
+## Right-click input handling
+- Do not add a separate keybind.
+- A right-click while the quill is in the main hand must open the notebook screen only when the notebook is in the offhand.
+- If the offhand does not contain the notebook, the interaction is consumed safely: no screen opens and no ordinary quill action runs.
+- Implement this by intercepting the quill's use interaction before its normal action, then opening the client screen when the offhand check passes.
+- While the notebook screen is open, right-click is reserved for the page-turn gesture and must not trigger a world interaction.
 
 ## Explicitly deferred
 - Ink refill system and refill recipes.
