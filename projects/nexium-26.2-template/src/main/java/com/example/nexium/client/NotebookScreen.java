@@ -124,7 +124,8 @@ public final class NotebookScreen extends Screen {
         int count = Math.max(1, Math.min(20, notebook.getOrDefault(ModComponents.NOTEBOOK_PAGE_COUNT, 1)));
         int nextPage = Math.max(0, Math.min(count - 1, page + direction));
         if (nextPage != page) {
-            turningPageStrokes = copyStrokes(pages.get(page));
+            // When turning backward, reveal the destination page from its top edge.
+            turningPageStrokes = copyStrokes(pages.get(direction < 0 ? nextPage : page));
             page = nextPage;
             pageTurnTicks = PAGE_TURN_DURATION;
             pageTurnDirection = Integer.signum(direction);
@@ -184,14 +185,17 @@ public final class NotebookScreen extends Screen {
     private void drawTurningPage(GuiGraphicsExtractor graphics, int cx, int cy, float partialTick) {
         double progress = 1.0 - Math.max(0.0, pageTurnTicks - partialTick) / (double) PAGE_TURN_DURATION;
         progress = progress * progress * (3.0 - 2.0 * progress);
-        if (pageTurnDirection < 0) progress = 1.0 - progress;
         int radius = 126;
+        // Forward: the fold travels bottom-to-top. Backward: it travels top-to-bottom.
+        double edgeProgress = pageTurnDirection > 0 ? progress : 1.0 - progress;
         // Keep the fold shallow: a broad curl reads as a tube instead of a sheet.
         double curl = Math.sin(progress * Math.PI) * 5.0;
         double[] foldEdgeAtX = new double[253];
         for (int x = -radius; x <= radius; x++) {
             double circleHeight = Math.sqrt(Math.max(0.0, radius * radius - x * x));
-            double curvedEdge = radius - progress * radius * 2.0 - curl * (1.0 - (x * x) / (double)(radius * radius));
+            double directionSign = pageTurnDirection > 0 ? -1.0 : 1.0;
+            double curvedEdge = -radius + edgeProgress * radius * 2.0
+                    + directionSign * curl * (1.0 - (x * x) / (double)(radius * radius));
             double edgeY = Math.min(circleHeight, Math.max(-circleHeight, curvedEdge));
             foldEdgeAtX[x + radius] = cy + edgeY;
             int top = (int)Math.ceil(cy - circleHeight), edge = (int)Math.floor(cy + edgeY);
@@ -223,7 +227,6 @@ public final class NotebookScreen extends Screen {
             graphics.fill(cx - ring, cy + y, cx + ring, cy + y + 1, 0xFFC49B64);
             graphics.fill(cx - inner, cy + y, cx + inner, cy + y + 1, 0xFFE8D9B5);
         }
-        graphics.fill(cx - 78, cy - 103, cx + 78, cy - 102, 0x28FFFFFF);
     }
 
     private void drawBinding(GuiGraphicsExtractor graphics, int cx, int cy) {
