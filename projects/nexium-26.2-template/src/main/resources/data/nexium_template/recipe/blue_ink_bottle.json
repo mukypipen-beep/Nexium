@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "G G",
+    " I ",
+    "G G"
+  ],
+  "key": {
+    "G": "minecraft:glass",
+    "I": "minecraft:ink_sac"
+  },
+  "result": {
+    "id": "nexium_template:blue_ink_bottle",
+    "count": 1
+  }
+}
