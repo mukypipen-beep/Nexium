@@ -6,6 +6,8 @@ import com.example.nexium.network.NotebookUpdatePayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -21,6 +23,7 @@ import java.util.List;
 
 public final class NotebookScreen extends Screen {
     private static final int INK_COLOR = 0xFF233F70;
+    private static final ResourceLocation NOTEBOOK_PAGE_TEXTURE = ResourceLocation.fromNamespaceAndPath("nexium_template", "textures/gui/notebook_page.png");
     private final ItemStack notebook;
     private final boolean editable;
     private final boolean tornPageView;
@@ -480,14 +483,10 @@ public final class NotebookScreen extends Screen {
             drawTornSheet(graphics, cx, cy);
             for (List<Point> stroke : pages.get(page)) drawStroke(graphics, stroke, cx, cy, null);
         } else {
-            for (int y = -140; y <= 140; y++) {
-                int outer = (int) Math.sqrt(Math.max(0, 140 * 140 - y * y));
-                int inner = (int) Math.sqrt(Math.max(0, 133 * 133 - y * y));
-                graphics.fill(cx - outer, cy + y, cx + outer, cy + y + 1, 0xFF594630);
-                graphics.fill(cx - inner, cy + y, cx + inner, cy + y + 1, 0xFFBDA77C);
-                int paper = (int) Math.sqrt(Math.max(0, 126 * 126 - y * y));
-                graphics.fill(cx - paper, cy + y, cx + paper, cy + y + 1, 0xFFE8D9B5);
-            }
+            // Use the supplied round sheet artwork as the notebook's page surface.
+            // The texture includes the paper rim and top binding loops.
+            graphics.blit(RenderPipelines.GUI_TEXTURED, NOTEBOOK_PAGE_TEXTURE,
+                    cx - 140, cy - 140, 0.0F, 0.0F, 280, 280, 512, 512);
             if (pageTurnTicks > 0 && pageTurnDirection < 0) {
                 // The page being left remains visible until the descending
                 // destination sheet physically covers it.
@@ -501,7 +500,7 @@ public final class NotebookScreen extends Screen {
                 turningPageStrokes = List.of();
                 turningUnderlayStrokes = List.of();
             }
-            drawBinding(graphics, cx, cy);
+
             graphics.text(font, "Страница " + (page + 1) + "/" +
                     notebook.getOrDefault(ModComponents.NOTEBOOK_PAGE_COUNT, 1), cx - 35, cy + 112, 0xFF30271D, false);
         }

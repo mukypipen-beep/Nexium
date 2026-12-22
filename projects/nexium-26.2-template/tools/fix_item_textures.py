@@ -123,3 +123,63 @@ if bbox is None:
     raise RuntimeError("Bottle silhouette cleanup produced an empty image")
 bottle = clean.crop(bbox)
 fit_icon(bottle, size=64).save(bottle_path)
+
+
+# Replace the notebook inventory icon and the notebook's GUI paper with the
+# supplied reference images. Remove only the connected dark/chroma matte so
+# edge pixels belonging to the artwork remain intact.
+def clean_reference(source_path):
+    image = Image.open(source_path).convert("RGBA")
+    w, h = image.size
+    px = image.load()
+    seen = bytearray(w * h)
+    queue = deque()
+
+    def key_color(r, g, b):
+        return (
+            max(r, g, b) <= 5
+            or (r >= 170 and b >= 100 and g <= 90 and r - g >= 80)
+            or (r >= 170 and g <= 80 and b <= 110)
+            or (g >= 150 and r <= 120 and b <= 170)
+            or (b >= 170 and r <= 100 and g <= 150)
+            or (r >= 170 and g >= 140 and b <= 100)
+        )
+
+    def add(x, y):
+        i = y * w + x
+        r, g, b, a = px[x, y]
+        if not seen[i] and (a == 0 or key_color(r, g, b)):
+            seen[i] = 1
+            queue.append((x, y))
+
+    for x in range(w):
+        add(x, 0); add(x, h - 1)
+    for y in range(h):
+        add(0, y); add(w - 1, y)
+    while queue:
+        x, y = queue.popleft()
+        px[x, y] = (0, 0, 0, 0)
+        if x: add(x - 1, y)
+        if x + 1 < w: add(x + 1, y)
+        if y: add(x, y - 1)
+        if y + 1 < h: add(x, y + 1)
+
+    bbox = image.getbbox()
+    if bbox is None:
+        raise RuntimeError(f"Reference texture is empty after cleanup: {source_path}")
+    return image.crop(bbox)
+
+def centered_texture(image, size, margin):
+    image.thumbnail((size - margin * 2, size - margin * 2), Image.Resampling.LANCZOS)
+    canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    canvas.alpha_composite(image, ((size - image.width) // 2, (size - image.height) // 2))
+    return canvas
+
+references = Path(__file__).resolve().parents[3] / "references/textures"
+notebook_reference = clean_reference(references / "блокнот.png")
+centered_texture(notebook_reference, 64, 2).save(ROOT / "round_notebook.png")
+
+page_reference = clean_reference(references / "листок.png")
+gui_dir = ROOT.parent / "gui"
+gui_dir.mkdir(parents=True, exist_ok=True)
+centered_texture(page_reference, 512, 8).save(gui_dir / "notebook_page.png")
