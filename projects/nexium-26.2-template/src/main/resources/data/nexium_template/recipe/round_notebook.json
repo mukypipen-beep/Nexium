@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "LNL",
+    " P ",
+    "  N"
+  ],
+  "key": {
+    "L": "minecraft:leather",
+    "N": "minecraft:iron_nugget",
+    "P": "nexium_template:round_paper"
+  },
+  "result": {
+    "id": "nexium_template:round_notebook",
+    "count": 1
+  }
+}
