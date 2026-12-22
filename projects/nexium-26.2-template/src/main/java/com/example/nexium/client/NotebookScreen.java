@@ -342,7 +342,6 @@ public final class NotebookScreen extends Screen {
             pages.set(page, decodePage(history.remove(history.size() - 1)));
             save();
             syncToServer();
-            syncToServer();
         }
     }
 
@@ -352,6 +351,7 @@ public final class NotebookScreen extends Screen {
             undo.get(page).add(encodePage(pages.get(page)));
             pages.set(page, decodePage(history.remove(history.size() - 1)));
             save();
+            syncToServer();
         }
     }
 
