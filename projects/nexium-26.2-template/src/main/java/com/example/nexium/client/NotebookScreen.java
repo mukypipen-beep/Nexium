@@ -29,7 +29,7 @@ public final class NotebookScreen extends Screen {
     private int pageTurnTicks;
     private int pageTurnDirection = 1;
     private List<List<Point>> turningPageStrokes = List.of();
-    private static final int PAGE_TURN_DURATION = 18;
+    private static final int PAGE_TURN_DURATION = 28;
     private Point lastPoint;
     private static final int INK_DISTANCE_PER_UNIT = 280;
     private int inkDistance;
@@ -150,29 +150,34 @@ public final class NotebookScreen extends Screen {
     }
 
     private void drawTurningPage(GuiGraphicsExtractor graphics, int cx, int cy) {
-        double progress = 1.0 - pageTurnTicks / (double) PAGE_TURN_DURATION;
+        double progress = 1.0 - Math.max(0.0, pageTurnTicks - 0.5) / (double) PAGE_TURN_DURATION;
         progress = progress * progress * (3.0 - 2.0 * progress);
         int radius = 126;
-        double curl = Math.sin(progress * Math.PI) * 19.0;
+        double curl = Math.sin(progress * Math.PI) * 30.0;
         double[] foldEdgeAtX = new double[253];
         for (int x = -radius; x <= radius; x++) {
             double circleHeight = Math.sqrt(Math.max(0.0, radius * radius - x * x));
-            double curvedEdge = radius - progress * radius - curl * (1.0 - (x * x) / (double)(radius * radius));
+            double curvedEdge = radius - progress * radius * 2.0 - curl * (1.0 - (x * x) / (double)(radius * radius));
             double edgeY = Math.min(circleHeight, Math.max(-circleHeight, curvedEdge));
             foldEdgeAtX[x + radius] = cy + edgeY;
             int top = (int)Math.ceil(cy - circleHeight), edge = (int)Math.floor(cy + edgeY);
-            if (edge >= top) graphics.fill(cx + x, top, cx + x + 1, edge + 1, 0xFFE8D9B5);
+            if (edge >= top) {
+                graphics.fill(cx + x, top, cx + x + 1, edge + 1, 0xFFE8D9B5);
+                // A subtle highlight makes the still-flat part read as a real sheet.
+                graphics.fill(cx + x, top, cx + x + 1, Math.min(edge + 1, top + 2), 0x30FFFFFF);
+            }
         }
         for (List<Point> stroke : turningPageStrokes) drawStroke(graphics, stroke, cx, cy, foldEdgeAtX);
         for (int x = -radius; x <= radius; x++) {
             int edge = (int)Math.round(foldEdgeAtX[x + radius]);
             double shape = 1.0 - (x * x) / (double)(radius * radius);
-            int lip = (int)Math.round(curl * shape);
-            if (lip > 0) {
-                graphics.fill(cx + x, edge - 1, cx + x + 1, edge + 2, 0x704A3827);
-                graphics.fill(cx + x, edge + 2, cx + x + 1, edge + 2 + lip / 2, 0xB8D7C49F);
-                graphics.fill(cx + x, edge + 2 + lip / 2, cx + x + 1, edge + 3 + lip, 0xD0B79D73);
-                graphics.fill(cx + x, edge + 3 + lip, cx + x + 1, edge + 5 + lip, 0x60463829);
+            int depth = (int)Math.round((13.0 + curl * 0.55) * shape);
+            if (depth > 0) {
+                // The moving curved lip exposes the reverse of the sheet as it folds upward.
+                graphics.fill(cx + x, edge - 2, cx + x + 1, edge + 2, 0xA04A3827);
+                graphics.fill(cx + x, edge + 2, cx + x + 1, edge + 2 + depth / 3, 0xFFE0D0AD);
+                graphics.fill(cx + x, edge + 2 + depth / 3, cx + x + 1, edge + 2 + depth, 0xFFC2AE89);
+                graphics.fill(cx + x, edge + depth, cx + x + 1, edge + depth + 3, 0x80503C29);
             }
         }
     }
@@ -393,13 +398,9 @@ public final class NotebookScreen extends Screen {
             graphics.fill(cx - paper, cy + y, cx + paper, cy + y + 1, 0xFFE8D9B5);
         }
         for (List<Point> stroke : pages.get(page)) drawStroke(graphics, stroke, cx, cy, null);
-        if (pageTurnTicks > 0 && !turningPageStrokes.isEmpty()) drawTurningPage(graphics, cx, cy);
+        if (pageTurnTicks > 0) drawTurningPage(graphics, cx, cy);
         else turningPageStrokes = List.of();
         drawBinding(graphics, cx, cy);
-        int bottleSlot = findInkBottle();
-        int ink = bottleSlot < 0 ? 0 : minecraft.player.getInventory().getItem(bottleSlot)
-                .getOrDefault(ModComponents.INK_AMOUNT, 100);
-        graphics.text(font, "Чернила: " + ink + "/100", cx + 48, cy - 132, 0xFF24334A, false);
         graphics.text(font, "Страница " + (page + 1) + "/" +
                 notebook.getOrDefault(ModComponents.NOTEBOOK_PAGE_COUNT, 1), cx - 35, cy + 112, 0xFF30271D, false);
     }
