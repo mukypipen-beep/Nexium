@@ -13,7 +13,7 @@ This document records the first implementation scope for the separate Minecraft 
 ### Drawing quill
 - A custom item with its own pixel-art texture.
 - Visual direction: inspired by the tools in *Witch Hat Atelier*, while fitting Minecraft's pixel-art style.
-- Proposed crafting ingredients: 1 iron nugget, 1 rabbit hide, and 1 vanilla feather.
+- Crafting ingredients: 1 rabbit hide in the top-left slot, 1 vanilla feather in the center slot, and 1 iron nugget in the bottom-right slot.
 - The quill must be in the main hand to draw.
 
 ### Ink bottle
@@ -38,7 +38,7 @@ This document records the first implementation scope for the separate Minecraft 
 - Crafting: 1 vanilla paper + shears produces 1 round paper sheet.
 - Shears are a reusable crafting tool and must not be consumed.
 - Round paper is used both to craft a notebook and to add pages to an existing notebook.
-- Adding a page through the crafting grid must preserve all existing notebook page data.
+- Adding a page must preserve all existing notebook page data. The current prototype adds a page from the notebook screen by consuming one round paper from the hotbar; crafting-grid page insertion is not implemented yet.
 - Maximum page count: 20.
 
 ## Notebook drawing screen
