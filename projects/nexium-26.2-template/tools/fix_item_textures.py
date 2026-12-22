@@ -47,7 +47,9 @@ def is_background(x, y):
         return True
     if r >= 170 and b >= 100 and g <= 90 and r - g >= 80:
         return True
-    if g >= 170 and r <= 100 and b >= 100:
+    if r >= 170 and g <= 80 and b <= 110:
+        return True
+    if g >= 150 and r <= 120 and b <= 170:
         return True
     return False
 
