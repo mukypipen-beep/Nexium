@@ -6,6 +6,10 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.ItemStack;
+import net.fabricmc.fabric.api.itemgroup.v1.FabricCreativeModeTab;
 import net.minecraft.world.item.Item;
 
 public final class ModItems {
@@ -20,6 +24,22 @@ public final class ModItems {
             new Item.Properties().stacksTo(16).component(ModComponents.INK_AMOUNT, 100));
     public static final Item ROUND_PAPER = register("round_paper", Item::new,
             new Item.Properties().stacksTo(64));
+
+
+    private static final ResourceKey<CreativeModeTab> TAB_KEY = ResourceKey.create(
+            BuiltInRegistries.CREATIVE_MODE_TAB.key(),
+            Identifier.fromNamespaceAndPath(NexiumMod.MOD_ID, "atelier_items")
+    );
+    private static final CreativeModeTab TAB = FabricCreativeModeTab.builder()
+            .icon(() -> new ItemStack(NOTEBOOK))
+            .title(Component.literal("Atelier"))
+            .displayItems((parameters, output) -> {
+                output.accept(QUILL);
+                output.accept(NOTEBOOK);
+                output.accept(INK_BOTTLE);
+                output.accept(ROUND_PAPER);
+            })
+            .build();
 
     private ModItems() {}
 
