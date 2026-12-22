@@ -36,3 +36,5 @@ gradle build
 ```
 
 The output JAR is written to `build/libs/template-1.0.10.jar`.
+
+Version 1.0.14 improves the rounded top binding and animates page turns from the bottom upward, with the sheet curling toward and behind the top rings.
