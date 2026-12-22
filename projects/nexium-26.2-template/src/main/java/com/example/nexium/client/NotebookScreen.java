@@ -2,6 +2,8 @@ package com.example.nexium.client;
 
 import com.example.nexium.ModComponents;
 import com.example.nexium.ModItems;
+import com.example.nexium.network.NotebookUpdatePayload;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -82,6 +84,28 @@ public final class NotebookScreen extends Screen {
         notebook.set(ModComponents.NOTEBOOK_CURRENT_PAGE, page);
     }
 
+    private void syncToServer() {
+        if (minecraft == null || minecraft.player == null) return;
+
+        Inventory inventory = minecraft.player.getInventory();
+        StringBuilder inkAmounts = new StringBuilder();
+        for (int slot = 0; slot < 9; slot++) {
+            if (slot > 0) inkAmounts.append(',');
+            ItemStack stack = inventory.getItem(slot);
+            int amount = stack.is(ModItems.INK_BOTTLE)
+                    ? stack.getOrDefault(ModComponents.INK_AMOUNT, 100)
+                    : -1;
+            inkAmounts.append(amount);
+        }
+
+        ClientPlayNetworking.send(new NotebookUpdatePayload(
+                notebook.getOrDefault(ModComponents.NOTEBOOK_DRAWINGS, ""),
+                notebook.getOrDefault(ModComponents.NOTEBOOK_PAGE_COUNT, 1),
+                page,
+                inkAmounts.toString()
+        ));
+    }
+
     @Override
     protected void init() {
         int left = width / 2 - 150;
@@ -93,6 +117,7 @@ public final class NotebookScreen extends Screen {
             rememberPage();
             pages.get(page).clear();
             save();
+            syncToServer();
         }).bounds(left - 48, top, 76, 20).build());
         addRenderableWidget(Button.builder(Component.literal("←"), button -> changePage(-1))
                 .bounds(left + 32, top, 20, 20).build());
@@ -110,6 +135,7 @@ public final class NotebookScreen extends Screen {
             pageTurnTicks = 8;
             pageTurnDirection = Integer.signum(direction);
             save();
+            syncToServer();
         }
     }
 
@@ -132,6 +158,7 @@ public final class NotebookScreen extends Screen {
         notebook.set(ModComponents.NOTEBOOK_PAGE_COUNT, count + 1);
         page = count;
         save();
+        syncToServer();
     }
 
     private String encodePage(List<List<Point>> strokes) {
@@ -290,7 +317,7 @@ public final class NotebookScreen extends Screen {
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         int button = event.button();
-        if (button == 0) { drawing = false; lastPoint = null; save(); return true; }
+        if (button == 0) { drawing = false; lastPoint = null; save(); syncToServer(); return true; }
         if (button == 1) { pageGesture = false; return true; }
         return super.mouseReleased(event);
     }
@@ -314,6 +341,8 @@ public final class NotebookScreen extends Screen {
             redo.get(page).add(encodePage(pages.get(page)));
             pages.set(page, decodePage(history.remove(history.size() - 1)));
             save();
+            syncToServer();
+            syncToServer();
         }
     }
 
@@ -394,6 +423,7 @@ public final class NotebookScreen extends Screen {
     @Override
     public void onClose() {
         save();
+        syncToServer();
         super.onClose();
     }
 
