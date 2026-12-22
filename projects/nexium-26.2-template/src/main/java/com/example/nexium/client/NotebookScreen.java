@@ -124,8 +124,8 @@ public final class NotebookScreen extends Screen {
         int count = Math.max(1, Math.min(20, notebook.getOrDefault(ModComponents.NOTEBOOK_PAGE_COUNT, 1)));
         int nextPage = Math.max(0, Math.min(count - 1, page + direction));
         if (nextPage != page) {
-            // When turning backward, reveal the destination page from its top edge.
-            turningPageStrokes = copyStrokes(pages.get(direction < 0 ? nextPage : page));
+            // The animated sheet is always the page being left, in either direction.
+            turningPageStrokes = copyStrokes(pages.get(page));
             page = nextPage;
             pageTurnTicks = PAGE_TURN_DURATION;
             pageTurnDirection = Integer.signum(direction);
