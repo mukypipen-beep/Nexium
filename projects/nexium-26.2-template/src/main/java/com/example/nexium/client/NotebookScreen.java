@@ -21,6 +21,7 @@ import java.util.List;
 public final class NotebookScreen extends Screen {
     private static final int INK_COLOR = 0xFF233F70;
     private final ItemStack notebook;
+    private final boolean editable;
     private final List<List<List<Point>>> pages = new ArrayList<>();
     private int page;
     private boolean drawing;
@@ -30,16 +31,19 @@ public final class NotebookScreen extends Screen {
     private int pageTurnTicks;
     private int pageTurnDirection = 1;
     private List<List<Point>> turningPageStrokes = List.of();
-    private static final int PAGE_TURN_DURATION = 28;
+    private static final int PAGE_TURN_DURATION = 24;
     private Point lastPoint;
     private static final int INK_DISTANCE_PER_UNIT = 280;
     private int inkDistance;
     private final List<List<String>> undo = new ArrayList<>();
     private final List<List<String>> redo = new ArrayList<>();
 
-    public NotebookScreen(ItemStack notebook) {
+    public NotebookScreen(ItemStack notebook) { this(notebook, true); }
+
+    public NotebookScreen(ItemStack notebook, boolean editable) {
         super(Component.literal("Круглый блокнот"));
         this.notebook = notebook;
+        this.editable = editable;
         int count = Math.max(1, Math.min(20, notebook.getOrDefault(ModComponents.NOTEBOOK_PAGE_COUNT, 1)));
         this.page = Math.max(0, Math.min(count - 1, notebook.getOrDefault(ModComponents.NOTEBOOK_CURRENT_PAGE, 0)));
         loadPages(notebook.getOrDefault(ModComponents.NOTEBOOK_DRAWINGS, ""));
@@ -68,6 +72,7 @@ public final class NotebookScreen extends Screen {
     }
 
     private void save() {
+        if (!editable) return;
         StringBuilder out = new StringBuilder();
         for (int p = 0; p < 20; p++) {
             if (p > 0) out.append('|');
@@ -122,6 +127,25 @@ public final class NotebookScreen extends Screen {
     }
 
 
+    private void tearCurrentPage() {
+        if (!editable || minecraft == null || minecraft.player == null) return;
+        int count = Math.max(1, Math.min(20, notebook.getOrDefault(ModComponents.NOTEBOOK_PAGE_COUNT, 1)));
+        String drawingData = encodePage(pages.get(page));
+        ClientPlayNetworking.send(new com.example.nexium.network.TearPagePayload(drawingData));
+        if (count > 1) {
+            pages.remove(page);
+            pages.add(new ArrayList<>());
+            count--;
+            if (page >= count) page = count - 1;
+        } else {
+            pages.set(0, new ArrayList<>());
+            page = 0;
+        }
+        notebook.set(ModComponents.NOTEBOOK_PAGE_COUNT, count);
+        save();
+        syncToServer();
+    }
+
     private List<List<Point>> copyStrokes(List<List<Point>> source) {
         List<List<Point>> copy = new ArrayList<>();
         for (List<Point> stroke : source) copy.add(new ArrayList<>(stroke));
@@ -150,8 +174,8 @@ public final class NotebookScreen extends Screen {
         }
     }
 
-    private void drawTurningPage(GuiGraphicsExtractor graphics, int cx, int cy) {
-        double progress = 1.0 - Math.max(0.0, pageTurnTicks - 0.5) / (double) PAGE_TURN_DURATION;
+    private void drawTurningPage(GuiGraphicsExtractor graphics, int cx, int cy, float partialTick) {
+        double progress = 1.0 - Math.max(0.0, pageTurnTicks - partialTick) / (double) PAGE_TURN_DURATION;
         progress = progress * progress * (3.0 - 2.0 * progress);
         if (pageTurnDirection < 0) progress = 1.0 - progress;
         int radius = 126;
@@ -250,7 +274,7 @@ public final class NotebookScreen extends Screen {
     }
 
     private boolean canEdit() {
-        return minecraft != null && minecraft.player != null
+        return editable && minecraft != null && minecraft.player != null
                 && minecraft.player.getMainHandItem().is(ModItems.QUILL)
                 && minecraft.player.getOffhandItem().is(ModItems.NOTEBOOK);
     }
@@ -289,6 +313,10 @@ public final class NotebookScreen extends Screen {
         double mouseX = event.x();
         double mouseY = event.y();
         int button = event.button();
+        if (button == 2 && editable && (event.modifiers() & GLFW.GLFW_MOD_SHIFT) != 0) {
+            tearCurrentPage();
+            return true;
+        }
         if (button == 1) {
             pageGesture = true;
             pageFlippedThisPress = false;
@@ -348,11 +376,11 @@ public final class NotebookScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (event.hasControlDown() && event.input() == GLFW.GLFW_KEY_Z) {
+        if (editable && event.hasControlDown() && event.input() == GLFW.GLFW_KEY_Z) {
             undoPage();
             return true;
         }
-        if (event.hasControlDown() && event.input() == GLFW.GLFW_KEY_Y) {
+        if (editable && event.hasControlDown() && event.input() == GLFW.GLFW_KEY_Y) {
             redoPage();
             return true;
         }
@@ -399,7 +427,7 @@ public final class NotebookScreen extends Screen {
             graphics.fill(cx - paper, cy + y, cx + paper, cy + y + 1, 0xFFE8D9B5);
         }
         for (List<Point> stroke : pages.get(page)) drawStroke(graphics, stroke, cx, cy, null);
-        if (pageTurnTicks > 0) drawTurningPage(graphics, cx, cy);
+        if (pageTurnTicks > 0) drawTurningPage(graphics, cx, cy, partialTick);
         else turningPageStrokes = List.of();
         drawBinding(graphics, cx, cy);
         graphics.text(font, "Страница " + (page + 1) + "/" +
@@ -408,8 +436,7 @@ public final class NotebookScreen extends Screen {
 
     @Override
     public void onClose() {
-        save();
-        syncToServer();
+        if (editable) { save(); syncToServer(); }
         super.onClose();
     }
 
