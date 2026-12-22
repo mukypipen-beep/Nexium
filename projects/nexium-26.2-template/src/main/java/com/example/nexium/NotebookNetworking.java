@@ -11,6 +11,21 @@ public final class NotebookNetworking {
 
     public static void initialize() {
         PayloadTypeRegistry.serverboundPlay().register(
+                com.example.nexium.network.TearPagePayload.TYPE,
+                com.example.nexium.network.TearPagePayload.CODEC
+        );
+        ServerPlayNetworking.registerGlobalReceiver(
+                com.example.nexium.network.TearPagePayload.TYPE,
+                (payload, context) -> {
+                    ServerPlayer player = context.player();
+                    if (!player.getOffhandItem().is(ModItems.NOTEBOOK) || payload.drawing().length() > 32767) return;
+                    ItemStack torn = new ItemStack(ModItems.TORN_PAGE);
+                    torn.set(ModComponents.TORN_PAGE_DRAWING, payload.drawing());
+                    if (!player.getInventory().add(torn)) player.drop(torn, false);
+                }
+        );
+
+        PayloadTypeRegistry.serverboundPlay().register(
                 NotebookUpdatePayload.TYPE,
                 NotebookUpdatePayload.CODEC
         );
