@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "nexium_template:item/round_notebook"
+    "layer0": "nexium_template:item/reference_book"
   }
 }
