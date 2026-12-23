@@ -37,6 +37,18 @@ public final class ModComponents {
             DataComponentType.<String>builder().persistent(Codec.STRING).build()
     );
 
+    public static final DataComponentType<String> REFERENCE_SYMBOLS = Registry.register(
+            BuiltInRegistries.DATA_COMPONENT_TYPE,
+            Identifier.fromNamespaceAndPath(NexiumMod.MOD_ID, "reference_symbols"),
+            DataComponentType.<String>builder().persistent(Codec.STRING).build()
+    );
+
+    public static final DataComponentType<String> CUSTOM_SPELLS = Registry.register(
+            BuiltInRegistries.DATA_COMPONENT_TYPE,
+            Identifier.fromNamespaceAndPath(NexiumMod.MOD_ID, "custom_spells"),
+            DataComponentType.<String>builder().persistent(Codec.STRING).build()
+    );
+
     private ModComponents() {}
 
     public static void initialize() {}
