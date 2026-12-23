@@ -24,6 +24,9 @@ public final class ModItems {
                     .component(ModComponents.NOTEBOOK_CURRENT_PAGE, 0)
                     .component(ModComponents.NOTEBOOK_DRAWINGS, ""));
     public static final Item TORN_PAGE = register("torn_page", TornPageItem::new, new Item.Properties().stacksTo(1));
+    public static final Item REFERENCE_BOOK = register("reference_book", Item::new, new Item.Properties().stacksTo(1)
+            .component(ModComponents.REFERENCE_SYMBOLS, ""));
+    public static final Item SPELL_SCROLL = register("spell_scroll", Item::new, new Item.Properties().stacksTo(16));
     public static final Item INK_BOTTLE = register("blue_ink_bottle", InkBottleItem::new,
             new Item.Properties().stacksTo(16).component(ModComponents.INK_AMOUNT, 100));
     public static final Item ROUND_PAPER = register("round_paper", Item::new,
@@ -43,6 +46,8 @@ public final class ModItems {
                 output.accept(INK_BOTTLE);
                 output.accept(ROUND_PAPER);
                 output.accept(TORN_PAGE);
+                output.accept(REFERENCE_BOOK);
+                output.accept(SPELL_SCROLL);
             })
             .build();
 
