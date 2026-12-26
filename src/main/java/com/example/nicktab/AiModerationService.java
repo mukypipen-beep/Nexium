@@ -801,13 +801,14 @@ public final class AiModerationService {
                     throw new IllegalArgumentException("recheck rule_numbers is missing or invalid");
                 }
             }
+            List<AiDetection> cleared = new ArrayList<>();
             for (int i = 0; i < detections.size(); i++) {
                 AiDetection detection = detections.get(i);
                 JsonObject item = indexed.get(i);
                 if (item == null) {
-                    // An omitted index explicitly means that the model found no current violation.
-                    detection.replaceClassification(version, AiModerationSettings.Confidence.LOW,
-                            List.of(), Map.of());
+                    // Omitted indices are explicitly classified as no longer violating.
+                    // Remove them instead of leaving an empty-rule card confirmable in the HUD.
+                    cleared.add(detection);
                     continue;
                 }
                 List<String> rules = readRules(item);
@@ -817,7 +818,13 @@ public final class AiModerationService {
                 Map<String, String> durations = readMuteDurations(item, rules);
                 detection.replaceClassification(version, confidence, rules, durations);
             }
+            for (AiDetection detection : cleared) {
+                AiScreenshotCapture.delete(detection.id());
+                addJournal(detection, "CLEARED_BY_RULE_UPDATE", List.of());
+                removeResolved(detection);
+            }
             sortWaiting();
+            activateNext();
             lastRulesVersion = version;
             status = "Очередь перепроверена по обновлённым правилам";
         } catch (RuntimeException error) {
