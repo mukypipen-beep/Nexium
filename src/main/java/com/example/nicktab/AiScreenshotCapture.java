@@ -94,19 +94,23 @@ public final class AiScreenshotCapture {
         return parent.startsWith(root) ? DISCARDED_CAPTURE : null;
     }
 
-    public static List<Path> saveConfirmed(String detectionId) throws IOException {
-        Path source = ROOT.resolve(detectionId);
+    public static List<Path> saveConfirmed(String detectionId, List<Path> approvedScreenshots) throws IOException {
+        if (detectionId == null || detectionId.isBlank() || approvedScreenshots == null
+                || approvedScreenshots.isEmpty()) return List.of();
+        Path source = ROOT.resolve(detectionId).toAbsolutePath().normalize();
         if (!Files.isDirectory(source)) return List.of();
 
         Path screenshots = Minecraft.getInstance().gameDirectory.toPath().resolve("screenshots");
         Files.createDirectories(screenshots);
-        List<Path> sourceFiles;
-        try (var stream = Files.walk(source)) {
-            sourceFiles = stream.filter(Files::isRegularFile)
-                    .filter(path -> path.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".png"))
-                    .sorted(Comparator.comparing(Path::toString))
-                    .toList();
-        }
+        List<Path> sourceFiles = approvedScreenshots.stream()
+                .filter(java.util.Objects::nonNull)
+                .map(path -> path.toAbsolutePath().normalize())
+                .filter(path -> path.startsWith(source) && Files.isRegularFile(path))
+                .filter(path -> path.getFileName().toString()
+                        .toLowerCase(java.util.Locale.ROOT).endsWith(".png"))
+                .distinct()
+                .sorted(Comparator.comparing(Path::toString))
+                .toList();
 
         List<Path> saved = new ArrayList<>();
         int index = 1;
