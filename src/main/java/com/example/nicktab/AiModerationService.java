@@ -414,14 +414,24 @@ public final class AiModerationService {
     }
 
     private static List<String> readRules(JsonObject item) {
+        if (!item.has("rule_numbers") || !item.get("rule_numbers").isJsonArray()) {
+            throw new IllegalArgumentException("rule_numbers is missing or is not an array");
+        }
         JsonArray array = item.getAsJsonArray("rule_numbers");
-        if (array == null) return List.of();
         LinkedHashSet<String> valid = new LinkedHashSet<>();
         for (JsonElement value : array) {
-            String number;
-            try { number = value.getAsString().trim(); }
-            catch (RuntimeException ignored) { continue; }
-            if (ServerRules.ruleInfo(number) != null) valid.add(number);
+            if (value == null || !value.isJsonPrimitive()
+                    || !value.getAsJsonPrimitive().isString()) {
+                throw new IllegalArgumentException("rule number is not a string");
+            }
+            String number = value.getAsString().trim();
+            if (ServerRules.ruleInfo(number) == null) {
+                throw new IllegalArgumentException("unknown server rule number: " + number);
+            }
+            valid.add(number);
+        }
+        if (valid.isEmpty()) {
+            throw new IllegalArgumentException("rule_numbers is empty");
         }
         return List.copyOf(valid);
     }
