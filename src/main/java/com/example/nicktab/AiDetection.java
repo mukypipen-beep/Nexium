@@ -237,4 +237,8 @@ public final class AiDetection {
     synchronized String allContextForExperience() {
         return String.join("\n---\n", contextSnapshots);
     }
+
+    synchronized String allMessagesForExperience() {
+        return String.join("\n---\n", messages);
+    }
 }

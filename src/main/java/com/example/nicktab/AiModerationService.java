@@ -491,7 +491,7 @@ public final class AiModerationService {
 
         AiExperienceStore.add(new AiExperienceStore.Example(
                 System.currentTimeMillis(), true, detection.confidence().name(),
-                detection.rulesVersion(), detection.pseudonym(), detection.latestMessage(),
+                detection.rulesVersion(), detection.pseudonym(), detection.allMessagesForExperience(),
                 detection.allContextForExperience(), detection.ruleNumbers(),
                 String.join("+", detection.muteRuleNumbers().stream()
                         .map(detection.muteDurations()::get).toList())
@@ -549,7 +549,7 @@ public final class AiModerationService {
         if (detection == null || !detection.id().equals(id)) return;
         AiExperienceStore.add(new AiExperienceStore.Example(
                 System.currentTimeMillis(), false, detection.confidence().name(),
-                detection.rulesVersion(), detection.pseudonym(), detection.latestMessage(),
+                detection.rulesVersion(), detection.pseudonym(), detection.allMessagesForExperience(),
                 detection.allContextForExperience(), detection.ruleNumbers(), ""
         ));
         AiModerationStats.recordFeedback(false);

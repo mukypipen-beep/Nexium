@@ -109,6 +109,7 @@ public final class ServerRules {
                                 currentRules = cached;
                                 currentVersion = sha256(cachedHtml);
                                 lastSuccessfulFetch = Files.getLastModifiedTime(cache).toMillis();
+                                nextRefreshAt = lastSuccessfulFetch + DAILY_REFRESH_INTERVAL;
                                 publish(callback, cached);
                             }
                         }

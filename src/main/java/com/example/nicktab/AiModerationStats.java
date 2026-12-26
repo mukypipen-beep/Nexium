@@ -25,8 +25,8 @@ public final class AiModerationStats {
     private static final Map<String, long[]> MODELS = new LinkedHashMap<>();
     private static long dailyRequests;
     private static String dailyDate = LocalDate.now().toString();
-    private static long accepted;
-    private static long rejected;
+    private static long acceptedTotal;
+    private static long rejectedTotal;
     private static boolean loaded;
 
     private AiModerationStats() {}
@@ -53,7 +53,7 @@ public final class AiModerationStats {
 
     public static synchronized void recordFeedback(boolean accepted) {
         loadIfNeeded();
-        if (accepted) accepted++; else rejected++;
+        if (accepted) acceptedTotal++; else rejectedTotal++;
         save();
     }
 
@@ -69,12 +69,12 @@ public final class AiModerationStats {
 
     public static synchronized long acceptedCount() {
         loadIfNeeded();
-        return accepted;
+        return acceptedTotal;
     }
 
     public static synchronized long rejectedCount() {
         loadIfNeeded();
-        return rejected;
+        return rejectedTotal;
     }
 
     public static synchronized Map<String, ModelStats> modelStats() {
@@ -103,8 +103,8 @@ public final class AiModerationStats {
             props.load(reader);
             dailyDate = props.getProperty("daily_date", dailyDate);
             dailyRequests = readLong(props, "daily_requests", 0);
-            accepted = readLong(props, "accepted", 0);
-            rejected = readLong(props, "rejected", 0);
+            acceptedTotal = readLong(props, "accepted", 0);
+            rejectedTotal = readLong(props, "rejected", 0);
             for (String key : props.stringPropertyNames()) {
                 if (!key.startsWith("model.")) continue;
                 String model = key.substring("model.".length());
@@ -134,8 +134,8 @@ public final class AiModerationStats {
             Properties props = new Properties();
             props.setProperty("daily_date", dailyDate);
             props.setProperty("daily_requests", Long.toString(dailyRequests));
-            props.setProperty("accepted", Long.toString(accepted));
-            props.setProperty("rejected", Long.toString(rejected));
+            props.setProperty("accepted", Long.toString(acceptedTotal));
+            props.setProperty("rejected", Long.toString(rejectedTotal));
             MODELS.forEach((name, values) -> props.setProperty("model." + name,
                     values[0] + "," + values[1] + "," + values[2] + "," + values[3]));
             try (var writer = Files.newBufferedWriter(FILE, StandardCharsets.UTF_8)) {
