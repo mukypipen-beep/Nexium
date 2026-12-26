@@ -271,7 +271,7 @@ public final class AiModerationScreen extends Screen {
             return "Ошибка: модель/провайдер не поддерживает JSON-режим (400).";
         if (message.contains("HTTP 400"))
             return "Ошибка: OpenRouter отклонил параметры запроса (400).";
-        if (message.matches("(?s).*HTTP 5\\\\d\\\\d.*"))
+        if (message.matches("(?s).*HTTP 5\\d\\d.*"))
             return "Ошибка: OpenRouter или провайдер временно недоступен.";
         if (cause instanceof java.net.http.HttpTimeoutException
                 || lower.contains("timeout") || lower.contains("timed out"))
