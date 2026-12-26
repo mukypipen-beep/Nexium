@@ -42,6 +42,7 @@ public final class AiModerationService {
     private static volatile long lastRulesRecheckAttempt;
     private static volatile String lastRulesVersion = "";
     private static volatile boolean wasEnabled;
+    private static volatile long sessionGeneration;
 
     private AiModerationService() {}
 
@@ -164,20 +165,21 @@ public final class AiModerationService {
         String model = AiModerationSettings.getPrimaryModel();
         List<AiChatBuffer.Entry> entries = batch.stream().map(Task::entry).toList();
         String prompt = buildUserPrompt(entries);
+        long generation = sessionGeneration;
         long started = System.currentTimeMillis();
 
         AiOpenRouterClient.complete(AiModerationSettings.getApiKey(), model,
                 systemPrompt(), prompt).whenComplete((response, error) -> {
             AiModerationStats.recordResult(model, error == null, System.currentTimeMillis() - started);
             if (error == null) {
-                Minecraft.getInstance().execute(() -> finishAnalysis(batch, response, null));
+                Minecraft.getInstance().execute(() -> finishAnalysis(batch, response, null, generation));
                 return;
             }
 
             String fallback = AiModerationSettings.getFallbackModel();
             if (fallback == null || fallback.isBlank() || fallback.equals(model)
                     || !AiModerationStats.reserveRequest()) {
-                Minecraft.getInstance().execute(() -> finishAnalysis(batch, null, error));
+                Minecraft.getInstance().execute(() -> finishAnalysis(batch, null, error, generation));
                 return;
             }
 
@@ -187,7 +189,7 @@ public final class AiModerationService {
                 AiModerationStats.recordResult(fallback, fallbackError == null,
                         System.currentTimeMillis() - fallbackStarted);
                 Minecraft.getInstance().execute(() ->
-                        finishAnalysis(batch, fallbackResponse, fallbackError));
+                        finishAnalysis(batch, fallbackResponse, fallbackError, generation));
             });
         });
     }
@@ -341,7 +343,8 @@ public final class AiModerationService {
         return clean.length() <= max ? clean : clean.substring(0, max) + "…";
     }
 
-    private static void finishAnalysis(List<Task> tasks, String response, Throwable error) {
+    private static void finishAnalysis(List<Task> tasks, String response, Throwable error, long generation) {
+        if (generation != sessionGeneration) return;
         List<AiChatBuffer.Entry> batch = tasks.stream().map(Task::entry).toList();
         requestRunning = false;
         if (!AiModerationSettings.isEnabled()) return;
@@ -649,6 +652,11 @@ public final class AiModerationService {
     }
 
     private static void clearPending() {
+        // Invalidate callbacks from requests started before moderation was disabled.
+        sessionGeneration++;
+        requestRunning = false;
+        rulesRecheckRunning = false;
+        lastRequestAt = 0L;
         for (AiDetection detection : UNRESOLVED.values()) {
             AiScreenshotCapture.delete(detection.id());
         }
@@ -706,19 +714,21 @@ public final class AiModerationService {
                 .append("Не включай обнаружения, если по новой версии правил нарушения нет.");
 
         rulesRecheckRunning = true;
+        long generation = sessionGeneration;
         String model = AiModerationSettings.getPrimaryModel();
         long started = System.currentTimeMillis();
         AiOpenRouterClient.complete(AiModerationSettings.getApiKey(), model,
                 systemPrompt(), prompt.toString()).whenComplete((response, error) -> {
             AiModerationStats.recordResult(model, error == null, System.currentTimeMillis() - started);
             if (error == null) {
-                Minecraft.getInstance().execute(() -> applyRuleRecheck(detections, version, response));
+                Minecraft.getInstance().execute(() -> applyRuleRecheck(detections, version, response, generation));
                 return;
             }
             String fallback = AiModerationSettings.getFallbackModel();
             if (fallback == null || fallback.isBlank() || fallback.equals(model)
                     || !AiModerationStats.reserveRequest()) {
                 Minecraft.getInstance().execute(() -> {
+                    if (generation != sessionGeneration) return;
                     rulesRecheckRunning = false;
                     status = "Не удалось перепроверить очередь по новым правилам";
                 });
@@ -730,18 +740,20 @@ public final class AiModerationService {
                 AiModerationStats.recordResult(fallback, fallbackError == null,
                         System.currentTimeMillis() - fallbackStarted);
                 Minecraft.getInstance().execute(() -> {
+                    if (generation != sessionGeneration) return;
                     if (fallbackError != null) {
                         rulesRecheckRunning = false;
                         status = "Не удалось перепроверить очередь по новым правилам";
                     } else {
-                        applyRuleRecheck(detections, version, fallbackResponse);
+                        applyRuleRecheck(detections, version, fallbackResponse, generation);
                     }
                 });
             });
         });
     }
 
-    private static void applyRuleRecheck(List<AiDetection> detections, String version, String response) {
+    private static void applyRuleRecheck(List<AiDetection> detections, String version, String response, long generation) {
+        if (generation != sessionGeneration) return;
         try {
             JsonObject root = JsonParser.parseString(response).getAsJsonObject();
             JsonArray array = root.getAsJsonArray("detections");
