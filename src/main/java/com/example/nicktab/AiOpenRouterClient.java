@@ -85,7 +85,12 @@ public final class AiOpenRouterClient {
                         if (responseText == null || responseText.isBlank()) {
                             throw new IOException("OpenRouter returned an empty response");
                         }
-                        return stripCodeFence(responseText.trim());
+                        String cleaned = stripCodeFence(responseText.trim());
+                        JsonObject parsed = JsonParser.parseString(cleaned).getAsJsonObject();
+                        if (parsed.getAsJsonArray("detections") == null) {
+                            throw new IOException("OpenRouter response has no detections array");
+                        }
+                        return cleaned;
                     } catch (RuntimeException | IOException error) {
                         throw new CompletionException(error);
                     }
