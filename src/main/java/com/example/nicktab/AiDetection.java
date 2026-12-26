@@ -22,6 +22,7 @@ public final class AiDetection {
     private AiModerationSettings.Confidence confidence;
     private final LinkedHashSet<String> ruleNumbers = new LinkedHashSet<>();
     private final Map<String, String> muteDurations = new LinkedHashMap<>();
+    private boolean muteDurationMissing;
     private final List<String> messages = new ArrayList<>();
     private final List<String> contextSnapshots = new ArrayList<>();
     private final List<Path> screenshots = new ArrayList<>();
@@ -53,6 +54,7 @@ public final class AiDetection {
         if (context != null && !context.isBlank()) this.contextSnapshots.add(context);
         if (rules != null) this.ruleNumbers.addAll(rules);
         if (durations != null) this.muteDurations.putAll(durations);
+        refreshMuteDurationState();
     }
 
     public String id() { return id; }
@@ -89,10 +91,34 @@ public final class AiDetection {
         List<String> result = new ArrayList<>();
         for (String number : ruleNumbers) {
             ServerRules.RuleInfo info = ServerRules.ruleInfo(number);
-            if (info != null && info.kind() == ServerRules.PunishmentKind.MUTE
-                    && muteDurations.containsKey(number)) result.add(number);
+            if (info != null && info.kind() == ServerRules.PunishmentKind.MUTE) result.add(number);
         }
         return List.copyOf(result);
+    }
+
+    public boolean hasMuteRules() {
+        return !muteRuleNumbers().isEmpty();
+    }
+
+    public boolean muteDurationsComplete() {
+        if (muteDurationMissing) return false;
+        for (String number : muteRuleNumbers()) {
+            if (!muteDurations.containsKey(number)
+                    || ServerRules.durationMillis(muteDurations.get(number)) <= 0L) return false;
+        }
+        return true;
+    }
+
+    private void refreshMuteDurationState() {
+        muteDurationMissing = false;
+        for (String number : ruleNumbers) {
+            ServerRules.RuleInfo info = ServerRules.ruleInfo(number);
+            if (info != null && info.kind() == ServerRules.PunishmentKind.MUTE
+                    && !muteDurations.containsKey(number)) {
+                muteDurationMissing = true;
+                return;
+            }
+        }
     }
 
     public boolean hasManualOnlyRules() {
@@ -117,7 +143,8 @@ public final class AiDetection {
 
     public long totalMuteMinutes() {
         long millis = totalMuteMillis();
-        return millis <= 0L ? 0L : Math.max(1L, (millis + 59_999L) / 60_000L);
+        return millis <= 0L ? 0L : Math.max(1L,
+                millis / 60_000L + (millis % 60_000L == 0L ? 0L : 1L));
     }
 
     synchronized void addRelated(String message, String context, String version,
@@ -132,7 +159,16 @@ public final class AiDetection {
         if (nextConfidence != null && nextConfidence.ordinal() > confidence.ordinal()) {
             confidence = nextConfidence;
         }
-        if (rules != null) ruleNumbers.addAll(rules);
+        if (rules != null) {
+            ruleNumbers.addAll(rules);
+            for (String number : rules) {
+                ServerRules.RuleInfo info = ServerRules.ruleInfo(number);
+                if (info != null && info.kind() == ServerRules.PunishmentKind.MUTE
+                        && (durations == null || !durations.containsKey(number))) {
+                    muteDurationMissing = true;
+                }
+            }
+        }
         if (durations != null) {
             for (Map.Entry<String, String> entry : durations.entrySet()) {
                 String previous = muteDurations.get(entry.getKey());
@@ -143,10 +179,11 @@ public final class AiDetection {
                 }
                 try {
                     long combined = Math.addExact(ServerRules.durationMillis(previous), nextMillis);
-                    long roundedMinutes = Math.max(1L, (combined + 59_999L) / 60_000L);
+                    long roundedMinutes = combined / 60_000L
+                            + (combined % 60_000L == 0L ? 0L : 1L);
                     muteDurations.put(entry.getKey(), roundedMinutes + "m");
                 } catch (ArithmeticException ignored) {
-                    muteDurations.put(entry.getKey(), "9223372036854775807m");
+                    muteDurations.put(entry.getKey(), (Long.MAX_VALUE / 60_000L) + "m");
                 }
             }
         }
@@ -205,6 +242,7 @@ public final class AiDetection {
         muteDurations.clear();
         if (rules != null) ruleNumbers.addAll(rules);
         if (durations != null) muteDurations.putAll(durations);
+        refreshMuteDurationState();
         confidence = nextConfidence == null ? AiModerationSettings.Confidence.LOW : nextConfidence;
     }
 
@@ -213,12 +251,14 @@ public final class AiDetection {
         LinkedHashSet<String> keep = new LinkedHashSet<>(retained == null ? List.of() : retained);
         ruleNumbers.removeIf(rule -> !keep.contains(rule));
         muteDurations.keySet().removeIf(rule -> !keep.contains(rule));
+        refreshMuteDurationState();
     }
 
     synchronized void clearRulesForNewVersion(String version) {
         rulesVersion = version == null ? "" : version;
         ruleNumbers.clear();
         muteDurations.clear();
+        muteDurationMissing = false;
     }
 
     synchronized void setActive(boolean value) {
