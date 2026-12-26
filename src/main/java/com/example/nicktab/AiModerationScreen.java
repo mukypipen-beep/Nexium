@@ -28,6 +28,7 @@ public final class AiModerationScreen extends Screen {
     private EditBox apiKeyField;
     private EditBox primaryModelField;
     private EditBox fallbackModelField;
+    private boolean connectionTestRunning;
 
     public AiModerationScreen(Screen parent) {
         super(Component.literal("Nexium - AI Moderation"));
@@ -120,7 +121,11 @@ public final class AiModerationScreen extends Screen {
                 y += 30;
                 addButton(left, y, wide, "Сохранить настройки моделей",
                         () -> saveModels());
-                y += 34;
+                y += 28;
+                addButton(left, y, wide,
+                        connectionTestRunning ? "Проверка OpenRouter..." : "Проверить соединение OpenRouter",
+                        () -> testOpenRouter());
+                y += 30;
                 status = status.isBlank() ? "Ключ и названия моделей хранятся локально в config/nicktab." : status;
             }
             case 2 -> {
@@ -196,12 +201,88 @@ public final class AiModerationScreen extends Screen {
                 () -> NexiumTabs.open(this, NexiumTabs.HOME));
     }
 
-    private void saveModels() {
-        if (apiKeyField == null || primaryModelField == null || fallbackModelField == null) return;
+    private boolean saveModels() {
+        if (apiKeyField == null || primaryModelField == null || fallbackModelField == null) return false;
+        String primaryModel = primaryModelField.getValue().trim();
+        if (primaryModel.isBlank()) {
+            status = "Укажи ID основной модели OpenRouter.";
+            return false;
+        }
         AiModerationSettings.setApiKey(apiKeyField.getValue());
-        AiModerationSettings.setPrimaryModel(primaryModelField.getValue());
+        AiModerationSettings.setPrimaryModel(primaryModel);
         AiModerationSettings.setFallbackModel(fallbackModelField.getValue());
         status = "Настройки моделей сохранены.";
+        return true;
+    }
+
+    private void testOpenRouter() {
+        if (connectionTestRunning) return;
+        if (!saveModels()) return;
+
+        String apiKey = AiModerationSettings.getApiKey();
+        String model = AiModerationSettings.getPrimaryModel();
+        if (apiKey.isBlank()) {
+            status = "Ошибка: сначала укажи API-ключ OpenRouter.";
+            return;
+        }
+        if (!AiModerationStats.reserveRequest()) {
+            status = "Ошибка: достигнут дневной лимит запросов Nexium.";
+            return;
+        }
+
+        connectionTestRunning = true;
+        status = "Проверяю OpenRouter: " + clip(model, 34) + "...";
+        long started = System.currentTimeMillis();
+        AiOpenRouterClient.testConnection(apiKey, model).whenComplete((ignored, error) -> {
+            long elapsed = System.currentTimeMillis() - started;
+            AiModerationStats.recordResult(model, error == null, elapsed);
+            Minecraft.getInstance().execute(() -> {
+                connectionTestRunning = false;
+                status = error == null
+                        ? "Успех: OpenRouter ответил (" + elapsed + " мс)."
+                        : connectionError(error);
+                if (Minecraft.getInstance().gui.screen() == this) rebuild();
+            });
+        });
+    }
+
+    private static String connectionError(Throwable error) {
+        Throwable cause = error;
+        while (cause.getCause() != null
+                && (cause instanceof java.util.concurrent.CompletionException
+                || cause instanceof java.util.concurrent.ExecutionException)) {
+            cause = cause.getCause();
+        }
+        String message = cause.getMessage() == null ? "" : cause.getMessage();
+        String lower = message.toLowerCase(java.util.Locale.ROOT);
+
+        if (message.contains("HTTP 401"))
+            return "Ошибка: OpenRouter отклонил API-ключ (401).";
+        if (message.contains("HTTP 402"))
+            return "Ошибка: на аккаунте OpenRouter недостаточно средств (402).";
+        if (message.contains("HTTP 403"))
+            return "Ошибка: нет доступа к выбранной модели (403).";
+        if (message.contains("HTTP 404"))
+            return "Ошибка: модель не найдена. Проверь её ID (404).";
+        if (message.contains("HTTP 429"))
+            return "Ошибка: превышен лимит запросов OpenRouter (429).";
+        if (message.contains("HTTP 400") && (lower.contains("response_format")
+                || lower.contains("json_object") || lower.contains("structured")))
+            return "Ошибка: модель/провайдер не поддерживает JSON-режим (400).";
+        if (message.contains("HTTP 400"))
+            return "Ошибка: OpenRouter отклонил параметры запроса (400).";
+        if (message.matches("(?s).*HTTP 5\\\\d\\\\d.*"))
+            return "Ошибка: OpenRouter или провайдер временно недоступен.";
+        if (cause instanceof java.net.http.HttpTimeoutException
+                || lower.contains("timeout") || lower.contains("timed out"))
+            return "Ошибка: OpenRouter не ответил вовремя (тайм-аут).";
+        if (cause instanceof java.net.UnknownHostException
+                || cause instanceof java.net.ConnectException
+                || lower.contains("no route to host"))
+            return "Ошибка: нет соединения с OpenRouter.";
+
+        return "Ошибка OpenRouter: " + clip(message.isBlank()
+                ? cause.getClass().getSimpleName() : message, 88);
     }
 
     private void exportExperience() {
@@ -295,6 +376,7 @@ public final class AiModerationScreen extends Screen {
         if (!status.isBlank()) {
             graphics.text(font, status, px + 24, py + ph - 54,
                     status.startsWith("Не удалось") || status.startsWith("Импорт не")
+                            || status.startsWith("Ошибка")
                             ? 0xFFE06B72 : UiTheme.accent(), shadow);
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
