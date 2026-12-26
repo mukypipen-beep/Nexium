@@ -789,16 +789,33 @@ public final class AiModerationService {
                     throw new IllegalArgumentException("recheck detection entry is not an object");
                 }
                 JsonObject item = element.getAsJsonObject();
-                if (!item.has("detection_index") || !item.get("detection_index").isJsonPrimitive()) {
+                if (!item.has("detection_index") || !item.get("detection_index").isJsonPrimitive()
+                        || !item.get("detection_index").getAsJsonPrimitive().isNumber()
+                        || !item.get("detection_index").getAsString().matches("[0-9]+")) {
                     throw new IllegalArgumentException("recheck detection_index is missing or invalid");
                 }
-                int index = item.get("detection_index").getAsInt();
-                if (index < 0 || index >= detections.size() || indexed.putIfAbsent(index, item) != null) {
+                int index;
+                try {
+                    index = Integer.parseInt(item.get("detection_index").getAsString());
+                } catch (NumberFormatException invalidIndex) {
+                    throw new IllegalArgumentException("recheck detection_index is outside the valid range", invalidIndex);
+                }
+                if (index >= detections.size() || indexed.putIfAbsent(index, item) != null) {
                     throw new IllegalArgumentException("recheck detection_index is out of range or duplicated");
                 }
                 if (!item.has("rule_numbers") || !item.get("rule_numbers").isJsonArray()
                         || readRules(item).isEmpty()) {
                     throw new IllegalArgumentException("recheck rule_numbers is missing or invalid");
+                }
+                if (item.has("confidence")) {
+                    JsonElement confidence = item.get("confidence");
+                    if (!confidence.isJsonPrimitive() || !confidence.getAsJsonPrimitive().isString()
+                            || AiModerationSettings.Confidence.from(confidence.getAsString(), null) == null) {
+                        throw new IllegalArgumentException("recheck confidence is missing or invalid");
+                    }
+                }
+                if (item.has("mute_durations") && !item.get("mute_durations").isJsonObject()) {
+                    throw new IllegalArgumentException("recheck mute_durations is not an object");
                 }
             }
             List<AiDetection> cleared = new ArrayList<>();
