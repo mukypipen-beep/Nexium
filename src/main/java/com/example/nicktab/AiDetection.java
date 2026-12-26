@@ -171,6 +171,8 @@ public final class AiDetection {
         }
         if (durations != null) {
             for (Map.Entry<String, String> entry : durations.entrySet()) {
+                // Only accumulate a duration that is valid for this exact server rule.
+                if (!ServerRules.isAllowedMuteDuration(entry.getKey(), entry.getValue())) continue;
                 String previous = muteDurations.get(entry.getKey());
                 long nextMillis = ServerRules.durationMillis(entry.getValue());
                 if (previous == null || ServerRules.durationMillis(previous) <= 0L || nextMillis <= 0L) {
@@ -187,6 +189,9 @@ public final class AiDetection {
                 }
             }
         }
+        // Recalculate from the complete rule/duration maps. A missing duration in an
+        // earlier related message must not permanently block a later valid selection.
+        refreshMuteDurationState();
         lastViolationAt = System.currentTimeMillis();
         extendTimer();
         // A new related chat message can be outside the previous screenshot frame.
