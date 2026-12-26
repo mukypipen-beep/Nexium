@@ -555,7 +555,7 @@ public final class AiModerationService {
 
         List<java.nio.file.Path> saved;
         try {
-            saved = AiScreenshotCapture.saveConfirmed(id);
+            saved = AiScreenshotCapture.saveConfirmed(id, detection.screenshots());
         } catch (Exception error) {
             Notifier.show("Не удалось сохранить скриншот.");
             return;
