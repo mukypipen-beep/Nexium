@@ -365,17 +365,29 @@ public final class AiModerationService {
             // provider returns truncated or malformed JSON, no partial detections are
             // committed and the original messages can be retried once.
             List<Classification> parsed = new ArrayList<>();
+            Set<Long> seenMessageIds = new LinkedHashSet<>();
             for (JsonElement element : detections) {
                 if (!element.isJsonObject()) {
                     throw new IllegalArgumentException("detection entry is not an object");
                 }
                 JsonObject item = element.getAsJsonObject();
-                if (!item.has("message_id") || !item.get("message_id").isJsonPrimitive()) {
+                if (!item.has("message_id") || !item.get("message_id").isJsonPrimitive()
+                        || !item.get("message_id").getAsJsonPrimitive().isNumber()) {
                     throw new IllegalArgumentException("detection message_id is missing or invalid");
                 }
-                long id = item.get("message_id").getAsLong();
+                long id;
+                try {
+                    id = item.get("message_id").getAsLong();
+                } catch (RuntimeException invalidId) {
+                    throw new IllegalArgumentException("detection message_id is not an integer", invalidId);
+                }
+                if (!seenMessageIds.add(id)) {
+                    throw new IllegalArgumentException("duplicate detection message_id: " + id);
+                }
                 AiChatBuffer.Entry entry = byId.get(id);
-                if (entry == null) continue;
+                if (entry == null) {
+                    throw new IllegalArgumentException("detection references an unknown message_id: " + id);
+                }
 
                 List<String> rules = readRules(item);
                 if (rules.isEmpty()) continue;
