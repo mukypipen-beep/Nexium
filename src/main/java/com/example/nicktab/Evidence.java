@@ -124,6 +124,53 @@ public final class Evidence {
         worker.start();
     }
 
+
+    /**
+     * AI-only evidence path. It deliberately does not touch the clipboard or the
+     * existing manual command hook. The caller invokes it only after the client
+     * has submitted an automatically generated /tempmute command.
+     */
+    public static void onAiModerationCommand(String command, java.util.List<Path> screenshots) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || command == null) return;
+
+        String[] parsed = PunishLog.parse(command);
+        if (parsed == null) return;
+
+        String webhook = ModSettings.getDiscordWebhookUrl();
+        if (webhook == null || webhook.isBlank()) return;
+
+        String text = buildText(ownNick(), ownRank(ownNick()), parsed[0], parsed[3]);
+        java.util.List<Path> files = screenshots == null ? java.util.List.of()
+                : screenshots.stream().filter(path -> path != null && Files.isRegularFile(path)).toList();
+        if (files.isEmpty()) return;
+
+        Thread worker = new Thread(() -> {
+            int sentImages = 0;
+            for (Path file : files) {
+                try {
+                    DiscordWebhook.sendImage(webhook, file);
+                    sentImages++;
+                } catch (Exception error) {
+                    System.err.println("[Nexium] AI evidence image send failed: "
+                            + error.getClass().getSimpleName());
+                }
+            }
+            try {
+                // Keep the same separate text message used by the existing manual flow.
+                DiscordWebhook.sendText(webhook, text);
+            } catch (Exception error) {
+                System.err.println("[Nexium] AI evidence text send failed: "
+                        + error.getClass().getSimpleName());
+            }
+            if (sentImages == 0) {
+                mc.execute(() -> Notifier.show("ИИ: не удалось отправить скриншот в Discord."));
+            }
+        }, "nexium-ai-discord-evidence");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
     static String buildText(String own, String rank, String nick, String reason) {
         String template = ModSettings.getEvidenceTemplate();
 

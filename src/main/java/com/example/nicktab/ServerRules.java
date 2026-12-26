@@ -19,12 +19,17 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class ServerRules {
-    private static final String RULES_URL = "https://shop.vexworld.ru/rules";
+    private static final String RULES_URL = "https://vexworld.ru/rules";
 
-    private static final long REFRESH_INTERVAL = 5 * 60 * 1000L;
+    private static final long DAILY_REFRESH_INTERVAL = 24 * 60 * 60 * 1000L;
+    private static final long RETRY_INTERVAL = 5 * 60 * 1000L;
     private static volatile long lastFetchAttempt;
+    private static volatile long nextRefreshAt;
+    private static volatile long lastSuccessfulFetch;
+    private static volatile boolean fetchInProgress;
     private static volatile boolean cacheLoaded;
     private static volatile RulesData currentRules;
+    private static volatile String currentVersion = "";
 
     private static final Pattern RULE_LINE =
         Pattern.compile("^(\\d+(?:\\.\\d+)*)\\s+(.+)$");
@@ -97,9 +102,12 @@ public final class ServerRules {
                     cacheLoaded = true;
                     try {
                         if (Files.exists(cache)) {
-                            RulesData cached = parse(Files.readString(cache, StandardCharsets.UTF_8));
+                            String cachedHtml = Files.readString(cache, StandardCharsets.UTF_8);
+                            RulesData cached = parse(cachedHtml);
                             if (cached != null) {
                                 currentRules = cached;
+                                currentVersion = sha256(cachedHtml);
+                                lastSuccessfulFetch = Files.getLastModifiedTime(cache).toMillis();
                                 publish(callback, cached);
                             }
                         }
@@ -111,23 +119,25 @@ public final class ServerRules {
 
         synchronized (ServerRules.class) {
             long now = System.currentTimeMillis();
-            if (!forceRefresh && now - lastFetchAttempt < REFRESH_INTERVAL) {
+            if (fetchInProgress || (!forceRefresh && now < nextRefreshAt)) {
                 if (currentRules != null) publish(callback, currentRules);
                 publish(onComplete);
                 return;
             }
+            fetchInProgress = true;
             lastFetchAttempt = now;
         }
 
         CompletableFuture.runAsync(() -> {
             HttpURLConnection connection = null;
+            boolean success = false;
             try {
                 connection = (HttpURLConnection) new URL(RULES_URL).openConnection();
                 connection.setRequestMethod("GET");
                 connection.setConnectTimeout(8000);
                 connection.setReadTimeout(12000);
                 connection.setInstanceFollowRedirects(true);
-                connection.setRequestProperty("User-Agent", "Mozilla/5.0 Nexium/3.09");
+                connection.setRequestProperty("User-Agent", "Mozilla/5.0 Nexium/5.08");
 
                 if (connection.getResponseCode() != 200) return;
 
@@ -137,21 +147,159 @@ public final class ServerRules {
                 RulesData data = parse(content);
                 if (data == null) return;
 
+                String version = sha256(content);
                 RulesData previous = currentRules;
                 boolean changed = previous != null && !sameRules(previous, data);
+
+                if (changed && Files.exists(cache)) {
+                    archivePreviousVersion(cache);
+                }
+
                 currentRules = data;
+                currentVersion = version;
+                lastSuccessfulFetch = System.currentTimeMillis();
 
                 Files.createDirectories(cache.getParent());
                 Files.writeString(cache, content, StandardCharsets.UTF_8);
+                Files.writeString(cache.resolveSibling("server-rules.version"), version,
+                        StandardCharsets.UTF_8);
+                synchronized (ServerRules.class) {
+                    nextRefreshAt = System.currentTimeMillis() + DAILY_REFRESH_INTERVAL;
+                }
+                success = true;
                 publish(callback, data);
                 if (changed) publish(updateNotice, true);
-            } catch (Exception ignored) {
+            } catch (Exception error) {
+                System.err.println("[Nexium] Could not refresh server rules: "
+                        + error.getClass().getSimpleName());
             } finally {
                 if (connection != null) connection.disconnect();
+                synchronized (ServerRules.class) {
+                    if (!success) {
+                        nextRefreshAt = System.currentTimeMillis() + RETRY_INTERVAL;
+                    }
+                    fetchInProgress = false;
+                }
                 publish(onComplete);
             }
         });
     }
+
+    private static void archivePreviousVersion(Path cache) {
+        try {
+            String previous = Files.readString(cache, StandardCharsets.UTF_8);
+            String version = sha256(previous);
+            Path archive = FabricLoader.getInstance().getConfigDir()
+                    .resolve("nicktab").resolve("rules-archive");
+            Files.createDirectories(archive);
+            Path target = archive.resolve("rules-" + version + ".html");
+            if (!Files.exists(target)) {
+                Files.writeString(target, previous, StandardCharsets.UTF_8);
+            }
+        } catch (IOException error) {
+            System.err.println("[Nexium] Could not archive previous rules: " + error.getMessage());
+        }
+    }
+
+    private static String sha256(String value) {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(digest);
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            return Integer.toHexString(value.hashCode());
+        }
+    }
+
+    public static boolean isAvailable() {
+        return currentRules != null;
+    }
+
+    public static boolean isRefreshing() {
+        return fetchInProgress;
+    }
+
+    public static String currentVersion() {
+        return currentVersion;
+    }
+
+    public static long lastSuccessfulFetch() {
+        return lastSuccessfulFetch;
+    }
+
+    public static void tickRefresh() {
+        if (currentRules == null || System.currentTimeMillis() >= nextRefreshAt) {
+            load(data -> { });
+        }
+    }
+
+    public enum PunishmentKind { MUTE, BAN, OTHER, NONE }
+
+    public record RuleInfo(
+            String number,
+            String description,
+            String penalty,
+            PunishmentKind kind,
+            List<String> durations
+    ) { }
+
+    /** Structured rule index exposed to the AI classifier. */
+    public static List<RuleInfo> allRuleInfo() {
+        RulesData data = currentRules;
+        if (data == null) return List.of();
+        List<RuleInfo> result = new ArrayList<>();
+        for (List<String> section : data.sections()) {
+            for (String raw : section) {
+                Matcher matcher = RULE_LINE.matcher(raw.trim());
+                if (!matcher.matches()) continue;
+                String number = matcher.group(1);
+                String fullText = matcher.group(2).trim();
+                int marker = indexOfIgnoreCase(fullText, "Наказание:");
+                String description = marker < 0 ? fullText : fullText.substring(0, marker).trim();
+                String penalty = marker < 0 ? "" : fullText.substring(marker + "Наказание:".length())
+                        .replace("[", "").replace("]", "").trim();
+                String lower = penalty.toLowerCase(Locale.ROOT);
+                boolean mute = lower.contains("мут");
+                boolean ban = lower.contains("бан");
+                boolean other = lower.contains("предупреж") || lower.contains("варн")
+                        || lower.contains("warn") || lower.contains("кик");
+                PunishmentKind kind = mute && !ban && !other ? PunishmentKind.MUTE
+                        : ban ? PunishmentKind.BAN
+                        : other ? PunishmentKind.OTHER
+                        : PunishmentKind.NONE;
+                List<String> durations = extractDurations(penalty);
+                result.add(new RuleInfo(number, description, penalty, kind, durations));
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    public static RuleInfo ruleInfo(String number) {
+        if (number == null) return null;
+        for (RuleInfo info : allRuleInfo()) {
+            if (info.number().equals(number)) return info;
+        }
+        return null;
+    }
+
+    public static long durationMillis(String token) {
+        String normalized = normalizeDuration(token);
+        if (normalized == null) return -1L;
+        Matcher matcher = Pattern.compile("^(\\d+)(m|h|d)$").matcher(normalized);
+        if (!matcher.matches()) return -1L;
+        try {
+            long amount = Long.parseLong(matcher.group(1));
+            long multiplier = switch (matcher.group(2)) {
+                case "m" -> 60_000L;
+                case "h" -> 3_600_000L;
+                default -> 86_400_000L;
+            };
+            return Math.multiplyExact(amount, multiplier);
+        } catch (ArithmeticException | NumberFormatException error) {
+            return -1L;
+        }
+    }
+
 
     private static boolean sameRules(RulesData first, RulesData second) {
         return java.util.Arrays.equals(first.sectionNames(), second.sectionNames())

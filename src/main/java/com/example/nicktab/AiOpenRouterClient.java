@@ -1,0 +1,113 @@
+package com.example.nicktab;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+
+/** Minimal asynchronous OpenAI-compatible OpenRouter client. */
+public final class AiOpenRouterClient {
+    private static final URI CHAT_COMPLETIONS =
+            URI.create("https://openrouter.ai/api/v1/chat/completions");
+    private static final HttpClient CLIENT = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(12))
+            .build();
+
+    private AiOpenRouterClient() {}
+
+    public static CompletableFuture<String> complete(
+            String apiKey, String model, String systemPrompt, String userPrompt) {
+        if (apiKey == null || apiKey.isBlank()) {
+            return CompletableFuture.failedFuture(new IOException("API key is not configured"));
+        }
+        if (model == null || model.isBlank()) {
+            return CompletableFuture.failedFuture(new IOException("Model is not configured"));
+        }
+
+        JsonObject payload = new JsonObject();
+        payload.addProperty("model", model);
+        payload.addProperty("temperature", 0.1);
+        payload.addProperty("max_tokens", 1400);
+
+        JsonArray messages = new JsonArray();
+        JsonObject system = new JsonObject();
+        system.addProperty("role", "system");
+        system.addProperty("content", systemPrompt);
+        messages.add(system);
+
+        JsonObject user = new JsonObject();
+        user.addProperty("role", "user");
+        user.addProperty("content", userPrompt);
+        messages.add(user);
+        payload.add("messages", messages);
+
+        JsonObject responseFormat = new JsonObject();
+        responseFormat.addProperty("type", "json_object");
+        payload.add("response_format", responseFormat);
+
+        HttpRequest request = HttpRequest.newBuilder(CHAT_COMPLETIONS)
+                .timeout(Duration.ofSeconds(45))
+                .header("Authorization", "Bearer " + apiKey.trim())
+                .header("Content-Type", "application/json")
+                .header("HTTP-Referer", "https://github.com/mukypipen-beep/Nexium")
+                .header("X-Title", "Nexium AI Chat Moderation")
+                .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
+                .build();
+
+        return CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+                .thenApply(response -> {
+                    if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                        throw new CompletionException(new IOException(
+                                "OpenRouter HTTP " + response.statusCode() + ": "
+                                        + shortMessage(response.body())));
+                    }
+                    try {
+                        JsonObject root = JsonParser.parseString(response.body()).getAsJsonObject();
+                        JsonArray choices = root.getAsJsonArray("choices");
+                        if (choices == null || choices.size() == 0) {
+                            throw new IOException("OpenRouter returned no choices");
+                        }
+                        JsonObject message = choices.get(0).getAsJsonObject()
+                                .getAsJsonObject("message");
+                        if (message == null || message.get("content") == null
+                                || message.get("content").isJsonNull()) {
+                            throw new IOException("OpenRouter returned an empty response");
+                        }
+                        String responseText = message.get("content").getAsString();
+                        if (responseText == null || responseText.isBlank()) {
+                            throw new IOException("OpenRouter returned an empty response");
+                        }
+                        return stripCodeFence(responseText.trim());
+                    } catch (RuntimeException | IOException error) {
+                        throw new CompletionException(error);
+                    }
+                });
+    }
+
+    private static String shortMessage(String body) {
+        if (body == null || body.isBlank()) return "empty response";
+        String clean = body.replaceAll("\\s+", " ").trim();
+        return clean.length() > 240 ? clean.substring(0, 240) : clean;
+    }
+
+    private static String stripCodeFence(String value) {
+        String fence = "\u0060\u0060\u0060";
+        String clean = value;
+        if (clean.startsWith(fence)) {
+            int firstBreak = clean.indexOf('\n');
+            int lastFence = clean.lastIndexOf(fence);
+            if (firstBreak >= 0 && lastFence > firstBreak) {
+                clean = clean.substring(firstBreak + 1, lastFence).trim();
+            }
+        }
+        return clean;
+    }
+}

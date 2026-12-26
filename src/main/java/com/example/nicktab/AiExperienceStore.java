@@ -1,0 +1,180 @@
+package com.example.nicktab;
+
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/** Stores only examples explicitly confirmed or rejected by the moderator. */
+public final class AiExperienceStore {
+    public record Example(
+            long timestamp,
+            boolean accepted,
+            String confidence,
+            String rulesVersion,
+            String pseudonym,
+            String message,
+            String context,
+            List<String> ruleNumbers,
+            String muteDuration
+    ) {
+    }
+
+    private static final Path FILE = FabricLoader.getInstance().getConfigDir()
+            .resolve("nicktab").resolve("ai-experience.jsonl");
+    private static final List<Example> EXAMPLES = new ArrayList<>();
+    private static boolean loaded;
+
+    private AiExperienceStore() {
+    }
+
+    public static synchronized void add(Example example) {
+        if (example == null) return;
+        loadIfNeeded();
+        EXAMPLES.add(example);
+        append(example);
+    }
+
+    public static synchronized List<Example> recent() {
+        loadIfNeeded();
+        return List.copyOf(EXAMPLES);
+    }
+
+    public static synchronized int size() {
+        loadIfNeeded();
+        return EXAMPLES.size();
+    }
+
+    public static synchronized int acceptedCount() {
+        loadIfNeeded();
+        return (int) EXAMPLES.stream().filter(Example::accepted).count();
+    }
+
+    public static synchronized int rejectedCount() {
+        loadIfNeeded();
+        return (int) EXAMPLES.stream().filter(example -> !example.accepted()).count();
+    }
+
+    /** Returns at most five examples, prioritizing the same rule and balancing feedback labels. */
+    public static synchronized List<Example> findRelevant(
+            String message, List<String> candidateRules, int limit) {
+        loadIfNeeded();
+        int count = Math.max(0, Math.min(5, limit));
+        if (count == 0 || EXAMPLES.isEmpty()) return List.of();
+
+        Set<String> queryTokens = tokens(message);
+        Set<String> rules = new LinkedHashSet<>(candidateRules == null ? List.of() : candidateRules);
+        Comparator<Example> ranking = Comparator
+                .comparingInt((Example e) -> sameRuleCount(e.ruleNumbers(), rules)).reversed()
+                .thenComparing(Comparator.comparingInt(
+                        (Example e) -> overlap(queryTokens, tokens(e.message()))).reversed())
+                .thenComparing(Example::timestamp, Comparator.reverseOrder());
+
+        List<Example> candidates = EXAMPLES.stream().sorted(ranking).toList();
+        List<Example> chosen = new ArrayList<>();
+        Example positive = candidates.stream().filter(Example::accepted).findFirst().orElse(null);
+        Example negative = candidates.stream().filter(e -> !e.accepted()).findFirst().orElse(null);
+        if (positive != null) chosen.add(positive);
+        if (negative != null && chosen.size() < count) chosen.add(negative);
+
+        for (Example example : candidates) {
+            if (chosen.size() >= count) break;
+            if (!chosen.contains(example)) chosen.add(example);
+        }
+        return List.copyOf(chosen);
+    }
+
+    private static int sameRuleCount(List<String> exampleRules, Set<String> requested) {
+        if (requested.isEmpty() || exampleRules == null) return 0;
+        int count = 0;
+        for (String rule : exampleRules) if (requested.contains(rule)) count++;
+        return count;
+    }
+
+    private static Set<String> tokens(String value) {
+        Set<String> result = new LinkedHashSet<>();
+        if (value == null) return result;
+        for (String token : value.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
+            if (token.length() >= 3) result.add(token);
+        }
+        return result;
+    }
+
+    private static int overlap(Set<String> a, Set<String> b) {
+        if (a.isEmpty() || b.isEmpty()) return 0;
+        int count = 0;
+        for (String token : a) if (b.contains(token)) count++;
+        return count;
+    }
+
+    private static void loadIfNeeded() {
+        if (loaded) return;
+        loaded = true;
+        if (!Files.isRegularFile(FILE)) return;
+        try {
+            for (String line : Files.readAllLines(FILE, StandardCharsets.UTF_8)) {
+                Example example = decodeLine(line);
+                if (example != null) EXAMPLES.add(example);
+            }
+        } catch (IOException error) {
+            System.err.println("[Nexium] Could not load AI experience: " + error.getMessage());
+        }
+    }
+
+    private static void append(Example example) {
+        try {
+            Files.createDirectories(FILE.getParent());
+            Files.writeString(FILE, encodeLine(example) + System.lineSeparator(),
+                    StandardCharsets.UTF_8,
+                    java.nio.file.StandardOpenOption.CREATE,
+                    java.nio.file.StandardOpenOption.APPEND);
+        } catch (IOException error) {
+            System.err.println("[Nexium] Could not save AI experience: " + error.getMessage());
+        }
+    }
+
+    private static String encodeLine(Example e) {
+        return e.timestamp() + "|"
+                + (e.accepted() ? "1" : "0") + "|"
+                + enc(e.confidence()) + "|"
+                + enc(e.rulesVersion()) + "|"
+                + enc(e.pseudonym()) + "|"
+                + enc(e.message()) + "|"
+                + enc(e.context()) + "|"
+                + enc(String.join("+", e.ruleNumbers())) + "|"
+                + enc(e.muteDuration());
+    }
+
+    private static Example decodeLine(String line) {
+        try {
+            String[] f = line.split("\\|", -1);
+            if (f.length != 9) return null;
+            String ruleValue = dec(f[7]);
+            List<String> rules = ruleValue.isBlank()
+                    ? List.of() : List.of(ruleValue.split("\\+"));
+            return new Example(Long.parseLong(f[0]), "1".equals(f[1]),
+                    dec(f[2]), dec(f[3]), dec(f[4]), dec(f[5]), dec(f[6]),
+                    rules, dec(f[8]));
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private static String enc(String value) {
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(
+                (value == null ? "" : value).getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String dec(String value) {
+        return new String(Base64.getUrlDecoder().decode(value), StandardCharsets.UTF_8);
+    }
+}
