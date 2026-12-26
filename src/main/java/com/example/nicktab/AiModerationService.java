@@ -372,14 +372,15 @@ public final class AiModerationService {
                 }
                 JsonObject item = element.getAsJsonObject();
                 if (!item.has("message_id") || !item.get("message_id").isJsonPrimitive()
-                        || !item.get("message_id").getAsJsonPrimitive().isNumber()) {
+                        || !item.get("message_id").getAsJsonPrimitive().isNumber()
+                        || !item.get("message_id").getAsString().matches("[0-9]+")) {
                     throw new IllegalArgumentException("detection message_id is missing or invalid");
                 }
                 long id;
                 try {
-                    id = item.get("message_id").getAsLong();
-                } catch (RuntimeException invalidId) {
-                    throw new IllegalArgumentException("detection message_id is not an integer", invalidId);
+                    id = Long.parseLong(item.get("message_id").getAsString());
+                } catch (NumberFormatException invalidId) {
+                    throw new IllegalArgumentException("detection message_id is outside the valid range", invalidId);
                 }
                 if (!seenMessageIds.add(id)) {
                     throw new IllegalArgumentException("duplicate detection message_id: " + id);
