@@ -97,6 +97,18 @@ public final class AiOpenRouterClient {
                 });
     }
 
+    /**
+     * Sends a minimal real completion through the configured model and validates the
+     * same JSON envelope required by the moderation pipeline.
+     */
+    public static CompletableFuture<Void> testConnection(String apiKey, String model) {
+        return complete(apiKey, model,
+                "Ты выполняешь техническую проверку OpenRouter. Верни только JSON-объект "
+                        + "{\\\"detections\\\":[]}. Не добавляй пояснений.",
+                "Проверка соединения. Верни ровно {\\\"detections\\\":[]} и ничего больше.")
+                .thenApply(ignored -> null);
+    }
+
     private static String shortMessage(String body) {
         if (body == null || body.isBlank()) return "empty response";
         String clean = body.replaceAll("\\s+", " ").trim();
