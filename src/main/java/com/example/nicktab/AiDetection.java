@@ -22,7 +22,7 @@ public final class AiDetection {
     private AiModerationSettings.Confidence confidence;
     private final LinkedHashSet<String> ruleNumbers = new LinkedHashSet<>();
     private final Map<String, String> muteDurations = new LinkedHashMap<>();
-    private boolean muteDurationMissing;
+    private final LinkedHashSet<String> missingMuteDurationRules = new LinkedHashSet<>();
     private final List<String> messages = new ArrayList<>();
     private final List<String> contextSnapshots = new ArrayList<>();
     private final List<Path> screenshots = new ArrayList<>();
@@ -101,7 +101,7 @@ public final class AiDetection {
     }
 
     public boolean muteDurationsComplete() {
-        if (muteDurationMissing) return false;
+        if (!missingMuteDurationRules.isEmpty()) return false;
         for (String number : muteRuleNumbers()) {
             if (!muteDurations.containsKey(number)
                     || ServerRules.durationMillis(muteDurations.get(number)) <= 0L) return false;
@@ -110,13 +110,11 @@ public final class AiDetection {
     }
 
     private void refreshMuteDurationState() {
-        muteDurationMissing = false;
         for (String number : ruleNumbers) {
             ServerRules.RuleInfo info = ServerRules.ruleInfo(number);
             if (info != null && info.kind() == ServerRules.PunishmentKind.MUTE
                     && !muteDurations.containsKey(number)) {
-                muteDurationMissing = true;
-                return;
+                missingMuteDurationRules.add(number);
             }
         }
     }
@@ -165,7 +163,7 @@ public final class AiDetection {
                 ServerRules.RuleInfo info = ServerRules.ruleInfo(number);
                 if (info != null && info.kind() == ServerRules.PunishmentKind.MUTE
                         && (durations == null || !durations.containsKey(number))) {
-                    muteDurationMissing = true;
+                    missingMuteDurationRules.add(number);
                 }
             }
         }
@@ -245,6 +243,7 @@ public final class AiDetection {
         rulesVersion = version == null ? "" : version;
         ruleNumbers.clear();
         muteDurations.clear();
+        missingMuteDurationRules.clear();
         if (rules != null) ruleNumbers.addAll(rules);
         if (durations != null) muteDurations.putAll(durations);
         refreshMuteDurationState();
@@ -256,6 +255,7 @@ public final class AiDetection {
         LinkedHashSet<String> keep = new LinkedHashSet<>(retained == null ? List.of() : retained);
         ruleNumbers.removeIf(rule -> !keep.contains(rule));
         muteDurations.keySet().removeIf(rule -> !keep.contains(rule));
+        missingMuteDurationRules.retainAll(keep);
         refreshMuteDurationState();
     }
 
@@ -263,7 +263,7 @@ public final class AiDetection {
         rulesVersion = version == null ? "" : version;
         ruleNumbers.clear();
         muteDurations.clear();
-        muteDurationMissing = false;
+        missingMuteDurationRules.clear();
     }
 
     synchronized void setActive(boolean value) {
