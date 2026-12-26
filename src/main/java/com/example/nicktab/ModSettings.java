@@ -205,7 +205,7 @@ public final class ModSettings {
 
     public static int getLastTab() { return lastTab; }
     public static void setLastTab(int value) {
-        int next = Math.max(0, Math.min(6, value));
+        int next = Math.max(0, Math.min(7, value));
         if (lastTab != next) { lastTab = next; save(); }
     }
 
@@ -329,7 +329,7 @@ public final class ModSettings {
             frameColorIndex = readInt(props, "frame_color", 0, 0, FRAME_COLORS.length - 1);
             panelBackgroundIndex = readInt(props, "panel_background", 0, 0, PANEL_BACKGROUNDS.length - 1);
             lastSection = readInt(props, "last_section", 0, 0, 50);
-            lastTab = readInt(props, "last_tab", 5, 0, 6);
+            lastTab = readInt(props, "last_tab", 5, 0, 7);
             screenshotColumns = readInt(props, "screenshot_columns", 3, 3, 8);
             evidenceMaxAgeMinutes = 10;
             wipeStartTimestamp = readLong(props, "wipe_start_timestamp", 1796391000000L, 1L);

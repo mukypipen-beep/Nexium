@@ -1,0 +1,240 @@
+package com.example.nicktab;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** One moderation episode for one player. */
+public final class AiDetection {
+    private final String id;
+    private final String nickname;
+    private final String pseudonym;
+    private final UUID playerUuid;
+    private final String firstMessage;
+    private String latestMessage;
+    private final long createdAt;
+    private long lastViolationAt;
+    private String rulesVersion;
+    private AiModerationSettings.Confidence confidence;
+    private final LinkedHashSet<String> ruleNumbers = new LinkedHashSet<>();
+    private final Map<String, String> muteDurations = new LinkedHashMap<>();
+    private final List<String> messages = new ArrayList<>();
+    private final List<String> contextSnapshots = new ArrayList<>();
+    private final List<Path> screenshots = new ArrayList<>();
+    private long remainingNanos;
+    private long timerLastNanos;
+    private boolean hovered;
+    private boolean active;
+    private boolean capturePending;
+    private boolean captureFailedFinal;
+    private int captureAttempts;
+    private long retryAtMillis;
+
+    AiDetection(String id, String nickname, String pseudonym, UUID playerUuid,
+                String message, String context, String rulesVersion,
+                AiModerationSettings.Confidence confidence,
+                List<String> rules, Map<String, String> durations) {
+        this.id = id;
+        this.nickname = nickname;
+        this.pseudonym = pseudonym;
+        this.playerUuid = playerUuid;
+        this.firstMessage = message;
+        this.latestMessage = message;
+        this.createdAt = System.currentTimeMillis();
+        this.lastViolationAt = createdAt;
+        this.rulesVersion = rulesVersion == null ? "" : rulesVersion;
+        this.confidence = confidence == null ? AiModerationSettings.Confidence.LOW : confidence;
+        this.remainingNanos = AiModerationSettings.getNotificationSeconds() * 1_000_000_000L;
+        this.messages.add(message);
+        if (context != null && !context.isBlank()) this.contextSnapshots.add(context);
+        if (rules != null) this.ruleNumbers.addAll(rules);
+        if (durations != null) this.muteDurations.putAll(durations);
+    }
+
+    public String id() { return id; }
+    public String nickname() { return nickname; }
+    public String pseudonym() { return pseudonym; }
+    public UUID playerUuid() { return playerUuid; }
+    public String firstMessage() { return firstMessage; }
+    public String latestMessage() { return latestMessage; }
+    public long createdAt() { return createdAt; }
+    public long lastViolationAt() { return lastViolationAt; }
+    public String rulesVersion() { return rulesVersion; }
+    public AiModerationSettings.Confidence confidence() { return confidence; }
+    public List<String> ruleNumbers() { return List.copyOf(ruleNumbers); }
+    public Map<String, String> muteDurations() { return Map.copyOf(muteDurations); }
+    public List<String> messages() { return List.copyOf(messages); }
+    public List<String> contextSnapshots() { return List.copyOf(contextSnapshots); }
+    public List<Path> screenshots() { return List.copyOf(screenshots); }
+    public boolean captureComplete() { return !screenshots.isEmpty() && !capturePending && !captureFailedFinal; }
+    public boolean capturePending() { return capturePending; }
+    public boolean active() { return active; }
+    public boolean hovered() { return hovered; }
+
+    public boolean canConfirm() {
+        return !screenshots.isEmpty() && !capturePending && !captureFailedFinal;
+    }
+
+    public String screenshotStatus() {
+        if (canConfirm()) return "Скриншот создан";
+        if (capturePending || (captureAttempts == 0 && !captureFailedFinal)) return "Создание скриншота...";
+        return "Не удалось создать скриншот";
+    }
+
+    public List<String> muteRuleNumbers() {
+        List<String> result = new ArrayList<>();
+        for (String number : ruleNumbers) {
+            ServerRules.RuleInfo info = ServerRules.ruleInfo(number);
+            if (info != null && info.kind() == ServerRules.PunishmentKind.MUTE
+                    && muteDurations.containsKey(number)) result.add(number);
+        }
+        return List.copyOf(result);
+    }
+
+    public boolean hasManualOnlyRules() {
+        for (String number : ruleNumbers) {
+            ServerRules.RuleInfo info = ServerRules.ruleInfo(number);
+            if (info != null && info.kind() != ServerRules.PunishmentKind.MUTE) return true;
+        }
+        return false;
+    }
+
+    public long totalMuteMillis() {
+        long total = 0L;
+        for (String number : muteRuleNumbers()) {
+            long millis = ServerRules.durationMillis(muteDurations.get(number));
+            if (millis > 0L) {
+                try { total = Math.addExact(total, millis); }
+                catch (ArithmeticException ignored) { return Long.MAX_VALUE; }
+            }
+        }
+        return total;
+    }
+
+    public long totalMuteMinutes() {
+        long millis = totalMuteMillis();
+        return millis <= 0L ? 0L : Math.max(1L, (millis + 59_999L) / 60_000L);
+    }
+
+    synchronized void addRelated(String message, String context, String version,
+                                 AiModerationSettings.Confidence nextConfidence,
+                                 List<String> rules, Map<String, String> durations) {
+        if (message != null && !message.isBlank()) {
+            latestMessage = message;
+            messages.add(message);
+        }
+        if (context != null && !context.isBlank()) contextSnapshots.add(context);
+        if (version != null && !version.isBlank()) rulesVersion = version;
+        if (nextConfidence != null && nextConfidence.ordinal() > confidence.ordinal()) {
+            confidence = nextConfidence;
+        }
+        if (rules != null) ruleNumbers.addAll(rules);
+        if (durations != null) muteDurations.putAll(durations);
+        lastViolationAt = System.currentTimeMillis();
+        extendTimer();
+        // A new related chat message can be outside the previous screenshot frame.
+        captureAttempts = 0;
+        capturePending = false;
+        captureFailedFinal = false;
+        retryAtMillis = 0L;
+    }
+
+    synchronized void addScreenshot(Path path) {
+        if (path != null && !screenshots.contains(path)) screenshots.add(path);
+        capturePending = false;
+        captureFailedFinal = false;
+        captureAttempts = 0;
+        retryAtMillis = 0L;
+    }
+
+    synchronized void beginCaptureAttempt(long retryAtMillis) {
+        captureAttempts++;
+        capturePending = true;
+        captureFailedFinal = false;
+        this.retryAtMillis = retryAtMillis;
+    }
+
+    synchronized boolean captureTimedOut(long now) {
+        if (!capturePending || retryAtMillis <= 0L || now < retryAtMillis) return false;
+        capturePending = false;
+        if (captureAttempts >= 2) captureFailedFinal = true;
+        return true;
+    }
+
+    synchronized boolean canRetryCapture(long now) {
+        return !capturePending && !captureFailedFinal && captureAttempts == 1
+                && retryAtMillis > 0L && now >= retryAtMillis;
+    }
+
+    synchronized int captureAttempts() { return captureAttempts; }
+
+    synchronized void failCaptureAttempt(long retryAt) {
+        capturePending = false;
+        retryAtMillis = retryAt;
+        if (captureAttempts >= 2) captureFailedFinal = true;
+    }
+
+    synchronized long retryAtMillis() { return retryAtMillis; }
+
+    synchronized void replaceClassification(String version,
+                                               AiModerationSettings.Confidence nextConfidence,
+                                               List<String> rules,
+                                               Map<String, String> durations) {
+        rulesVersion = version == null ? "" : version;
+        ruleNumbers.clear();
+        muteDurations.clear();
+        if (rules != null) ruleNumbers.addAll(rules);
+        if (durations != null) muteDurations.putAll(durations);
+        confidence = nextConfidence == null ? AiModerationSettings.Confidence.LOW : nextConfidence;
+    }
+
+    synchronized void retainRulesForNewVersion(String version, List<String> retained) {
+        rulesVersion = version == null ? "" : version;
+        LinkedHashSet<String> keep = new LinkedHashSet<>(retained == null ? List.of() : retained);
+        ruleNumbers.removeIf(rule -> !keep.contains(rule));
+        muteDurations.keySet().removeIf(rule -> !keep.contains(rule));
+    }
+
+    synchronized void clearRulesForNewVersion(String version) {
+        rulesVersion = version == null ? "" : version;
+        ruleNumbers.clear();
+        muteDurations.clear();
+    }
+
+    synchronized void setActive(boolean value) {
+        active = value;
+        timerLastNanos = System.nanoTime();
+    }
+
+    synchronized void setHovered(boolean value) {
+        hovered = value;
+        timerLastNanos = System.nanoTime();
+    }
+
+    synchronized void tickTimer(long nowNanos) {
+        if (!active) return;
+        if (timerLastNanos == 0L) timerLastNanos = nowNanos;
+        long elapsed = Math.max(0L, nowNanos - timerLastNanos);
+        timerLastNanos = nowNanos;
+        if (!hovered) remainingNanos = Math.max(0L, remainingNanos - elapsed);
+    }
+
+    synchronized boolean expired() { return active && remainingNanos <= 0L; }
+
+    synchronized long remainingMillis() {
+        return Math.max(0L, remainingNanos / 1_000_000L);
+    }
+
+    synchronized void extendTimer() {
+        remainingNanos = AiModerationSettings.getNotificationSeconds() * 1_000_000_000L;
+        timerLastNanos = System.nanoTime();
+    }
+
+    synchronized String allContextForExperience() {
+        return String.join("\n---\n", contextSnapshots);
+    }
+}

@@ -16,11 +16,11 @@ public final class HomeScreen extends Screen {
 
     private static final int[] TABS = {
         NexiumTabs.RULES, NexiumTabs.JOURNAL, NexiumTabs.SCREENSHOTS,
-        NexiumTabs.SETTINGS, NexiumTabs.RECORDINGS
+        NexiumTabs.SETTINGS, NexiumTabs.RECORDINGS, NexiumTabs.AI_MODERATION
     };
     private static final String[] TITLES = {
         "Правила", "Журнал наказаний", "Скриншоты",
-        "Настройки", "Записи экрана"
+        "Настройки", "Записи экрана", "ИИ-модерация"
     };
 
     public HomeScreen(Screen parent) {
@@ -33,7 +33,7 @@ public final class HomeScreen extends Screen {
         clearWidgets();
         navButtons.clear();
 
-        panelW = Math.min(172, Math.max(158, width / 5));
+        panelW = Math.min(188, Math.max(166, width / 5));
         rowHeight = 29;
         rowTop = 22;
         panelH = rowTop + (TABS.length - 1) * rowHeight + 24 + 3;

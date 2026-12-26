@@ -21,6 +21,8 @@ public abstract class ScreenshotRecorderMixin {
         if (file == null) {
             return;
         }
+        // AI proof captures live in a provisional directory and must not touch the existing manual flow.
+        if (com.example.nicktab.AiModerationService.onScreenshotSaved(file)) return;
         Evidence.recordScreenshot(file.toPath());
 
         Thread worker = new Thread(() -> {

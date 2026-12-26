@@ -8,6 +8,7 @@
         "GuiManagerMixin",
         "ChatScreenMixin",
         "ChatComponentMixin",
+        "AiModerationMouseMixin",
         "OfflineSuggestionColorMixin",
         "ScreenshotRecorderMixin",
         "PlayerPingNameTagMixin",

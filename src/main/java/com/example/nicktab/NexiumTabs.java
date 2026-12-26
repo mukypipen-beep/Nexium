@@ -11,6 +11,7 @@ final class NexiumTabs {
     static final int SETTINGS = 4;
     static final int HOME = 5;
     static final int RECORDINGS = 6;
+    static final int AI_MODERATION = 7;
 
     static Screen root;
 
@@ -24,7 +25,7 @@ final class NexiumTabs {
     }
 
     static void open(Screen from, int tab) {
-        int selected = Math.max(RULES, Math.min(RECORDINGS, tab));
+        int selected = Math.max(RULES, Math.min(AI_MODERATION, tab));
         if (from instanceof ScreenshotsScreen shots) {
             shots.shutdown();
         }
@@ -42,6 +43,7 @@ final class NexiumTabs {
             case JOURNAL -> new JournalScreen(home);
             case SCREENSHOTS -> new ScreenshotsScreen(home);
             case RECORDINGS -> new RecorderScreen(home);
+            case AI_MODERATION -> new AiModerationScreen(home);
             default -> home;
         };
         Minecraft.getInstance().gui.setScreen(next);

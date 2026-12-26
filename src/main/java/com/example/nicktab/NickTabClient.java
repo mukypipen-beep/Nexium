@@ -54,6 +54,12 @@ public final class NickTabClient implements ClientModInitializer {
 
         HudElementRegistry.attachElementAfter(
                 VanillaHudElements.BOSS_BAR,
+                Identifier.fromNamespaceAndPath("nicktab", "ai_moderation_notification"),
+                AiModerationHud::render
+        );
+
+        HudElementRegistry.attachElementAfter(
+                VanillaHudElements.BOSS_BAR,
                 Identifier.fromNamespaceAndPath("nicktab", "player_punishment_hover"),
                 NameTagHoverOverlay::render
         );
@@ -65,6 +71,7 @@ public final class NickTabClient implements ClientModInitializer {
         );
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            AiModerationService.tick();
             RecorderService.clientTick();
             FlappyAcGrouper.tick();
 

@@ -64,6 +64,51 @@ public final class AiExperienceStore {
         return (int) EXAMPLES.stream().filter(example -> !example.accepted()).count();
     }
 
+    public static synchronized void clear() {
+        loadIfNeeded();
+        EXAMPLES.clear();
+        try {
+            Files.createDirectories(FILE.getParent());
+            Files.writeString(FILE, "", StandardCharsets.UTF_8);
+        } catch (IOException error) {
+            System.err.println("[Nexium] Could not clear AI experience: " + error.getMessage());
+        }
+    }
+
+    public static synchronized Path exportTo(Path target) throws IOException {
+        loadIfNeeded();
+        if (target == null) throw new IOException("Export path is not set");
+        Files.createDirectories(target.toAbsolutePath().normalize().getParent());
+        if (!Files.exists(FILE)) Files.writeString(FILE, "", StandardCharsets.UTF_8);
+        return Files.copy(FILE, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    /** Imports only new examples; existing history remains unchanged. */
+    public static synchronized int importFrom(Path source) throws IOException {
+        loadIfNeeded();
+        if (source == null || !Files.isRegularFile(source)) {
+            throw new IOException("Import file does not exist");
+        }
+        java.util.Set<String> known = new java.util.HashSet<>();
+        for (Example example : EXAMPLES) known.add(uniqueKey(example));
+        int imported = 0;
+        for (String line : Files.readAllLines(source, StandardCharsets.UTF_8)) {
+            Example example = decodeLine(line);
+            if (example == null) continue;
+            if (known.add(uniqueKey(example))) {
+                EXAMPLES.add(example);
+                append(example);
+                imported++;
+            }
+        }
+        return imported;
+    }
+
+    private static String uniqueKey(Example example) {
+        return example.timestamp() + "|" + example.accepted() + "|"
+                + example.pseudonym() + "|" + example.message();
+    }
+
     /** Returns at most five examples, prioritizing the same rule and balancing feedback labels. */
     public static synchronized List<Example> findRelevant(
             String message, List<String> candidateRules, int limit) {
