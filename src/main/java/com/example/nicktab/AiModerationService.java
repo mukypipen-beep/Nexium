@@ -140,6 +140,10 @@ public final class AiModerationService {
     private static void processAnalysisQueue(long now) {
         if (requestRunning || rulesRecheckRunning || now - lastRequestAt < MIN_REQUEST_INTERVAL_MS) return;
         if (!ServerRules.isAvailable() || !AiModerationSettings.hasApiKey()) return;
+        if (AiModerationStats.dailyRequests() >= AiModerationStats.dailyRequestLimit()) {
+            status = "Достигнут дневной лимит бесплатного API; очередь сохранена до следующего дня";
+            return;
+        }
 
         List<Task> batch = new ArrayList<>();
         synchronized (PENDING_ANALYSIS) {
@@ -150,8 +154,8 @@ public final class AiModerationService {
         }
         if (batch.isEmpty()) return;
         if (!AiModerationStats.reserveRequest()) {
-            requeue(batch);
-            status = "Достигнут дневной лимит бесплатного API";
+            defer(batch);
+            status = "Достигнут дневной лимит бесплатного API; очередь сохранена до следующего дня";
             return;
         }
 
@@ -195,6 +199,16 @@ public final class AiModerationService {
                 if (task.retries() < 1 && PENDING_ANALYSIS.size() < 180) {
                     PENDING_ANALYSIS.addFirst(new Task(task.entry(), task.retries() + 1));
                 }
+            }
+        }
+    }
+
+    /** Restores a batch without consuming its one transient-error retry. */
+    private static void defer(List<Task> batch) {
+        synchronized (PENDING_ANALYSIS) {
+            for (int i = batch.size() - 1; i >= 0; i--) {
+                if (PENDING_ANALYSIS.size() >= 180) break;
+                PENDING_ANALYSIS.addFirst(batch.get(i));
             }
         }
     }
