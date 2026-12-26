@@ -104,8 +104,8 @@ public final class AiOpenRouterClient {
     public static CompletableFuture<Void> testConnection(String apiKey, String model) {
         return complete(apiKey, model,
                 "Ты выполняешь техническую проверку OpenRouter. Верни только JSON-объект "
-                        + "{\\\"detections\\\":[]}. Не добавляй пояснений.",
-                "Проверка соединения. Верни ровно {\\\"detections\\\":[]} и ничего больше.")
+                        + "{\"detections\":[]}. Не добавляй пояснений.",
+                "Проверка соединения. Верни ровно {\"detections\":[]} и ничего больше.")
                 .thenApply(ignored -> null);
     }
 
