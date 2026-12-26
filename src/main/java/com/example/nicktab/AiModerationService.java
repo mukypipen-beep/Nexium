@@ -731,19 +731,32 @@ public final class AiModerationService {
         try {
             JsonObject root = JsonParser.parseString(response).getAsJsonObject();
             JsonArray array = root.getAsJsonArray("detections");
+            if (array == null) {
+                throw new IllegalArgumentException("detections array missing during rules recheck");
+            }
             Map<Integer, JsonObject> indexed = new LinkedHashMap<>();
-            if (array != null) {
-                for (JsonElement element : array) {
-                    if (!element.isJsonObject()) continue;
-                    JsonObject item = element.getAsJsonObject();
-                    if (!item.has("detection_index")) continue;
-                    indexed.put(item.get("detection_index").getAsInt(), item);
+            for (JsonElement element : array) {
+                if (!element.isJsonObject()) {
+                    throw new IllegalArgumentException("recheck detection entry is not an object");
+                }
+                JsonObject item = element.getAsJsonObject();
+                if (!item.has("detection_index") || !item.get("detection_index").isJsonPrimitive()) {
+                    throw new IllegalArgumentException("recheck detection_index is missing or invalid");
+                }
+                int index = item.get("detection_index").getAsInt();
+                if (index < 0 || index >= detections.size() || indexed.putIfAbsent(index, item) != null) {
+                    throw new IllegalArgumentException("recheck detection_index is out of range or duplicated");
+                }
+                if (!item.has("rule_numbers") || !item.get("rule_numbers").isJsonArray()
+                        || readRules(item).isEmpty()) {
+                    throw new IllegalArgumentException("recheck rule_numbers is missing or invalid");
                 }
             }
             for (int i = 0; i < detections.size(); i++) {
                 AiDetection detection = detections.get(i);
                 JsonObject item = indexed.get(i);
                 if (item == null) {
+                    // An omitted index explicitly means that the model found no current violation.
                     detection.replaceClassification(version, AiModerationSettings.Confidence.LOW,
                             List.of(), Map.of());
                     continue;
