@@ -24,6 +24,7 @@ public final class AiScreenshotCapture {
     private static final Path ROOT = FabricLoader.getInstance().getConfigDir()
             .resolve("nicktab").resolve("ai-pending-evidence");
     private static final Map<Path, String> PARENT_TO_DETECTION = new ConcurrentHashMap<>();
+    private static final String DISCARDED_CAPTURE = "__nexium_discarded_ai_capture__";
 
     private AiScreenshotCapture() {}
 
@@ -66,12 +67,31 @@ public final class AiScreenshotCapture {
         return null;
     }
 
+    /** True while an AI screenshot is being captured; the moderation overlay stays hidden. */
+    public static boolean isCapturing() {
+        return !PARENT_TO_DETECTION.isEmpty();
+    }
+
+    /** Cancels a timed-out attempt so a delayed PNG cannot enter the manual screenshot flow. */
+    public static void cancelAttempt(String detectionId, int attempt) {
+        if (detectionId == null || detectionId.isBlank() || attempt < 1) return;
+        Path directory = ROOT.resolve(detectionId).resolve("attempt-" + attempt)
+                .toAbsolutePath().normalize();
+        PARENT_TO_DETECTION.remove(directory);
+    }
+
     /** Called by ScreenshotRecorderMixin after Minecraft finishes writing the PNG. */
     public static String onScreenshotSaved(File file) {
         if (file == null) return null;
         Path parent = file.toPath().toAbsolutePath().normalize().getParent();
         if (parent == null) return null;
-        return PARENT_TO_DETECTION.remove(parent);
+        String detectionId = PARENT_TO_DETECTION.remove(parent);
+        if (detectionId != null) return detectionId;
+
+        // A timed-out/rejected AI capture may finish after its mapping was removed.
+        // Mark it as AI-owned so the manual screenshot clipboard/Webhook path is skipped.
+        Path root = ROOT.toAbsolutePath().normalize();
+        return parent.startsWith(root) ? DISCARDED_CAPTURE : null;
     }
 
     public static List<Path> saveConfirmed(String detectionId) throws IOException {

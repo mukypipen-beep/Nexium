@@ -213,8 +213,8 @@ public final class AiModerationService {
                 
                 Включай только сообщения, которые действительно нарушают конкретные пункты.
                 Для каждого нарушения указывай все применимые номера правил. Для каждого пункта
-                с типом MUTE выбери длительность только из разрешённых значений, указанных рядом
-                с правилом. Не придумывай срок, которого нет в списке. Если длительность неясна,
+                с типом MUTE выбери конкретную длительность из точного списка или внутри явно
+                указанного диапазона. Не выходи за границы диапазона. Если длительность неясна,
                 не заполняй для этого пункта mute_durations. Правила с BAN и OTHER не превращай
                 в муты. Уровень уверенности должен отражать доказанность именно нарушения.
                 Если нарушений нет, верни {"detections":[]}.
@@ -230,8 +230,9 @@ public final class AiModerationService {
                     .append(info.description()).append(" | наказание: ")
                     .append(info.penalty().isBlank() ? "не указано" : info.penalty())
                     .append(" | тип: ").append(info.kind());
-            if (!info.durations().isEmpty()) {
-                prompt.append(" | допустимые сроки: ").append(String.join(", ", info.durations()));
+            String durationPolicy = ServerRules.durationPrompt(info);
+            if (!durationPolicy.isBlank()) {
+                prompt.append(" | ").append(durationPolicy);
             }
             prompt.append('\n');
         }
@@ -392,9 +393,8 @@ public final class AiModerationService {
                 try { choice = selected.get(number).getAsString().trim().toLowerCase(Locale.ROOT); }
                 catch (RuntimeException ignored) { }
             }
-            if (!info.durations().contains(choice)) {
-                // Only infer a duration when the rule offers exactly one possible value.
-                // Ranged penalties must be selected by the model from context and seriousness.
+            if (!ServerRules.isAllowedMuteDuration(number, choice)) {
+                // Infer only a fixed penalty. A range must be selected by the model using context.
                 choice = info.durations().size() == 1 ? info.durations().get(0) : null;
             }
             if (choice != null && ServerRules.durationMillis(choice) > 0L) {
@@ -411,9 +411,12 @@ public final class AiModerationService {
         long now = System.currentTimeMillis();
         AiDetection matching = UNRESOLVED.values().stream()
                 .filter(d -> samePlayer(d, entry))
+                .filter(d -> d.rulesVersion().equals(ServerRules.currentVersion()))
+                .filter(d -> sharesRule(d.ruleNumbers(), rules))
                 .filter(d -> now - d.lastViolationAt()
                         <= AiModerationSettings.getMergeWindowSeconds() * 1000L)
-                .findFirst().orElse(null);
+                .max(Comparator.comparingLong(AiDetection::lastViolationAt))
+                .orElse(null);
 
         if (matching != null) {
             matching.addRelated(entry.message(), context, ServerRules.currentVersion(),
@@ -433,6 +436,15 @@ public final class AiModerationService {
         requestScreenshot(detection);
         sortWaiting();
         activateNext();
+    }
+
+    private static boolean sharesRule(List<String> existing, List<String> incoming) {
+        if (existing == null || incoming == null || existing.isEmpty() || incoming.isEmpty()) return false;
+        Set<String> current = new java.util.HashSet<>(existing);
+        for (String rule : incoming) {
+            if (current.contains(rule)) return true;
+        }
+        return false;
     }
 
     private static boolean samePlayer(AiDetection detection, AiChatBuffer.Entry entry) {
@@ -458,6 +470,7 @@ public final class AiModerationService {
     private static void processScreenshotRetries(long now) {
         for (AiDetection detection : UNRESOLVED.values()) {
             if (detection.capturePending() && detection.captureTimedOut(now)) {
+                AiScreenshotCapture.cancelAttempt(detection.id(), detection.captureAttempts());
                 detection.failCaptureAttempt(now);
             }
             if (detection.canRetryCapture(now)) requestScreenshot(detection);
@@ -511,7 +524,7 @@ public final class AiModerationService {
                 detection.rulesVersion(), detection.pseudonym(), detection.allMessagesForExperience(),
                 detection.allContextForExperience(), detection.ruleNumbers(),
                 String.join("+", detection.muteRuleNumbers().stream()
-                        .map(detection.muteDurations()::get).toList())
+                        .map(rule -> detection.muteDurations().getOrDefault(rule, "не определён")).toList())
         ));
         AiModerationStats.recordFeedback(true);
 
@@ -549,8 +562,9 @@ public final class AiModerationService {
             return null;
         }
         List<String> muteRules = detection.muteRuleNumbers();
+        if (muteRules.isEmpty() || !detection.muteDurationsComplete()) return null;
         long minutes = detection.totalMuteMinutes();
-        if (muteRules.isEmpty() || minutes <= 0L) return null;
+        if (minutes <= 0L) return null;
         String nick = detection.nickname();
         if (nick == null || !nick.matches("[A-Za-z0-9_]{1,16}")) return null;
 
@@ -586,7 +600,10 @@ public final class AiModerationService {
         AiModerationJournal.add(new AiModerationJournal.Entry(
                 System.currentTimeMillis(), detection.nickname(), detection.pseudonym(),
                 detection.latestMessage(), String.join("+", detection.ruleNumbers()),
-                detection.confidence().name(), detection.totalMuteMinutes() + "m",
+                detection.confidence().name(),
+                detection.hasMuteRules() && detection.muteDurationsComplete()
+                        ? detection.totalMuteMinutes() + "m"
+                        : detection.hasMuteRules() ? "не определён" : "",
                 decision, screenshots.stream().map(java.nio.file.Path::toString).toList(),
                 detection.rulesVersion()));
     }

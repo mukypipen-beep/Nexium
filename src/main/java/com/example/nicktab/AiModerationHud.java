@@ -33,6 +33,14 @@ public final class AiModerationHud {
     }
 
     public static void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+        if (AiScreenshotCapture.isCapturing()) {
+            AiDetection current = AiModerationService.activeDetection();
+            if (current != null) current.setHovered(false);
+            renderedId = "";
+            confirmRect = new Rect(0, 0, 0, 0);
+            rejectRect = new Rect(0, 0, 0, 0);
+            return;
+        }
         AiDetection detection = AiModerationService.activeDetection();
         if (detection == null) {
             renderedId = "";
@@ -50,7 +58,7 @@ public final class AiModerationHud {
         List<String> messageLines = wrap(mc, detection.latestMessage(), innerW - 12, 5);
 
         int messageH = 18 + messageLines.size() * (mc.font.lineHeight + 2) + 8;
-        int showMute = detection.totalMuteMillis() > 0L ? 1 : 0;
+        int showMute = detection.hasMuteRules() ? 1 : 0;
         int panelH = 34 + 34 + messageH + 32 + showMute * 18 + 20 + 18 + 8 + BUTTON_HEIGHT * 2 + 8 + 14 + 10;
 
         UiTheme.drawPanel(graphics, x, y, panelW, panelH);
@@ -89,7 +97,8 @@ public final class AiModerationHud {
         cy += 19;
 
         if (showMute == 1) {
-            String duration = formatDuration(detection.totalMuteMillis());
+            String duration = detection.muteDurationsComplete()
+                    ? formatDuration(detection.totalMuteMillis()) : "Не определено";
             graphics.text(mc.font, "Время мута", left, cy, muted, shadow);
             graphics.text(mc.font, duration, right - mc.font.width(duration), cy, textColor, shadow);
             cy += 19;

@@ -303,6 +303,46 @@ public final class ServerRules {
     }
 
 
+    /**
+     * Validates a model-selected mute duration against the penalty text.
+     * Exact penalties accept only listed values; explicit ranges accept any value within bounds.
+     */
+    public static boolean isAllowedMuteDuration(String ruleNumber, String selected) {
+        RuleInfo info = ruleInfo(ruleNumber);
+        String normalized = normalizeDuration(selected);
+        if (info == null || info.kind() != PunishmentKind.MUTE || normalized == null
+                || info.durations().isEmpty()) return false;
+
+        if (!isExplicitDurationRange(info.penalty()) || info.durations().size() < 2) {
+            return info.durations().contains(normalized);
+        }
+
+        long first = durationMillis(info.durations().get(0));
+        long last = durationMillis(info.durations().get(info.durations().size() - 1));
+        long value = durationMillis(normalized);
+        if (first <= 0L || last <= 0L || value <= 0L) return false;
+        return value >= Math.min(first, last) && value <= Math.max(first, last);
+    }
+
+    /** Describes exact choices or a selectable range to the classifier. */
+    public static String durationPrompt(RuleInfo info) {
+        if (info == null || info.durations().isEmpty()) return "";
+        if (isExplicitDurationRange(info.penalty()) && info.durations().size() >= 2) {
+            return "допустимый диапазон: " + info.durations().get(0) + "–"
+                    + info.durations().get(info.durations().size() - 1)
+                    + " (выбери конкретный срок внутри диапазона)";
+        }
+        return "допустимые сроки: " + String.join(", ", info.durations());
+    }
+
+    private static boolean isExplicitDurationRange(String penalty) {
+        if (penalty == null) return false;
+        String value = penalty.toLowerCase(Locale.ROOT);
+        if (Pattern.compile("(?iu)\\bот\\b.*?\\bдо\\b").matcher(value).find()) return true;
+        return Pattern.compile("(?iu)\\d+\\s*(?:мин(?:ут(?:ы)?)?|минута|час(?:а|ов)?|ч|дн(?:я|ей)?|день|д|недел(?:я|и|ь)|месяц(?:а|ев)?)\\s*[-–—]\\s*\\d+\\s*(?:мин(?:ут(?:ы)?)?|минута|час(?:а|ов)?|ч|дн(?:я|ей)?|день|д|недел(?:я|и|ь)|месяц(?:а|ев)?)")
+                .matcher(value).find();
+    }
+
     private static boolean sameRules(RulesData first, RulesData second) {
         return java.util.Arrays.equals(first.sectionNames(), second.sectionNames())
             && java.util.Arrays.equals(first.navNames(), second.navNames())

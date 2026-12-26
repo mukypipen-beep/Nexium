@@ -133,7 +133,23 @@ public final class AiDetection {
             confidence = nextConfidence;
         }
         if (rules != null) ruleNumbers.addAll(rules);
-        if (durations != null) muteDurations.putAll(durations);
+        if (durations != null) {
+            for (Map.Entry<String, String> entry : durations.entrySet()) {
+                String previous = muteDurations.get(entry.getKey());
+                long nextMillis = ServerRules.durationMillis(entry.getValue());
+                if (previous == null || ServerRules.durationMillis(previous) <= 0L || nextMillis <= 0L) {
+                    if (nextMillis > 0L) muteDurations.put(entry.getKey(), entry.getValue());
+                    continue;
+                }
+                try {
+                    long combined = Math.addExact(ServerRules.durationMillis(previous), nextMillis);
+                    long roundedMinutes = Math.max(1L, (combined + 59_999L) / 60_000L);
+                    muteDurations.put(entry.getKey(), roundedMinutes + "m");
+                } catch (ArithmeticException ignored) {
+                    muteDurations.put(entry.getKey(), "9223372036854775807m");
+                }
+            }
+        }
         lastViolationAt = System.currentTimeMillis();
         extendTimer();
         // A new related chat message can be outside the previous screenshot frame.
