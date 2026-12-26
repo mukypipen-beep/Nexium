@@ -24,6 +24,8 @@ import java.util.concurrent.CompletionException;
 /** Client-side moderation coordinator. All state transitions are marshalled to the client thread. */
 public final class AiModerationService {
     private record Task(AiChatBuffer.Entry entry, int retries) {}
+    private record Classification(AiChatBuffer.Entry entry, String context, List<String> rules,
+                                  AiModerationSettings.Confidence confidence, Map<String, String> durations) {}
 
     private static final Deque<Task> PENDING_ANALYSIS = new ArrayDeque<>();
     private static final Map<String, AiDetection> UNRESOLVED = new LinkedHashMap<>();
@@ -342,10 +344,18 @@ public final class AiModerationService {
             Map<Long, AiChatBuffer.Entry> byId = new LinkedHashMap<>();
             for (AiChatBuffer.Entry entry : batch) byId.put(entry.id(), entry);
 
+            // Parse the complete response before mutating the detection queue. If the
+            // provider returns truncated or malformed JSON, no partial detections are
+            // committed and the original messages can be retried once.
+            List<Classification> parsed = new ArrayList<>();
             for (JsonElement element : detections) {
-                if (!element.isJsonObject()) continue;
+                if (!element.isJsonObject()) {
+                    throw new IllegalArgumentException("detection entry is not an object");
+                }
                 JsonObject item = element.getAsJsonObject();
-                if (!item.has("message_id")) continue;
+                if (!item.has("message_id") || !item.get("message_id").isJsonPrimitive()) {
+                    throw new IllegalArgumentException("detection message_id is missing or invalid");
+                }
                 long id = item.get("message_id").getAsLong();
                 AiChatBuffer.Entry entry = byId.get(id);
                 if (entry == null) continue;
@@ -358,11 +368,17 @@ public final class AiModerationService {
                 Map<String, String> durations = readMuteDurations(item, rules);
                 String context = AiChatBuffer.render(
                         AiChatBuffer.before(entry.id(), AiModerationSettings.getContextMinutes()), 12_000);
-                createOrMerge(entry, context, rules, confidence, durations);
+                parsed.add(new Classification(entry, context, rules, confidence, durations));
+            }
+
+            for (Classification classification : parsed) {
+                createOrMerge(classification.entry(), classification.context(),
+                        classification.rules(), classification.confidence(), classification.durations());
             }
             status = "Активна";
         } catch (RuntimeException parseError) {
-            status = "Ошибка разбора ответа ИИ";
+            requeue(tasks);
+            status = "Ошибка разбора ответа ИИ; повторная попытка поставлена в очередь";
             System.err.println("[Nexium] Invalid AI moderation response: " + parseError.getMessage());
         }
     }
