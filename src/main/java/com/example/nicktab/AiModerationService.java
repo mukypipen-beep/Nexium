@@ -37,6 +37,7 @@ public final class AiModerationService {
     private static volatile String status = "Отключена";
     private static volatile long lastRequestAt;
     private static volatile long lastRulesCheckAt;
+    private static volatile long lastRulesRecheckAttempt;
     private static volatile String lastRulesVersion = "";
     private static volatile boolean wasEnabled;
 
@@ -247,12 +248,20 @@ public final class AiModerationService {
             prompt.append("(подходящих примеров пока нет)\n");
         } else {
             for (AiExperienceStore.Example example : examples) {
-                prompt.append(example.accepted() ? "ПОДТВЕРЖДЕНО" : "ИИ ОШИБСЯ")
-                        .append(" | версия: ").append(example.rulesVersion())
-                        .append(" | пункты: ").append(String.join("+", example.ruleNumbers()))
-                        .append(" | текст: ").append(example.message())
-                        .append(" | контекст: ").append(compact(example.context(), 700))
-                        .append('\n');
+                if (ServerRules.currentVersion().equals(example.rulesVersion())) {
+                    prompt.append(example.accepted() ? "ПОДТВЕРЖДЁННЫЙ ПРИМЕР" : "ОТКЛОНЁННЫЙ ПРИМЕР")
+                            .append(" | версия: ").append(example.rulesVersion())
+                            .append(" | пункты: ").append(String.join("+", example.ruleNumbers()))
+                            .append(" | текст: ").append(example.message())
+                            .append(" | контекст: ").append(compact(example.context(), 700))
+                            .append('\n');
+                } else {
+                    prompt.append("ИСТОРИЧЕСКИЙ КОНТЕКСТ (не использовать старую классификацию или наказание)")
+                            .append(" | версия: ").append(example.rulesVersion())
+                            .append(" | текст: ").append(example.message())
+                            .append(" | контекст: ").append(compact(example.context(), 700))
+                            .append('\n');
+                }
             }
         }
 
@@ -401,7 +410,7 @@ public final class AiModerationService {
                                       Map<String, String> durations) {
         long now = System.currentTimeMillis();
         AiDetection matching = UNRESOLVED.values().stream()
-                .filter(d -> d.nickname().equalsIgnoreCase(entry.playerName()))
+                .filter(d -> samePlayer(d, entry))
                 .filter(d -> now - d.lastViolationAt()
                         <= AiModerationSettings.getMergeWindowSeconds() * 1000L)
                 .findFirst().orElse(null);
@@ -424,6 +433,14 @@ public final class AiModerationService {
         requestScreenshot(detection);
         sortWaiting();
         activateNext();
+    }
+
+    private static boolean samePlayer(AiDetection detection, AiChatBuffer.Entry entry) {
+        UUID incoming = parseUuid(entry.playerUuid());
+        if (incoming != null && detection.playerUuid() != null) {
+            return incoming.equals(detection.playerUuid());
+        }
+        return detection.nickname().equalsIgnoreCase(entry.playerName());
     }
 
     private static UUID parseUuid(String value) {
@@ -601,10 +618,14 @@ public final class AiModerationService {
     private static void detectRuleVersionChange() {
         String version = ServerRules.currentVersion();
         if (version == null || version.isBlank() || version.equals(lastRulesVersion)) return;
-        boolean hadVersion = !lastRulesVersion.isBlank();
-        lastRulesVersion = version;
-        if (!hadVersion || UNRESOLVED.isEmpty() || rulesRecheckRunning
-                || !AiModerationSettings.hasApiKey()) return;
+        if (lastRulesVersion.isBlank() || UNRESOLVED.isEmpty()) {
+            lastRulesVersion = version;
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (rulesRecheckRunning || requestRunning || !AiModerationSettings.hasApiKey()
+                || now - lastRulesRecheckAttempt < 30_000L) return;
+        lastRulesRecheckAttempt = now;
         recheckPendingDetections(version);
     }
 
@@ -702,6 +723,7 @@ public final class AiModerationService {
                 detection.replaceClassification(version, confidence, rules, durations);
             }
             sortWaiting();
+            lastRulesVersion = version;
             status = "Очередь перепроверена по обновлённым правилам";
         } catch (RuntimeException error) {
             status = "Ошибка перепроверки правил";
