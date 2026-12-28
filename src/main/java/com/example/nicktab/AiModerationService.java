@@ -39,6 +39,7 @@ public final class AiModerationService {
     private static final Deque<Task> PENDING_ANALYSIS = new ArrayDeque<>();
     private static final Map<String, AiDetection> UNRESOLVED = new LinkedHashMap<>();
     private static final List<AiDetection> WAITING = new ArrayList<>();
+    private static final Set<String> AUTO_MUTE_ATTEMPTED = new LinkedHashSet<>();
     private static final int MAX_ANALYSIS_BATCH = 8;
     // Short batching window: do not wait several seconds before starting cloud analysis.
     private static final long MIN_REQUEST_INTERVAL_MS = 200L;
@@ -1176,8 +1177,61 @@ public final class AiModerationService {
     private static void tickActiveNotification() {
         AiDetection current = active;
         if (current == null) return;
+        if (AiModerationSettings.isAutoMuteEnabled()
+                && current.confidence() == AiModerationSettings.Confidence.HIGH
+                && current.canConfirm()) {
+            tryAutomaticMute(current);
+            if (active != current) return;
+        }
         current.tickTimer(System.nanoTime());
         if (current.expired()) expire(current);
+    }
+
+    /**
+     * Automatic punishment is deliberately stricter than the manual confirmation path:
+     * HIGH confidence, a complete screenshot, a valid mute-only rule set and an active
+     * server connection are all required. No automatic learning feedback is recorded.
+     */
+    private static void tryAutomaticMute(AiDetection detection) {
+        if (active != detection || AUTO_MUTE_ATTEMPTED.contains(detection.id())) return;
+        String command = buildMuteCommand(detection);
+        if (command == null) return;
+        Minecraft mc = Minecraft.getInstance();
+        ClientPacketListener connection = mc.getConnection();
+        if (connection == null) return;
+        AUTO_MUTE_ATTEMPTED.add(detection.id());
+
+        List<java.nio.file.Path> saved;
+        try {
+            saved = AiScreenshotCapture.saveConfirmed(detection.id(), detection.screenshots());
+        } catch (Exception error) {
+            AUTO_MUTE_ATTEMPTED.remove(detection.id());
+            Notifier.showError("Автоматический мут отменён: не удалось сохранить скриншот.");
+            return;
+        }
+        if (saved.isEmpty()) {
+            AUTO_MUTE_ATTEMPTED.remove(detection.id());
+            Notifier.showError("Автоматический мут отменён: скриншот не сохранён.");
+            return;
+        }
+
+        try {
+            String raw = command.startsWith("/") ? command.substring(1) : command;
+            connection.sendCommand(raw);
+            NickHistory.recordFromCommand(command);
+            PunishLog.recordFromCommand(command);
+            Evidence.onAiModerationCommand(command, saved);
+            String duration = detection.totalMuteMinutes() + " мин.";
+            Notifier.show("Автоматический мут: " + detection.nickname()
+                    + " · " + duration + " · правила " + String.join("+", detection.muteRuleNumbers()));
+            addJournal(detection, "AUTO_MUTE_COMMAND_SENT", saved);
+            removeResolved(detection);
+        } catch (Throwable error) {
+            Notifier.showError("Не удалось отправить автоматический мут. Проверь соединение и журнал.");
+            System.err.println("[Nexium] Automatic tempmute dispatch failed: " + error);
+            addJournal(detection, "AUTO_MUTE_COMMAND_FAILED", saved);
+            removeResolved(detection);
+        }
     }
 
     private static void activateNext() {
@@ -1259,7 +1313,6 @@ public final class AiModerationService {
 
     private static String buildMuteCommand(AiDetection detection) {
         if (detection.hasMaskedEvidence() && !detection.maskContextSupported()) return null;
-        if (!AiModerationSettings.isAutoMuteEnabled()) return null;
         if (detection.confidence().ordinal() < AiModerationSettings.getMinimumConfidence().ordinal()) {
             return null;
         }
@@ -1311,6 +1364,7 @@ public final class AiModerationService {
     }
 
     private static void removeResolved(AiDetection detection) {
+        AUTO_MUTE_ATTEMPTED.remove(detection.id());
         UNRESOLVED.remove(detection.id());
         WAITING.remove(detection);
         if (active == detection) {
@@ -1331,6 +1385,7 @@ public final class AiModerationService {
         }
         UNRESOLVED.clear();
         WAITING.clear();
+        AUTO_MUTE_ATTEMPTED.clear();
         active = null;
         synchronized (PENDING_ANALYSIS) {
             PENDING_ANALYSIS.clear();
