@@ -85,8 +85,17 @@ public final class AiScreenshotCapture {
         if (file == null) return null;
         Path parent = file.toPath().toAbsolutePath().normalize().getParent();
         if (parent == null) return null;
-        String detectionId = PARENT_TO_DETECTION.remove(parent);
-        if (detectionId != null) return detectionId;
+        // Screenshot.grab() writes into a "screenshots" child directory of the
+        // supplied game-directory. Match the complete attempt directory rather
+        // than its direct parent, otherwise valid AI captures are mistaken for
+        // discarded captures and deleted by the mixin.
+        Path filePath = file.toPath().toAbsolutePath().normalize();
+        for (Map.Entry<Path, String> entry : PARENT_TO_DETECTION.entrySet()) {
+            if (filePath.startsWith(entry.getKey())
+                    && PARENT_TO_DETECTION.remove(entry.getKey(), entry.getValue())) {
+                return entry.getValue();
+            }
+        }
 
         // A timed-out/rejected AI capture may finish after its mapping was removed.
         // Mark it as AI-owned so the manual screenshot clipboard/Webhook path is skipped.
