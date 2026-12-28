@@ -312,7 +312,7 @@ public final class AiModerationScreen extends Screen {
         if (message.contains("HTTP 404"))
             return "Ошибка: модель не найдена. Проверь её ID (404).";
         if (message.contains("HTTP 429"))
-            return "Ошибка: превышен лимит запросов OpenRouter (429).";
+            return "Ошибка: OpenRouter временно отклонил запрос (429).";
         if (message.contains("HTTP 400") && (lower.contains("response_format")
                 || lower.contains("json_object") || lower.contains("structured")))
             return "Ошибка: модель/провайдер не поддерживает JSON-режим (400).";
