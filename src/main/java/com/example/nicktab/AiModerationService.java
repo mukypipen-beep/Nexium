@@ -164,14 +164,14 @@ public final class AiModerationService {
         if (!wasEnabled) {
             wasEnabled = true;
             status = AiModerationSettings.hasApiKey()
-                    ? "Ожидание сообщений" : "Нужен API-ключ OpenRouter";
+                    ? "Ожидание сообщений" : "Нужен API-ключ AI-провайдер";
         }
 
         if (!ServerRules.isAvailable()) {
             status = ServerRules.isRefreshing()
                     ? "Загрузка правил" : "Нет доступной копии правил";
         } else if (!AiModerationSettings.hasApiKey()) {
-            status = "Нужен API-ключ OpenRouter";
+            status = "Нужен API-ключ AI-провайдер";
         } else {
             status = "Активна";
             detectRuleVersionChange();
@@ -184,7 +184,7 @@ public final class AiModerationService {
 
 
     /**
-     * Runs an isolated end-to-end diagnostic of the OpenRouter JSON contract and
+     * Runs an isolated end-to-end diagnostic of the AI-провайдер JSON contract and
      * the live server-rule index. It never creates a moderation detection or sends a punishment.
      */
     public static void runDiagnosticTest(Consumer<String> callback) {
@@ -202,7 +202,7 @@ public final class AiModerationService {
                 return;
             }
             if (!AiModerationSettings.hasApiKey()) {
-                callback.accept("Тест не запущен: отсутствует API-ключ OpenRouter.");
+                callback.accept("Тест не запущен: отсутствует API-ключ AI-провайдер.");
                 return;
             }
             if (requestRunning || rulesRecheckRunning) {
@@ -227,7 +227,7 @@ public final class AiModerationService {
             return;
         }
         long started = System.currentTimeMillis();
-        AiOpenRouterClient.complete(AiModerationSettings.getApiKey(), model,
+        AiProviderClient.complete(AiModerationSettings.getApiKey(), model,
                 diagnosticSystemPrompt(rule), diagnosticUserPrompt(rule)).whenComplete((response, error) -> {
             AiModerationStats.recordResult(model, error == null, System.currentTimeMillis() - started);
             if (isFreeDailyLimitError(error)) applyFreeDailyLimitCooldown(error);
@@ -319,7 +319,7 @@ public final class AiModerationService {
             if (!ServerRules.isAvailable() || rules.isEmpty()) {
                 callback.accept("Правила сервера ещё не загружены."); return;
             }
-            if (!AiModerationSettings.hasApiKey()) { callback.accept("Не настроен API-ключ OpenRouter."); return; }
+            if (!AiModerationSettings.hasApiKey()) { callback.accept("Не настроен API-ключ AI-провайдер."); return; }
             if (!AiModerationStats.reserveRequest()) { callback.accept("Достигнут дневной лимит запросов API."); return; }
 
             boolean masked = containsMaskedWord(sample);
@@ -356,7 +356,7 @@ public final class AiModerationService {
         long started = System.currentTimeMillis();
         // The masked-text prompt is larger and some models use output tokens for reasoning.
         // Keep one provider attempt, but allow enough budget for a valid JSON classification.
-        AiOpenRouterClient.complete(AiModerationSettings.getApiKey(), model,
+        AiProviderClient.complete(AiModerationSettings.getApiKey(), model,
                 systemPrompt(), prompt, 600, 8).whenComplete((response, error) -> {
             long elapsed = System.currentTimeMillis() - started;
             AiModerationStats.recordResult(model, error == null, elapsed);
@@ -475,7 +475,7 @@ public final class AiModerationService {
     private static void processAnalysisQueue(long now) {
         if (requestRunning || rulesRecheckRunning || diagnosticRunning || now - lastRequestAt < MIN_REQUEST_INTERVAL_MS) return;
         if (freeDailyLimitUntil > now) {
-            status = "Бесплатная квота OpenRouter исчерпана; очередь сохранена до сброса лимита";
+            status = "Бесплатная квота AI-провайдер исчерпана; очередь сохранена до сброса лимита";
             return;
         }
         if (freeDailyLimitUntil != 0L && freeDailyLimitUntil <= now) freeDailyLimitUntil = 0L;
@@ -509,7 +509,7 @@ public final class AiModerationService {
         long generation = sessionGeneration;
         long started = System.currentTimeMillis();
 
-        AiOpenRouterClient.complete(AiModerationSettings.getApiKey(), model,
+        AiProviderClient.complete(AiModerationSettings.getApiKey(), model,
                 systemPrompt(), prompt).whenComplete((response, error) -> {
             AiModerationStats.recordResult(model, error == null, System.currentTimeMillis() - started);
             if (error == null) {
@@ -525,7 +525,7 @@ public final class AiModerationService {
             }
 
             long fallbackStarted = System.currentTimeMillis();
-            AiOpenRouterClient.complete(AiModerationSettings.getApiKey(), fallback,
+            AiProviderClient.complete(AiModerationSettings.getApiKey(), fallback,
                     systemPrompt(), prompt).whenComplete((fallbackResponse, fallbackError) -> {
                 AiModerationStats.recordResult(fallback, fallbackError == null,
                         System.currentTimeMillis() - fallbackStarted);
@@ -811,7 +811,7 @@ public final class AiModerationService {
             if (isFreeDailyLimitError(error)) {
                 defer(tasks);
                 applyFreeDailyLimitCooldown(error);
-                status = "Бесплатная квота OpenRouter исчерпана; очередь сохранена до сброса лимита";
+                status = "Бесплатная квота AI-провайдер исчерпана; очередь сохранена до сброса лимита";
                 lastPipelineNote = status;
                 System.err.println("[Nexium AI] " + status);
                 return;
@@ -1228,7 +1228,7 @@ public final class AiModerationService {
         long generation = sessionGeneration;
         String model = AiModerationSettings.getPrimaryModel();
         long started = System.currentTimeMillis();
-        AiOpenRouterClient.complete(AiModerationSettings.getApiKey(), model,
+        AiProviderClient.complete(AiModerationSettings.getApiKey(), model,
                 systemPrompt(), prompt.toString()).whenComplete((response, error) -> {
             AiModerationStats.recordResult(model, error == null, System.currentTimeMillis() - started);
             if (error == null) {
@@ -1243,7 +1243,7 @@ public final class AiModerationService {
                     rulesRecheckRunning = false;
                     if (isFreeDailyLimitError(error)) {
                         applyFreeDailyLimitCooldown(error);
-                        status = "Бесплатная квота OpenRouter исчерпана; перепроверка отложена";
+                        status = "Бесплатная квота AI-провайдер исчерпана; перепроверка отложена";
                     } else {
                         status = "Не удалось перепроверить очередь по новым правилам";
                     }
@@ -1252,7 +1252,7 @@ public final class AiModerationService {
                 return;
             }
             long fallbackStarted = System.currentTimeMillis();
-            AiOpenRouterClient.complete(AiModerationSettings.getApiKey(), fallback,
+            AiProviderClient.complete(AiModerationSettings.getApiKey(), fallback,
                     systemPrompt(), prompt.toString()).whenComplete((fallbackResponse, fallbackError) -> {
                 AiModerationStats.recordResult(fallback, fallbackError == null,
                         System.currentTimeMillis() - fallbackStarted);
@@ -1347,32 +1347,9 @@ public final class AiModerationService {
         }
     }
 
-    private static boolean isFreeDailyLimitError(Throwable error) {
-        return error != null && errorName(error).toLowerCase(Locale.ROOT).contains("free-models-per-day");
-    }
+    private static boolean isFreeDailyLimitError(Throwable error) { return false; }
 
-    private static void applyFreeDailyLimitCooldown(Throwable error) {
-        String message = errorName(error);
-        long now = System.currentTimeMillis();
-        long until = 0L;
-        Matcher reset = Pattern.compile("(?i)X-RateLimit-Reset=([0-9]{10,13})").matcher(message);
-        if (reset.find()) {
-            try {
-                long value = Long.parseLong(reset.group(1));
-                until = value < 100_000_000_000L ? value * 1000L : value;
-            } catch (NumberFormatException ignored) {
-                until = 0L;
-            }
-        }
-        if (until <= now) {
-            Matcher retry = Pattern.compile("(?i)Retry-After=([0-9]{1,6})").matcher(message);
-            if (retry.find()) {
-                try { until = now + Long.parseLong(retry.group(1)) * 1000L; }
-                catch (NumberFormatException ignored) { until = 0L; }
-            }
-        }
-        freeDailyLimitUntil = until > now ? until : now + 24L * 60L * 60L * 1000L;
-    }
+    private static void applyFreeDailyLimitCooldown(Throwable error) { /* Provider rotation handles individual quotas. */ }
 
     private static String errorName(Throwable error) {
         if (error == null) return "неизвестная ошибка";
