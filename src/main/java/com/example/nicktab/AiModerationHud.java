@@ -10,9 +10,9 @@ import java.util.List;
 /** Compact right-top moderation card. Click handling is routed by a MouseHandler mixin. */
 public final class AiModerationHud {
     private static final int OUTER = 8;
-    private static final int WIDTH = 366;
-    private static final int PAD = 12;
-    private static final int BUTTON_HEIGHT = 22;
+    private static final int WIDTH = 310;
+    private static final int PAD = 10;
+    private static final int BUTTON_HEIGHT = 19;
     private static volatile int mouseX;
     private static volatile int mouseY;
     private static volatile Rect confirmRect = new Rect(0, 0, 0, 0);
@@ -55,11 +55,11 @@ public final class AiModerationHud {
         int x = graphics.guiWidth() - panelW - OUTER;
         int y = OUTER;
         int innerW = panelW - PAD * 2;
-        List<String> messageLines = wrap(mc, detection.latestMessage(), innerW - 12, 5);
+        List<String> messageLines = wrap(mc, detection.latestMessage(), innerW - 12, 3);
 
-        int messageH = 18 + messageLines.size() * (mc.font.lineHeight + 2) + 8;
+        int messageH = 14 + messageLines.size() * (mc.font.lineHeight + 1) + 4;
         int showMute = detection.hasMuteRules() ? 1 : 0;
-        int panelH = 34 + 34 + messageH + 32 + showMute * 18 + 20 + 18 + 8 + BUTTON_HEIGHT * 2 + 8 + 14 + 10;
+        int panelH = 22 + 14 + messageH + 6 + 25 + showMute * 14 + 14 + 14 + 4 + BUTTON_HEIGHT * 2 + 5 + 12 + 8;
 
         UiTheme.drawPanel(graphics, x, y, panelW, panelH);
         boolean shadow = !UiTheme.light();
@@ -71,37 +71,34 @@ public final class AiModerationHud {
         graphics.text(mc.font, "NEXIUM", left, y + 7, UiTheme.accent(), shadow);
         String header = "Проверка чата";
         graphics.text(mc.font, header, right - mc.font.width(header), y + 7, muted, shadow);
-        UiTheme.drawDivider(graphics, left, y + 27, innerW);
+        UiTheme.drawDivider(graphics, left, y + 21, innerW);
 
-        int cy = y + 36;
-        graphics.text(mc.font, "ИГРОК", left, cy, muted, shadow);
-        cy += 12;
-        graphics.text(mc.font, detection.nickname(), left, cy, textColor, shadow);
-        cy += 19;
+        int cy = y + 27;
+        String playerLine = "ИГРОК: " + detection.nickname();
+        graphics.text(mc.font, playerLine, left, cy, textColor, shadow);
+        cy += 15;
 
         int msgY = cy;
         UiTheme.drawCard(graphics, left, msgY, innerW, messageH, false);
-        graphics.text(mc.font, "СООБЩЕНИЕ", left + 7, msgY + 6, muted, shadow);
-        int lineY = msgY + 20;
+        graphics.text(mc.font, "СООБЩЕНИЕ", left + 6, msgY + 3, muted, shadow);
+        int lineY = msgY + 14;
         for (String line : messageLines) {
             graphics.text(mc.font, line, left + 7, lineY, textColor, shadow);
-            lineY += mc.font.lineHeight + 2;
+            lineY += mc.font.lineHeight + 1;
         }
-        cy = msgY + messageH + 8;
+        cy = msgY + messageH + 5;
 
-        graphics.text(mc.font, "ПУНКТЫ ПРАВИЛ", left, cy, muted, shadow);
-        cy += 13;
+        graphics.text(mc.font, "Правила:", left, cy, muted, shadow);
         String ruleText = detection.ruleNumbers().isEmpty()
                 ? "—" : String.join(" + ", detection.ruleNumbers());
-        graphics.text(mc.font, ruleText, left, cy, UiTheme.accent(), shadow);
-        cy += 19;
+        graphics.text(mc.font, ruleText, left + mc.font.width("Правила: "), cy, UiTheme.accent(), shadow);
+        cy += 14;
 
         if (showMute == 1) {
             String duration = detection.muteDurationsComplete()
                     ? formatDuration(detection.totalMuteMillis()) : "Не определено";
-            graphics.text(mc.font, "Время мута", left, cy, muted, shadow);
-            graphics.text(mc.font, duration, right - mc.font.width(duration), cy, textColor, shadow);
-            cy += 19;
+            graphics.text(mc.font, "Мут: " + duration, right - mc.font.width("Мут: " + duration), cy, textColor, shadow);
+            cy += 14;
         }
 
         String confidence = switch (detection.confidence()) {
@@ -109,19 +106,19 @@ public final class AiModerationHud {
             case MEDIUM -> "Средняя";
             case HIGH -> "Высокая";
         };
-        graphics.text(mc.font, "Уверенность ИИ", left, cy, muted, shadow);
+        graphics.text(mc.font, "Уверенность: " + confidence, left, cy, muted, shadow);
         int confidenceColor = switch (detection.confidence()) {
             case LOW -> 0xFFE06B72;
             case MEDIUM -> 0xFFE5B45B;
             case HIGH -> 0xFF55C98A;
         };
         graphics.text(mc.font, confidence, right - mc.font.width(confidence), cy, confidenceColor, shadow);
-        cy += 18;
+        cy += 14;
 
         String screenshot = detection.screenshotStatus();
         int screenshotColor = detection.canConfirm() ? 0xFF55C98A : 0xFFE5B45B;
         graphics.text(mc.font, screenshot, left, cy, screenshotColor, shadow);
-        cy += 19;
+        cy += 14;
 
         int buttonW = innerW;
         confirmRect = new Rect(left, cy, buttonW, BUTTON_HEIGHT);
@@ -134,9 +131,9 @@ public final class AiModerationHud {
         rejectRect = new Rect(left, cy, buttonW, BUTTON_HEIGHT);
         graphics.fill(rejectRect.x(), rejectRect.y(),
                 rejectRect.x() + rejectRect.w(), rejectRect.y() + rejectRect.h(), 0xFF963D46);
-        drawCentered(graphics, mc, "ИИ ошибся", rejectRect, 0xFFFFFFFF);
+        drawCentered(graphics, mc, "Закрыть / ИИ ошибся", rejectRect, 0xFFFFFFFF);
 
-        cy += BUTTON_HEIGHT + 7;
+        cy += BUTTON_HEIGHT + 5;
         String queue = "Ещё обнаружений в очереди: " + AiModerationService.waitingCount();
         graphics.text(mc.font, queue,
                 x + (panelW - mc.font.width(queue)) / 2, cy, muted, shadow);
