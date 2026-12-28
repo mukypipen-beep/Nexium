@@ -196,10 +196,6 @@ public final class AiModerationScreen extends Screen {
             }
             case 5 -> {
                 addButton(left, y, wide,
-                        "Запросы OpenRouter сегодня · " + AiModerationStats.dailyRequests()
-                                + " / " + AiModerationStats.dailyRequestLimit(), () -> status = "Счётчик обновляется автоматически.");
-                y += 29;
-                addButton(left, y, wide,
                         "Подтверждено · " + AiModerationStats.acceptedCount()
                                 + "    Ошибок ИИ · " + AiModerationStats.rejectedCount(),
                         () -> Minecraft.getInstance().gui.setScreen(new AiModerationJournalScreen(this)));
@@ -444,7 +440,7 @@ public final class AiModerationScreen extends Screen {
             case 2 -> "Контекст, таймеры уведомлений и источник правил.";
             case 3 -> "Ручная проверка текста по правилам сервера без наказаний.";
             case 4 -> "Общий опыт всех моделей. Подтверждения и ошибки хранятся локально.";
-            default -> "Статистика запросов и качества каждой модели.";
+            default -> "Качество и среднее время ответа каждой модели.";
         };
     }
 
