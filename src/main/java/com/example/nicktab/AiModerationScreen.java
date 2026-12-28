@@ -29,6 +29,7 @@ public final class AiModerationScreen extends Screen {
     private EditBox primaryModelField;
     private EditBox fallbackModelField;
     private boolean connectionTestRunning;
+    private boolean aiPipelineTestRunning;
 
     public AiModerationScreen(Screen parent) {
         super(Component.literal("Nexium - AI Moderation"));
@@ -94,6 +95,10 @@ public final class AiModerationScreen extends Screen {
                         () -> AiModerationSettings.setMinimumConfidence(nextConfidence(
                                 AiModerationSettings.getMinimumConfidence())));
                 y += 39;
+                addButton(left, y, wide,
+                        aiPipelineTestRunning ? "Полный тест AI выполняется..." : "Запустить полный тест AI",
+                        () -> testAiPipeline());
+                y += 29;
                 addButton(left, y, wide, "Открыть журнал обнаружений",
                         () -> Minecraft.getInstance().gui.setScreen(new AiModerationJournalScreen(this)));
                 y += 29;
@@ -199,6 +204,20 @@ public final class AiModerationScreen extends Screen {
 
         addButton(px + 12, py + ph - 28, pw - 24, "← На главную",
                 () -> NexiumTabs.open(this, NexiumTabs.HOME));
+    }
+
+
+    private void testAiPipeline() {
+        if (aiPipelineTestRunning) return;
+        aiPipelineTestRunning = true;
+        status = "Проверяю API, JSON и сопоставление правил...";
+        rebuild();
+        AiModerationService.runDiagnosticTest(result -> {
+            aiPipelineTestRunning = false;
+            status = result;
+            Notifier.show(result);
+            if (Minecraft.getInstance().gui.screen() == this) rebuild();
+        });
     }
 
     private boolean saveModels() {
@@ -385,7 +404,7 @@ public final class AiModerationScreen extends Screen {
 
     private String sectionDescription() {
         return switch (selectedSection) {
-            case 0 -> "Главные переключатели и переход к журналу.";
+            case 0 -> "Переключатели, полный тест AI и журнал обнаружений.";
             case 1 -> "OpenRouter API и выбор основной/резервной модели.";
             case 2 -> "Контекст, таймеры уведомлений и источник правил.";
             case 3 -> "Общий опыт всех моделей. Подтверждения и ошибки хранятся локально.";

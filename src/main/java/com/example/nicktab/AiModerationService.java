@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletionException;
+import java.util.function.Consumer;
 
 /** Client-side moderation coordinator. All state transitions are marshalled to the client thread. */
 public final class AiModerationService {
@@ -36,6 +37,8 @@ public final class AiModerationService {
     private static volatile AiDetection active;
     private static volatile boolean requestRunning;
     private static volatile boolean rulesRecheckRunning;
+    private static volatile boolean diagnosticRunning;
+    private static final String DIAGNOSTIC_TRIGGER = "nexium_trigger_test";
     private static volatile String status = "Отключена";
     private static volatile long lastRequestAt;
     private static volatile long lastRulesCheckAt;
@@ -48,10 +51,15 @@ public final class AiModerationService {
 
     public static void onPlayerMessage(net.minecraft.network.chat.Component component) {
         if (!AiModerationSettings.isEnabled()) return;
-        if (!ServerRules.isAvailable()) return;
 
         AiChatMessageParser.Parsed parsed = AiChatMessageParser.parse(component);
         if (parsed == null || parsed.message().isBlank()) return;
+
+        if (DIAGNOSTIC_TRIGGER.equalsIgnoreCase(parsed.message().trim())) {
+            runDiagnosticTest(Notifier::show);
+            return;
+        }
+        if (!ServerRules.isAvailable()) return;
 
         String pseudonym = AiPseudonymStore.pseudonym(parsed.uuid());
         AiChatBuffer.Entry entry = AiChatBuffer.add(
@@ -99,6 +107,125 @@ public final class AiModerationService {
         }
     }
 
+
+    /**
+     * Runs an isolated end-to-end diagnostic of the OpenRouter JSON contract and
+     * the live server-rule index. It never creates a moderation detection or sends a punishment.
+     */
+    public static void runDiagnosticTest(Consumer<String> callback) {
+        Minecraft.getInstance().execute(() -> {
+            if (diagnosticRunning) {
+                callback.accept("Тест AI уже выполняется.");
+                return;
+            }
+            if (!AiModerationSettings.isEnabled()) {
+                callback.accept("Тест не запущен: включи ИИ-модерацию.");
+                return;
+            }
+            if (!ServerRules.isAvailable()) {
+                callback.accept("Тест не запущен: правила сервера ещё не загружены.");
+                return;
+            }
+            if (!AiModerationSettings.hasApiKey()) {
+                callback.accept("Тест не запущен: отсутствует API-ключ OpenRouter.");
+                return;
+            }
+            if (requestRunning || rulesRecheckRunning) {
+                callback.accept("Тест отложен: сейчас выполняется обычный анализ чата.");
+                return;
+            }
+            List<ServerRules.RuleInfo> rules = ServerRules.allRuleInfo();
+            if (rules.isEmpty()) {
+                callback.accept("Тест не пройден: список правил пуст или не распознан.");
+                return;
+            }
+            diagnosticRunning = true;
+            status = "Выполняется тест AI";
+            runDiagnosticAttempt(rules.get(0), AiModerationSettings.getPrimaryModel(), true, callback);
+        });
+    }
+
+    private static void runDiagnosticAttempt(ServerRules.RuleInfo rule, String model,
+                                              boolean allowFallback, Consumer<String> callback) {
+        if (model == null || model.isBlank() || !AiModerationStats.reserveRequest()) {
+            finishDiagnostic("Тест не пройден: дневной лимит запросов исчерпан или модель не задана.", callback);
+            return;
+        }
+        long started = System.currentTimeMillis();
+        AiOpenRouterClient.complete(AiModerationSettings.getApiKey(), model,
+                diagnosticSystemPrompt(rule), diagnosticUserPrompt(rule)).whenComplete((response, error) -> {
+            AiModerationStats.recordResult(model, error == null, System.currentTimeMillis() - started);
+            Minecraft.getInstance().execute(() -> {
+                String failure = error == null ? validateDiagnosticResponse(response, rule) : errorName(error);
+                if (failure == null) {
+                    finishDiagnostic("Тест AI пройден: JSON принят, правило " + rule.number()
+                            + " найдено в индексе сервера. Наказаний и записей нарушений не создано.", callback);
+                    return;
+                }
+
+                String fallback = AiModerationSettings.getFallbackModel();
+                if (allowFallback && fallback != null && !fallback.isBlank()
+                        && !fallback.equals(model) && AiModerationStats.dailyRequests()
+                        < AiModerationStats.dailyRequestLimit()) {
+                    runDiagnosticAttempt(rule, fallback, false, callback);
+                    return;
+                }
+                finishDiagnostic("Тест AI не пройден: " + compact(failure, 110), callback);
+            });
+        });
+    }
+
+    /** Returns null only when the complete test response matches the expected schema and live rule ID. */
+    private static String validateDiagnosticResponse(String response, ServerRules.RuleInfo expectedRule) {
+        try {
+            JsonObject root = JsonParser.parseString(response).getAsJsonObject();
+            JsonArray detections = root.getAsJsonArray("detections");
+            if (detections == null || detections.size() != 1) {
+                return "ожидался один тестовый элемент в detections";
+            }
+            JsonObject item = detections.get(0).getAsJsonObject();
+            if (!item.has("message_id") || !item.get("message_id").isJsonPrimitive()
+                    || !item.get("message_id").getAsJsonPrimitive().isNumber()
+                    || item.get("message_id").getAsLong() != 1L) {
+                return "неверный message_id в JSON";
+            }
+            List<String> rules = readRules(item);
+            if (rules.size() != 1 || !rules.contains(expectedRule.number())) {
+                return "модель вернула неверный номер правила";
+            }
+            if (!item.has("confidence") || !item.get("confidence").isJsonPrimitive()
+                    || !item.get("confidence").getAsJsonPrimitive().isString()
+                    || AiModerationSettings.Confidence.from(item.get("confidence").getAsString(), null) == null) {
+                return "неверное поле confidence";
+            }
+            return null;
+        } catch (RuntimeException invalid) {
+            return "ошибка проверки ответа: " + errorName(invalid);
+        }
+    }
+
+    private static String diagnosticSystemPrompt(ServerRules.RuleInfo rule) {
+        return "Ты выполняешь техническую диагностику Nexium. Верни только JSON-объект вида "
+                + "{\\"detections\\":[{\\"message_id\\":1,\\"rule_numbers\\":[\\\""
+                + rule.number() + "\\\"],\\"confidence\\":\\\"HIGH\\\","
+                + "\\"mute_durations\\":{}}]}. Это изолированный тест схемы: "
+                + "не анализируй реальных игроков, не добавляй другие правила и не меняй указанный номер.";
+    }
+
+    private static String diagnosticUserPrompt(ServerRules.RuleInfo rule) {
+        return "ТЕСТОВОЕ ПРАВИЛО ИЗ ЗАГРУЖЕННОГО ИНДЕКСА: номер="
+                + rule.number() + "; описание=" + compact(rule.description(), 500)
+                + ". Сформируй ровно один технический тестовый элемент с message_id=1 и rule_numbers=[\\""
+                + rule.number() + "\\"], confidence=HIGH, mute_durations={}. "
+                + "Это синтетический тест, не реальное нарушение. Верни только JSON.";
+    }
+
+    private static void finishDiagnostic(String result, Consumer<String> callback) {
+        diagnosticRunning = false;
+        status = result.startsWith("Тест AI пройден") ? "Активна" : result;
+        callback.accept(result);
+    }
+
     public static AiDetection activeDetection() {
         return active;
     }
@@ -139,7 +266,7 @@ public final class AiModerationService {
     }
 
     private static void processAnalysisQueue(long now) {
-        if (requestRunning || rulesRecheckRunning || now - lastRequestAt < MIN_REQUEST_INTERVAL_MS) return;
+        if (requestRunning || rulesRecheckRunning || diagnosticRunning || now - lastRequestAt < MIN_REQUEST_INTERVAL_MS) return;
         if (!ServerRules.isAvailable() || !AiModerationSettings.hasApiKey()) return;
         if (AiModerationStats.dailyRequests() >= AiModerationStats.dailyRequestLimit()) {
             status = "Достигнут дневной лимит бесплатного API; очередь сохранена до следующего дня";
