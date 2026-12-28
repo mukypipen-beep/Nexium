@@ -132,7 +132,8 @@ public final class AiModerationSettings {
             fallbackModel = safeModel(props.getProperty("fallback_model"), "nvidia/nemotron-3.5-lightning:free");
             // Upgrade only the previous built-in defaults; preserve models explicitly chosen by the user.
             if (primaryModel.equals("google/gemma-4-31b-it:free")
-                    || primaryModel.equals("openrouter/free")) {
+                    || primaryModel.equals("openrouter/free")
+                    || primaryModel.equals("nvidia/nemotron-3.5-lightning:free")) {
                 primaryModel = "google/gemma-4-26b-a4b-it:free";
             }
             if (fallbackModel.equals("openrouter/free")) {
