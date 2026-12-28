@@ -75,8 +75,12 @@ public final class AiOpenRouterClient {
         return CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofString())
                 .thenApply(response -> {
                     if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                        String retryAfter = response.headers().firstValue("Retry-After").orElse("");
+                        String resetAt = response.headers().firstValue("X-RateLimit-Reset").orElse("");
+                        String rateHeaders = (!retryAfter.isBlank() || !resetAt.isBlank())
+                                ? " [Retry-After=" + retryAfter + "; X-RateLimit-Reset=" + resetAt + "]" : "";
                         throw new CompletionException(new IOException(
-                                "OpenRouter HTTP " + response.statusCode() + ": "
+                                "OpenRouter HTTP " + response.statusCode() + rateHeaders + ": "
                                         + shortMessage(response.body())));
                     }
                     try {
