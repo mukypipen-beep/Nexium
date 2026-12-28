@@ -38,8 +38,10 @@ public final class AiModerationJournal {
         loadIfNeeded();
         int index = ENTRIES.indexOf(entry);
         if (index < 0) return false;
-        ENTRIES.remove(index);
-        return rewrite();
+        Entry removed = ENTRIES.remove(index);
+        if (rewrite()) return true;
+        ENTRIES.add(index, removed);
+        return false;
     }
 
     public static synchronized int size() {
