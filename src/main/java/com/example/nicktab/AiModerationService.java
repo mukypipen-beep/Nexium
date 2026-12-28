@@ -733,15 +733,15 @@ public final class AiModerationService {
         if (normalized.isEmpty()) return "";
 
         // "пошёл нах" and common misspellings/transliterated variants.
-        if (Pattern.compile("(?U)(?:^|\\\\s)(?:пошел|пошол|пашол)\\\\s+(?:нах|нахуй|нахер)(?:$|\\\\s)")
+        if (Pattern.compile("(?U)(?:^|\\s)(?:пошел|пошол|пашол)\\s+(?:нах|нахуй|нахер)(?:$|\\s)")
                 .matcher(normalized).find()) {
             return "пошёл нах (включая варианты написания пошол/пашол)";
         }
-        if (Pattern.compile("(?U)(?:^|\\\\s)(?:иди|вали|шел|шёл)\\\\s+(?:нах|нахуй|нахер)(?:$|\\\\s)")
+        if (Pattern.compile("(?U)(?:^|\\s)(?:иди|вали|шел|шёл)\\s+(?:нах|нахуй|нахер)(?:$|\\s)")
                 .matcher(normalized).find()) {
             return "направленная грубая фраза с нах/нахуй/нахер";
         }
-        if (Pattern.compile("(?U)(?:^|\\\\s)(?:нахуй|нахер)\\\\s+(?:иди|вали)(?:$|\\\\s)")
+        if (Pattern.compile("(?U)(?:^|\\s)(?:нахуй|нахер)\\s+(?:иди|вали)(?:$|\\s)")
                 .matcher(normalized).find()) {
             return "направленная грубая фраза с нахуй/нахер";
         }
