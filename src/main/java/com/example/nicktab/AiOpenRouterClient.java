@@ -41,7 +41,7 @@ public final class AiOpenRouterClient {
         JsonObject payload = new JsonObject();
         payload.addProperty("model", model);
         payload.addProperty("temperature", 0.1);
-        payload.addProperty("max_tokens", Math.max(128, Math.min(1400, maxTokens)));
+        payload.addProperty("max_tokens", Math.max(128, Math.min(4096, maxTokens)));
 
         JsonArray messages = new JsonArray();
         JsonObject system = new JsonObject();
@@ -55,9 +55,13 @@ public final class AiOpenRouterClient {
         messages.add(user);
         payload.add("messages", messages);
 
-        JsonObject responseFormat = new JsonObject();
-        responseFormat.addProperty("type", "json_object");
-        payload.add("response_format", responseFormat);
+        // Nemotron 3.5 Lightning (free) does not support response_format.
+        // Its prompts still request JSON and the response is validated below.
+        if (!model.trim().equalsIgnoreCase("nvidia/nemotron-3.5-lightning:free")) {
+            JsonObject responseFormat = new JsonObject();
+            responseFormat.addProperty("type", "json_object");
+            payload.add("response_format", responseFormat);
+        }
 
         HttpRequest request = HttpRequest.newBuilder(CHAT_COMPLETIONS)
                 .timeout(Duration.ofSeconds(Math.max(10, Math.min(60, timeoutSeconds))))
@@ -81,15 +85,31 @@ public final class AiOpenRouterClient {
                         if (choices == null || choices.size() == 0) {
                             throw new IOException("OpenRouter returned no choices");
                         }
-                        JsonObject message = choices.get(0).getAsJsonObject()
-                                .getAsJsonObject("message");
+                        JsonObject choice = choices.get(0).getAsJsonObject();
+                        JsonObject choiceError = choice.has("error") && choice.get("error").isJsonObject()
+                                ? choice.getAsJsonObject("error") : null;
+                        if (root.has("error") && root.get("error").isJsonObject()) {
+                            JsonObject rootError = root.getAsJsonObject("error");
+                            throw new IOException("OpenRouter generation error: "
+                                    + shortMessage(rootError.has("message")
+                                        ? rootError.get("message").getAsString() : rootError.toString()));
+                        }
+                        if (choiceError != null) {
+                            throw new IOException("OpenRouter generation error: "
+                                    + shortMessage(choiceError.has("message")
+                                        ? choiceError.get("message").getAsString() : choiceError.toString()));
+                        }
+                        JsonObject message = choice.has("message") && choice.get("message").isJsonObject()
+                                ? choice.getAsJsonObject("message") : null;
+                        String finishReason = choice.has("finish_reason") && !choice.get("finish_reason").isJsonNull()
+                                ? choice.get("finish_reason").getAsString() : "unknown";
                         if (message == null || message.get("content") == null
                                 || message.get("content").isJsonNull()) {
-                            throw new IOException("OpenRouter returned an empty response");
+                            throw emptyResponseError(finishReason);
                         }
                         String responseText = message.get("content").getAsString();
                         if (responseText == null || responseText.isBlank()) {
-                            throw new IOException("OpenRouter returned an empty response");
+                            throw emptyResponseError(finishReason);
                         }
                         String cleaned = stripCodeFence(responseText.trim());
                         JsonObject parsed = JsonParser.parseString(cleaned).getAsJsonObject();
@@ -113,6 +133,16 @@ public final class AiOpenRouterClient {
                         + "{\"detections\":[]}. Не добавляй пояснений.",
                 "Проверка соединения. Верни ровно {\"detections\":[]} и ничего больше.")
                 .thenApply(ignored -> null);
+    }
+
+    private static IOException emptyResponseError(String finishReason) {
+        if ("length".equalsIgnoreCase(finishReason)) {
+            return new IOException("OpenRouter returned empty content (finish_reason=length): "
+                    + "the model likely used its output-token limit for reasoning; increase max_tokens "
+                    + "or use a model with shorter reasoning");
+        }
+        return new IOException("OpenRouter returned empty content (finish_reason="
+                + shortMessage(finishReason) + ")");
     }
 
     private static String shortMessage(String body) {

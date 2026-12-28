@@ -280,9 +280,10 @@ public final class AiModerationService {
     private static void runManualTestAttempt(String prompt, boolean masked, String model, Consumer<String> callback) {
         if (model == null || model.isBlank()) { finishManualTest("Модель не задана.", callback); return; }
         long started = System.currentTimeMillis();
-        // Manual tests use a smaller response budget and one provider attempt to avoid a second long wait.
+        // The masked-text prompt is larger and some models use output tokens for reasoning.
+        // Keep one provider attempt, but allow enough budget for a valid JSON classification.
         AiOpenRouterClient.complete(AiModerationSettings.getApiKey(), model,
-                systemPrompt(), prompt, 500, 25).whenComplete((response, error) -> {
+                systemPrompt(), prompt, 3000, 45).whenComplete((response, error) -> {
             long elapsed = System.currentTimeMillis() - started;
             AiModerationStats.recordResult(model, error == null, elapsed);
             Minecraft.getInstance().execute(() -> {
