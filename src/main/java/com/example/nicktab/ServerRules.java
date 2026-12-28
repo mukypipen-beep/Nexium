@@ -20,7 +20,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class ServerRules {
-    private static final String RULES_URL = "https://vexworld.ru/rules";
+    private static final String RULES_URL = "https://shop.vexworld.ru/rules";
 
     private static final long DAILY_REFRESH_INTERVAL = 24 * 60 * 60 * 1000L;
     private static final long RETRY_INTERVAL = 5 * 60 * 1000L;
