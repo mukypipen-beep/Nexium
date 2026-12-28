@@ -25,6 +25,12 @@ public final class AiOpenRouterClient {
 
     public static CompletableFuture<String> complete(
             String apiKey, String model, String systemPrompt, String userPrompt) {
+        return complete(apiKey, model, systemPrompt, userPrompt, 1400, 45);
+    }
+
+    public static CompletableFuture<String> complete(
+            String apiKey, String model, String systemPrompt, String userPrompt,
+            int maxTokens, int timeoutSeconds) {
         if (apiKey == null || apiKey.isBlank()) {
             return CompletableFuture.failedFuture(new IOException("API key is not configured"));
         }
@@ -35,7 +41,7 @@ public final class AiOpenRouterClient {
         JsonObject payload = new JsonObject();
         payload.addProperty("model", model);
         payload.addProperty("temperature", 0.1);
-        payload.addProperty("max_tokens", 1400);
+        payload.addProperty("max_tokens", Math.max(128, Math.min(1400, maxTokens)));
 
         JsonArray messages = new JsonArray();
         JsonObject system = new JsonObject();
@@ -54,7 +60,7 @@ public final class AiOpenRouterClient {
         payload.add("response_format", responseFormat);
 
         HttpRequest request = HttpRequest.newBuilder(CHAT_COMPLETIONS)
-                .timeout(Duration.ofSeconds(45))
+                .timeout(Duration.ofSeconds(Math.max(10, Math.min(60, timeoutSeconds))))
                 .header("Authorization", "Bearer " + apiKey.trim())
                 .header("Content-Type", "application/json")
                 .header("HTTP-Referer", "https://github.com/mukypipen-beep/Nexium")
