@@ -120,10 +120,10 @@ public final class AiModerationScreen extends Screen {
             }
             case 1 -> {
                 int row = 0;
-                groqField = providerField(left, y + row++ * 40, "Groq API key", AiModerationSettings.getGroqApiKey());
-                geminiField = providerField(left, y + row++ * 40, "Gemini API key", AiModerationSettings.getGeminiApiKey());
-                cloudflareTokenField = providerField(left, y + row++ * 40, "Cloudflare API token", AiModerationSettings.getCloudflareApiToken());
-                cloudflareAccountField = new EditBox(font, left, y + row++ * 40, wide, 20,
+                groqField = providerField(left, y + row++ * 40 + 12, "Groq API key", AiModerationSettings.getGroqApiKey());
+                geminiField = providerField(left, y + row++ * 40 + 12, "Gemini API key", AiModerationSettings.getGeminiApiKey());
+                cloudflareTokenField = providerField(left, y + row++ * 40 + 12, "Cloudflare API token", AiModerationSettings.getCloudflareApiToken());
+                cloudflareAccountField = new EditBox(font, left, y + row++ * 40 + 12, wide, 20,
                         Component.literal("Cloudflare Account ID"));
                 cloudflareAccountField.setMaxLength(128);
                 cloudflareAccountField.setValue(AiModerationSettings.getCloudflareAccountId());
