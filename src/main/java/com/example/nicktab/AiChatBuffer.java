@@ -34,6 +34,23 @@ public final class AiChatBuffer {
         return List.copyOf(result);
     }
 
+    /** Returns recent chat messages authored by one exact player nickname. */
+    public static synchronized List<Entry> forPlayer(String playerName, int minutes, int limit) {
+        if (playerName == null || playerName.isBlank() || limit <= 0) return List.of();
+        long cutoff = System.currentTimeMillis() - Math.max(1, Math.min(15, minutes)) * 60_000L;
+        List<Entry> result = new ArrayList<>();
+        for (Entry entry : ENTRIES) {
+            if (entry.timestamp() >= cutoff && entry.playerName() != null
+                    && entry.playerName().equalsIgnoreCase(playerName)) {
+                result.add(entry);
+            }
+        }
+        if (result.size() > limit) {
+            return List.copyOf(result.subList(result.size() - limit, result.size()));
+        }
+        return List.copyOf(result);
+    }
+
     public static String render(List<Entry> entries, int maxCharacters) {
         if (entries == null || entries.isEmpty()) return "(предыдущих сообщений в буфере нет)";
         int limit = Math.max(1000, maxCharacters);
