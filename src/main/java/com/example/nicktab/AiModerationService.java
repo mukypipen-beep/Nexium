@@ -230,6 +230,7 @@ public final class AiModerationService {
         AiOpenRouterClient.complete(AiModerationSettings.getApiKey(), model,
                 diagnosticSystemPrompt(rule), diagnosticUserPrompt(rule)).whenComplete((response, error) -> {
             AiModerationStats.recordResult(model, error == null, System.currentTimeMillis() - started);
+            if (isFreeDailyLimitError(error)) applyFreeDailyLimitCooldown(error);
             Minecraft.getInstance().execute(() -> {
                 String failure = error == null ? validateDiagnosticResponse(response, rule) : errorName(error);
                 if (failure == null) {
