@@ -14,7 +14,7 @@ public final class Notifier {
     /** Called from any thread after a clipboard operation completes. */
     public static void show(String text) {
         message = text == null ? "" : text;
-        visibleUntil = System.currentTimeMillis() + 2_200L;
+        visibleUntil = System.currentTimeMillis() + 3_000L;
     }
 
     /** Draws a temporary notification directly above the hotbar. */

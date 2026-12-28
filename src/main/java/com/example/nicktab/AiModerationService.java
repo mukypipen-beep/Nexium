@@ -32,12 +32,16 @@ public final class AiModerationService {
                                   boolean maskedEvidence, boolean maskContextSupported) {}
     private static final Pattern MASKED_WORD_PATTERN = Pattern.compile(
             "(?U)(?<![\\p{L}\\p{N}_])([\\p{L}\\p{N}])(\\*{2,})([\\p{L}\\p{N}])(?![\\p{L}\\p{N}_])");
+    private static final Set<String> LOCAL_INSULT_STEMS = Set.of(
+            "дурак", "идиот", "дебил", "урод", "туп", "лох",
+            "idiot", "moron", "stupid", "loser");
 
     private static final Deque<Task> PENDING_ANALYSIS = new ArrayDeque<>();
     private static final Map<String, AiDetection> UNRESOLVED = new LinkedHashMap<>();
     private static final List<AiDetection> WAITING = new ArrayList<>();
-    private static final int MAX_ANALYSIS_BATCH = 8;
-    private static final long MIN_REQUEST_INTERVAL_MS = 3_200L;
+    private static final int MAX_ANALYSIS_BATCH = 4;
+    // Short batching window: do not wait several seconds before starting cloud analysis.
+    private static final long MIN_REQUEST_INTERVAL_MS = 250L;
 
     private static volatile AiDetection active;
     private static volatile boolean requestRunning;
@@ -70,6 +74,12 @@ public final class AiModerationService {
         AiChatBuffer.Entry entry = AiChatBuffer.add(
                 parsed.nickname(), parsed.uuid() == null ? "" : parsed.uuid().toString(),
                 pseudonym, parsed.message());
+
+        String localSignal = preliminaryLocalSignal(entry);
+        if (localSignal != null) {
+            Notifier.show("NEXIUM: " + compact(parsed.nickname(), 16) + " — "
+                    + localSignal + "; ИИ проверяет контекст.");
+        }
 
         synchronized (PENDING_ANALYSIS) {
             if (PENDING_ANALYSIS.size() >= 180) PENDING_ANALYSIS.removeFirst();
@@ -519,8 +529,8 @@ public final class AiModerationService {
         prompt.append("АКТУАЛЬНЫЕ ПРАВИЛА:\n");
         for (ServerRules.RuleInfo info : ServerRules.allRuleInfo()) {
             prompt.append(info.number()).append(" | ")
-                    .append(info.description()).append(" | наказание: ")
-                    .append(info.penalty().isBlank() ? "не указано" : info.penalty())
+                    .append(compact(info.description(), 260)).append(" | наказание: ")
+                    .append(compact(info.penalty().isBlank() ? "не указано" : info.penalty(), 100))
                     .append(" | тип: ").append(info.kind());
             String durationPolicy = ServerRules.durationPrompt(info);
             if (!durationPolicy.isBlank()) {
@@ -532,8 +542,9 @@ public final class AiModerationService {
         AiChatBuffer.Entry first = batch.get(0);
         List<AiChatBuffer.Entry> context = AiChatBuffer.before(
                 first.id(), AiModerationSettings.getContextMinutes());
-        prompt.append("\nКОНТЕКСТ ПЕРЕД ПРОВЕРЯЕМЫМИ СООБЩЕНИЯМИ:\n")
-                .append(AiChatBuffer.render(context, 12_000));
+        if (context.size() > 12) context = context.subList(context.size() - 12, context.size());
+        prompt.append("\nПОСЛЕДНИЙ КОНТЕКСТ ПЕРЕД СООБЩЕНИЯМИ:\n")
+                .append(AiChatBuffer.render(context, 3_500));
         appendMaskedContextHints(prompt, context);
 
         List<AiExperienceStore.Example> examples = selectExamples(batch);
@@ -546,14 +557,14 @@ public final class AiModerationService {
                     prompt.append(example.accepted() ? "ПОДТВЕРЖДЁННЫЙ ПРИМЕР" : "ОТКЛОНЁННЫЙ ПРИМЕР")
                             .append(" | версия: ").append(example.rulesVersion())
                             .append(" | пункты: ").append(String.join("+", example.ruleNumbers()))
-                            .append(" | текст: ").append(example.message())
-                            .append(" | контекст: ").append(compact(example.context(), 700))
+                            .append(" | текст: ").append(compact(example.message(), 280))
+                            .append(" | контекст: ").append(compact(example.context(), 260))
                             .append('\n');
                 } else {
                     prompt.append("ИСТОРИЧЕСКИЙ КОНТЕКСТ (не использовать старую классификацию или наказание)")
                             .append(" | версия: ").append(example.rulesVersion())
-                            .append(" | текст: ").append(example.message())
-                            .append(" | контекст: ").append(compact(example.context(), 700))
+                            .append(" | текст: ").append(compact(example.message(), 280))
+                            .append(" | контекст: ").append(compact(example.context(), 260))
                             .append('\n');
                 }
             }
@@ -569,6 +580,64 @@ public final class AiModerationService {
             prompt.append('\n');
         }
         return prompt.toString();
+    }
+
+    /**
+     * Fast local triage only. It can display a temporary "checking" notice, but
+     * never creates a violation card, writes to the journal, or issues punishment.
+     */
+    private static String preliminaryLocalSignal(AiChatBuffer.Entry entry) {
+        String message = entry.message() == null ? "" : entry.message().trim();
+        if (message.isEmpty()) return null;
+        if (containsMaskedWord(message)) return "маска фильтра";
+
+        for (String token : message.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
+            if (token.length() < 3) continue;
+            for (String stem : LOCAL_INSULT_STEMS) {
+                if (token.startsWith(stem)) return "возможная грубая лексика";
+            }
+        }
+
+        int letters = 0;
+        int uppercase = 0;
+        for (int i = 0; i < message.length(); i++) {
+            char c = message.charAt(i);
+            if (Character.isLetter(c)) {
+                letters++;
+                if (Character.isUpperCase(c)) uppercase++;
+            }
+        }
+        if (letters >= 10 && uppercase >= Math.ceil(letters * 0.85)) {
+            return "чрезмерный CAPS";
+        }
+
+        String normalized = message.toLowerCase(Locale.ROOT)
+                .replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+        if (normalized.isEmpty()) return null;
+        long repeatedSameMessage = 0L;
+        long recentFromSamePlayer = 0L;
+        long now = entry.timestamp();
+        for (AiChatBuffer.Entry previous : AiChatBuffer.before(entry.id(), 1)) {
+            if (now - previous.timestamp() > 10_000L || !samePlayer(entry, previous)) continue;
+            recentFromSamePlayer++;
+            String previousNormalized = previous.message().toLowerCase(Locale.ROOT)
+                    .replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+            if (normalized.equals(previousNormalized)) repeatedSameMessage++;
+        }
+        if (repeatedSameMessage >= 2) return "повтор сообщения";
+        if (recentFromSamePlayer >= 4) return "возможный флуд";
+        return null;
+    }
+
+    private static boolean samePlayer(AiChatBuffer.Entry left, AiChatBuffer.Entry right) {
+        String leftUuid = left.playerUuid();
+        String rightUuid = right.playerUuid();
+        if (leftUuid != null && !leftUuid.isBlank()
+                && rightUuid != null && !rightUuid.isBlank()) {
+            return leftUuid.equalsIgnoreCase(rightUuid);
+        }
+        return left.playerName() != null && right.playerName() != null
+                && left.playerName().equalsIgnoreCase(right.playerName());
     }
 
     private static boolean containsMaskedWord(String message) {
@@ -617,7 +686,7 @@ public final class AiModerationService {
                     entry.message(), candidates, 5)) {
                 String key = example.timestamp() + ":" + example.accepted() + ":" + example.pseudonym();
                 merged.putIfAbsent(key, example);
-                if (merged.size() >= 5) return List.copyOf(merged.values());
+                if (merged.size() >= 2) return List.copyOf(merged.values());
             }
         }
         return List.copyOf(merged.values());
