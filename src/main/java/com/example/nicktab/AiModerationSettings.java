@@ -24,6 +24,7 @@ public final class AiModerationSettings {
             .resolve("nicktab").resolve("ai-moderation.properties");
     private static volatile boolean enabled = false;
     private static volatile boolean autoMuteEnabled = false;
+    private static volatile boolean autoMuteExplicitlyConfigured = false;
     private static volatile Confidence minimumConfidence = Confidence.MEDIUM;
     private static volatile int contextMinutes = 5;
     private static volatile int notificationSeconds = 15;
@@ -42,7 +43,11 @@ public final class AiModerationSettings {
     public static boolean isEnabled() { return enabled; }
     public static void setEnabled(boolean value) { enabled = value; save(); }
     public static boolean isAutoMuteEnabled() { return autoMuteEnabled; }
-    public static void setAutoMuteEnabled(boolean value) { autoMuteEnabled = value; save(); }
+    public static void setAutoMuteEnabled(boolean value) {
+        autoMuteEnabled = value;
+        autoMuteExplicitlyConfigured = true;
+        save();
+    }
     public static Confidence getMinimumConfidence() { return minimumConfidence; }
     public static void setMinimumConfidence(Confidence value) {
         minimumConfidence = value == null ? Confidence.MEDIUM : value; save();
@@ -100,7 +105,9 @@ public final class AiModerationSettings {
         try (var reader = Files.newBufferedReader(FILE, StandardCharsets.UTF_8)) {
             props.load(reader);
             enabled = Boolean.parseBoolean(props.getProperty("enabled", "false"));
-            autoMuteEnabled = Boolean.parseBoolean(props.getProperty("auto_mute_enabled", "false"));
+            autoMuteExplicitlyConfigured = Boolean.parseBoolean(props.getProperty("auto_mute_opt_in", "false"));
+            autoMuteEnabled = autoMuteExplicitlyConfigured
+                    && Boolean.parseBoolean(props.getProperty("auto_mute_enabled", "false"));
             minimumConfidence = Confidence.from(props.getProperty("minimum_confidence"), Confidence.MEDIUM);
             contextMinutes = clamp(readInt(props, "context_minutes", 5), 1, 15);
             notificationSeconds = clamp(readInt(props, "notification_seconds", 15), 5, 60);
@@ -139,6 +146,7 @@ public final class AiModerationSettings {
             }
             props.setProperty("enabled", Boolean.toString(enabled));
             props.setProperty("auto_mute_enabled", Boolean.toString(autoMuteEnabled));
+            props.setProperty("auto_mute_opt_in", Boolean.toString(autoMuteExplicitlyConfigured));
             props.setProperty("minimum_confidence", minimumConfidence.name());
             props.setProperty("context_minutes", Integer.toString(contextMinutes));
             props.setProperty("notification_seconds", Integer.toString(notificationSeconds));
