@@ -38,10 +38,6 @@ public final class Notifier {
     /** Draws temporary notices and a separate error banner in the upper-right corner. */
     public static void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         String current = message;
-        if (current.isEmpty() || System.currentTimeMillis() > visibleUntil) {
-            return;
-        }
-
         Minecraft mc = Minecraft.getInstance();
         if (!current.isEmpty() && System.currentTimeMillis() <= visibleUntil) {
             int x = (graphics.guiWidth() - mc.font.width(current)) / 2;
