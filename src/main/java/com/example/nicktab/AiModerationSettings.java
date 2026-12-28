@@ -23,7 +23,7 @@ public final class AiModerationSettings {
     private static final Path FILE = FabricLoader.getInstance().getConfigDir()
             .resolve("nicktab").resolve("ai-moderation.properties");
     private static volatile boolean enabled = false;
-    private static volatile boolean autoMuteEnabled = true;
+    private static volatile boolean autoMuteEnabled = false;
     private static volatile Confidence minimumConfidence = Confidence.MEDIUM;
     private static volatile int contextMinutes = 5;
     private static volatile int notificationSeconds = 15;
@@ -100,7 +100,7 @@ public final class AiModerationSettings {
         try (var reader = Files.newBufferedReader(FILE, StandardCharsets.UTF_8)) {
             props.load(reader);
             enabled = Boolean.parseBoolean(props.getProperty("enabled", "false"));
-            autoMuteEnabled = Boolean.parseBoolean(props.getProperty("auto_mute_enabled", "true"));
+            autoMuteEnabled = Boolean.parseBoolean(props.getProperty("auto_mute_enabled", "false"));
             minimumConfidence = Confidence.from(props.getProperty("minimum_confidence"), Confidence.MEDIUM);
             contextMinutes = clamp(readInt(props, "context_minutes", 5), 1, 15);
             notificationSeconds = clamp(readInt(props, "notification_seconds", 15), 5, 60);
