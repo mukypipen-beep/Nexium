@@ -1052,6 +1052,15 @@ public final class AiModerationService {
 
     private static void processScreenshotRetries(long now) {
         for (AiDetection detection : UNRESOLVED.values()) {
+            // Recover the PNG from disk if Minecraft skips the synthetic mixin callback.
+            if (detection.captureAttempts() > 0) {
+                List<java.nio.file.Path> completed = AiScreenshotCapture.findCompletedScreenshots(
+                        detection.id(), detection.captureAttempts());
+                if (!completed.isEmpty()) {
+                    for (java.nio.file.Path path : completed) detection.addScreenshot(path);
+                    continue;
+                }
+            }
             if (detection.capturePending() && detection.captureTimedOut(now)) {
                 AiScreenshotCapture.cancelAttempt(detection.id(), detection.captureAttempts());
                 detection.failCaptureAttempt(now);
