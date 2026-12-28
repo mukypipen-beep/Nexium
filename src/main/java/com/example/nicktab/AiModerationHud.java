@@ -106,7 +106,7 @@ public final class AiModerationHud {
             case MEDIUM -> "Средняя";
             case HIGH -> "Высокая";
         };
-        graphics.text(mc.font, "Уверенность: " + confidence, left, cy, muted, shadow);
+        graphics.text(mc.font, "Уверенность:", left, cy, muted, shadow);
         int confidenceColor = switch (detection.confidence()) {
             case LOW -> 0xFFE06B72;
             case MEDIUM -> 0xFFE5B45B;
@@ -131,7 +131,7 @@ public final class AiModerationHud {
         rejectRect = new Rect(left, cy, buttonW, BUTTON_HEIGHT);
         graphics.fill(rejectRect.x(), rejectRect.y(),
                 rejectRect.x() + rejectRect.w(), rejectRect.y() + rejectRect.h(), 0xFF963D46);
-        drawCentered(graphics, mc, "Закрыть / ИИ ошибся", rejectRect, 0xFFFFFFFF);
+        drawCentered(graphics, mc, "ИИ ошибся", rejectRect, 0xFFFFFFFF);
 
         cy += BUTTON_HEIGHT + 5;
         String queue = "Ещё обнаружений в очереди: " + AiModerationService.waitingCount();
