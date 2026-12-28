@@ -25,7 +25,7 @@ public final class AiOpenRouterClient {
 
     public static CompletableFuture<String> complete(
             String apiKey, String model, String systemPrompt, String userPrompt) {
-        return complete(apiKey, model, systemPrompt, userPrompt, 1400, 45);
+        return complete(apiKey, model, systemPrompt, userPrompt, 600, 15);
     }
 
     public static CompletableFuture<String> complete(
