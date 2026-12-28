@@ -18,14 +18,14 @@ public final class AiOpenRouterClient {
     private static final URI CHAT_COMPLETIONS =
             URI.create("https://openrouter.ai/api/v1/chat/completions");
     private static final HttpClient CLIENT = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(12))
+            .connectTimeout(Duration.ofSeconds(5))
             .build();
 
     private AiOpenRouterClient() {}
 
     public static CompletableFuture<String> complete(
             String apiKey, String model, String systemPrompt, String userPrompt) {
-        return complete(apiKey, model, systemPrompt, userPrompt, 600, 15);
+        return complete(apiKey, model, systemPrompt, userPrompt, 500, 8);
     }
 
     public static CompletableFuture<String> complete(
@@ -64,7 +64,7 @@ public final class AiOpenRouterClient {
         }
 
         HttpRequest request = HttpRequest.newBuilder(CHAT_COMPLETIONS)
-                .timeout(Duration.ofSeconds(Math.max(10, Math.min(60, timeoutSeconds))))
+                .timeout(Duration.ofSeconds(Math.max(6, Math.min(30, timeoutSeconds))))
                 .header("Authorization", "Bearer " + apiKey.trim())
                 .header("Content-Type", "application/json")
                 .header("HTTP-Referer", "https://github.com/mukypipen-beep/Nexium")
