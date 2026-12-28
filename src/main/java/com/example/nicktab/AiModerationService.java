@@ -1179,6 +1179,7 @@ public final class AiModerationService {
         if (current == null) return;
         if (AiModerationSettings.isAutoMuteEnabled()
                 && current.confidence() == AiModerationSettings.Confidence.HIGH
+                && !current.hasManualOnlyRules()
                 && current.canConfirm()) {
             tryAutomaticMute(current);
             if (active != current) return;
@@ -1222,7 +1223,7 @@ public final class AiModerationService {
             PunishLog.recordFromCommand(command);
             Evidence.onAiModerationCommand(command, saved);
             String duration = detection.totalMuteMinutes() + " мин.";
-            Notifier.show("Автоматический мут: " + detection.nickname()
+            Notifier.show("Команда на мут отправлена: " + detection.nickname()
                     + " · " + duration + " · правила " + String.join("+", detection.muteRuleNumbers()));
             addJournal(detection, "AUTO_MUTE_COMMAND_SENT", saved);
             removeResolved(detection);
