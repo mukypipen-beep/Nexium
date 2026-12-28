@@ -20,6 +20,8 @@ public final class AiDetection {
     private long lastViolationAt;
     private String rulesVersion;
     private AiModerationSettings.Confidence confidence;
+    private boolean maskedEvidence;
+    private boolean maskContextSupported = true;
     private final LinkedHashSet<String> ruleNumbers = new LinkedHashSet<>();
     private final Map<String, String> muteDurations = new LinkedHashMap<>();
     private final LinkedHashSet<String> missingMuteDurationRules = new LinkedHashSet<>();
@@ -38,7 +40,8 @@ public final class AiDetection {
     AiDetection(String id, String nickname, String pseudonym, UUID playerUuid,
                 String message, String context, String rulesVersion,
                 AiModerationSettings.Confidence confidence,
-                List<String> rules, Map<String, String> durations) {
+                List<String> rules, Map<String, String> durations,
+                boolean maskedEvidence, boolean maskContextSupported) {
         this.id = id;
         this.nickname = nickname;
         this.pseudonym = pseudonym;
@@ -49,6 +52,8 @@ public final class AiDetection {
         this.lastViolationAt = createdAt;
         this.rulesVersion = rulesVersion == null ? "" : rulesVersion;
         this.confidence = confidence == null ? AiModerationSettings.Confidence.LOW : confidence;
+        this.maskedEvidence = maskedEvidence;
+        this.maskContextSupported = !maskedEvidence || maskContextSupported;
         this.remainingNanos = AiModerationSettings.getNotificationSeconds() * 1_000_000_000L;
         this.messages.add(message);
         if (context != null && !context.isBlank()) this.contextSnapshots.add(context);
@@ -67,6 +72,8 @@ public final class AiDetection {
     public long lastViolationAt() { return lastViolationAt; }
     public String rulesVersion() { return rulesVersion; }
     public AiModerationSettings.Confidence confidence() { return confidence; }
+    public boolean hasMaskedEvidence() { return maskedEvidence; }
+    public boolean maskContextSupported() { return maskContextSupported; }
     public List<String> ruleNumbers() { return List.copyOf(ruleNumbers); }
     public Map<String, String> muteDurations() { return Map.copyOf(muteDurations); }
     public List<String> messages() { return List.copyOf(messages); }
@@ -147,7 +154,14 @@ public final class AiDetection {
 
     synchronized void addRelated(String message, String context, String version,
                                  AiModerationSettings.Confidence nextConfidence,
-                                 List<String> rules, Map<String, String> durations) {
+                                 List<String> rules, Map<String, String> durations,
+                                 boolean incomingMaskedEvidence, boolean incomingMaskContextSupported) {
+        if (incomingMaskedEvidence) {
+            maskContextSupported = maskedEvidence
+                    ? maskContextSupported && incomingMaskContextSupported
+                    : incomingMaskContextSupported;
+            maskedEvidence = true;
+        }
         if (message != null && !message.isBlank()) {
             latestMessage = message;
             messages.add(message);
