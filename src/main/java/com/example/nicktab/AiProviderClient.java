@@ -16,14 +16,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
-import java.util.concurrent.atomic.AtomicInteger;
 
-/** Automatic multi-provider client. Each request tries configured providers in rotating order. */
+/** Automatic multi-provider client. Uses a stable provider priority and fails over only on errors. */
 public final class AiProviderClient {
     private record Provider(String name, String model, String key, String accountId) {}
     private static final HttpClient CLIENT = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(6)).build();
-    private static final AtomicInteger ROTATION = new AtomicInteger();
     private AiProviderClient() {}
 
     public static CompletableFuture<String> complete(
@@ -37,10 +35,10 @@ public final class AiProviderClient {
         List<Provider> providers = configuredProviders();
         if (providers.isEmpty()) return CompletableFuture.failedFuture(
                 new IOException("Не настроен ни один API: добавь ключ Groq, Gemini или Cloudflare."));
-        int start = Math.floorMod(ROTATION.getAndIncrement(), providers.size());
-        List<Provider> ordered = new ArrayList<>();
-        for (int i = 0; i < providers.size(); i++) ordered.add(providers.get((start + i) % providers.size()));
-        return tryProvider(ordered, 0, systemPrompt, userPrompt, maxTokens, timeoutSeconds, new ArrayList<>());
+        // Keep the same model for successful requests. Rotating providers between
+        // messages caused different models to classify identical text differently.
+        // Fail over to the next provider only when the preferred one is unavailable.
+        return tryProvider(providers, 0, systemPrompt, userPrompt, maxTokens, timeoutSeconds, new ArrayList<>());
     }
 
     public static CompletableFuture<Void> testConnection() {
@@ -143,9 +141,13 @@ public final class AiProviderClient {
         JsonObject content = new JsonObject(); content.addProperty("role", "user");
         JsonArray parts = new JsonArray(); JsonObject part = new JsonObject(); part.addProperty("text", user);
         parts.add(part); content.add("parts", parts); contents.add(content); payload.add("contents", contents);
-        JsonObject generation = new JsonObject(); generation.addProperty("temperature", 0.1);
+        JsonObject generation = new JsonObject();
         generation.addProperty("maxOutputTokens", Math.max(128, Math.min(4096, maxTokens)));
         generation.addProperty("responseMimeType", "application/json");
+        generation.addProperty("seed", 42);
+        JsonObject thinking = new JsonObject();
+        thinking.addProperty("thinkingLevel", "MINIMAL");
+        generation.add("thinkingConfig", thinking);
         payload.add("generationConfig", generation);
         String url = "https://generativelanguage.googleapis.com/v1beta/models/"
                 + p.model() + ":generateContent?key=" + encode(p.key());
