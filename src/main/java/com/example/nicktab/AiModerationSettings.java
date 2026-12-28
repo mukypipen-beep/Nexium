@@ -34,8 +34,8 @@ public final class AiModerationSettings {
     private static volatile int notificationSeconds = 15;
     private static volatile int mergeWindowSeconds = 120;
     private static volatile String apiKey = "";
-    private static volatile String primaryModel = "google/gemma-4-31b-it:free";
-    private static volatile String fallbackModel = "openrouter/free";
+    private static volatile String primaryModel = "google/gemma-4-26b-a4b-it:free";
+    private static volatile String fallbackModel = "nvidia/nemotron-3.5-lightning:free";
     private static volatile String muteCommandTemplate = "/tempmute {player} {time} {reason}";
 
     static {
@@ -128,8 +128,16 @@ public final class AiModerationSettings {
             notificationSeconds = clamp(readInt(props, "notification_seconds", 15), 5, 60);
             mergeWindowSeconds = clamp(readInt(props, "merge_window_seconds", 120), 30, 600);
             apiKey = props.getProperty("openrouter_api_key", "").trim();
-            primaryModel = safeModel(props.getProperty("primary_model"), "google/gemma-4-31b-it:free");
-            fallbackModel = safeModel(props.getProperty("fallback_model"), "openrouter/free");
+            primaryModel = safeModel(props.getProperty("primary_model"), "google/gemma-4-26b-a4b-it:free");
+            fallbackModel = safeModel(props.getProperty("fallback_model"), "nvidia/nemotron-3.5-lightning:free");
+            // Upgrade only the previous built-in defaults; preserve models explicitly chosen by the user.
+            if (primaryModel.equals("google/gemma-4-31b-it:free")
+                    || primaryModel.equals("openrouter/free")) {
+                primaryModel = "google/gemma-4-26b-a4b-it:free";
+            }
+            if (fallbackModel.equals("openrouter/free")) {
+                fallbackModel = "nvidia/nemotron-3.5-lightning:free";
+            }
             String template = props.getProperty("mute_command_template",
                     "/tempmute {player} {time} {reason}");
             if (template.startsWith("/") && template.toLowerCase(Locale.ROOT).startsWith("/tempmute ")
