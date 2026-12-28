@@ -298,6 +298,7 @@ public final class AiModerationService {
     private static void finishDiagnostic(String result, Consumer<String> callback) {
         diagnosticRunning = false;
         status = result.startsWith("Тест AI пройден") ? "Активна" : result;
+        if (!result.startsWith("Тест AI пройден")) Notifier.showError(result);
         callback.accept(result);
     }
 
@@ -423,6 +424,9 @@ public final class AiModerationService {
     private static void finishManualTest(String result, Consumer<String> callback) {
         diagnosticRunning = false;
         status = "Ручная проверка завершена";
+        if (result.startsWith("Не удалось") || result.startsWith("Ошибка") || result.startsWith("Модель не задана")) {
+            Notifier.showError(result);
+        }
         callback.accept(result);
     }
 
@@ -800,7 +804,7 @@ public final class AiModerationService {
             status = "Ошибка анализа: " + errorName(error);
             lastPipelineNote = "Ошибка облачного анализа: " + compact(errorName(error), 140);
             System.err.println("[Nexium AI] Analysis request failed: " + errorName(error));
-            Notifier.show("NEXIUM: ошибка AI — " + compact(errorName(error), 90));
+            Notifier.showError("Ошибка AI: " + compact(errorName(error), 140));
             return;
         }
         try {
@@ -870,7 +874,7 @@ public final class AiModerationService {
             status = "Ошибка разбора ответа ИИ; повторная попытка поставлена в очередь";
             lastPipelineNote = "Ошибка разбора ответа AI: " + compact(parseError.getMessage(), 120);
             System.err.println("[Nexium] Invalid AI moderation response: " + parseError.getMessage());
-            Notifier.show("NEXIUM: не удалось разобрать ответ AI");
+            Notifier.showError("Не удалось разобрать ответ AI: " + compact(parseError.getMessage(), 130));
         }
     }
 
@@ -1029,7 +1033,7 @@ public final class AiModerationService {
         try {
             saved = AiScreenshotCapture.saveConfirmed(id, detection.screenshots());
         } catch (Exception error) {
-            Notifier.show("Не удалось сохранить скриншот.");
+            Notifier.showError("Не удалось сохранить скриншот.");
             return;
         }
         if (saved.isEmpty()) {
@@ -1066,12 +1070,12 @@ public final class AiModerationService {
                     statusText = "COMMAND_SENT";
                 } catch (Throwable error) {
                     statusText = "COMMAND_SEND_FAILED";
-                    Notifier.show("Не удалось отправить команду через клиент.");
+                    Notifier.showError("Не удалось отправить команду через клиент.");
                     System.err.println("[Nexium] AI tempmute dispatch failed: " + error);
                 }
             } else {
                 statusText = "COMMAND_NOT_SENT";
-                Notifier.show("Нет активного соединения с сервером.");
+                Notifier.showError("Нет активного соединения с сервером.");
             }
         }
 
@@ -1222,6 +1226,7 @@ public final class AiModerationService {
                     if (generation != sessionGeneration) return;
                     rulesRecheckRunning = false;
                     status = "Не удалось перепроверить очередь по новым правилам";
+                    Notifier.showError(status);
                 });
                 return;
             }
@@ -1235,6 +1240,7 @@ public final class AiModerationService {
                     if (fallbackError != null) {
                         rulesRecheckRunning = false;
                         status = "Не удалось перепроверить очередь по новым правилам";
+                        Notifier.showError(status);
                     } else {
                         applyRuleRecheck(detections, version, fallbackResponse, generation);
                     }
@@ -1313,7 +1319,8 @@ public final class AiModerationService {
             lastRulesVersion = version;
             status = "Очередь перепроверена по обновлённым правилам";
         } catch (RuntimeException error) {
-            status = "Ошибка перепроверки правил";
+            status = "Ошибка перепроверки правил: " + compact(error.getMessage(), 100);
+            Notifier.showError(status);
         } finally {
             rulesRecheckRunning = false;
         }
