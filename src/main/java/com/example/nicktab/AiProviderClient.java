@@ -55,7 +55,7 @@ public final class AiProviderClient {
             list.add(new Provider("Groq", "openai/gpt-oss-safeguard-20b",
                     AiModerationSettings.getGroqApiKey(), ""));
         if (!AiModerationSettings.getGeminiApiKey().isBlank())
-            list.add(new Provider("Gemini", "gemini-2.5-flash",
+            list.add(new Provider("Gemini", "gemini-3.5-flash-lite",
                     AiModerationSettings.getGeminiApiKey(), ""));
         if (!AiModerationSettings.getCloudflareApiToken().isBlank()
                 && !AiModerationSettings.getCloudflareAccountId().isBlank())
