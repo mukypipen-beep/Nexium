@@ -49,6 +49,15 @@ public final class AiModerationService {
     private static volatile boolean diagnosticRunning;
     private static final String DIAGNOSTIC_TRIGGER = "nexium_trigger_test";
     private static volatile String status = "Отключена";
+    private static volatile long incomingChatComponents;
+    private static volatile long parsedChatComponents;
+    private static volatile long rejectedChatComponents;
+    private static volatile long queuedChatMessages;
+    private static volatile long cloudAnalysisRequests;
+    private static volatile long cloudAnalysisSuccesses;
+    private static volatile long cloudDetections;
+    private static volatile String lastPipelineNote = "Сообщения ещё не поступали";
+    private static volatile String lastChatSource = "нет";
     private static volatile long lastRequestAt;
     private static volatile long lastRulesCheckAt;
     private static volatile long lastRulesRecheckAttempt;
@@ -59,16 +68,46 @@ public final class AiModerationService {
     private AiModerationService() {}
 
     public static void onPlayerMessage(net.minecraft.network.chat.Component component) {
-        if (!AiModerationSettings.isEnabled()) return;
+        onPlayerMessage(component, "player-chat");
+    }
 
-        AiChatMessageParser.Parsed parsed = AiChatMessageParser.parse(component);
-        if (parsed == null || parsed.message().isBlank()) return;
+    public static void onPlayerMessage(net.minecraft.network.chat.Component component, String source) {
+        incomingChatComponents++;
+        lastChatSource = source == null ? "unknown" : source;
+
+        if (!AiModerationSettings.isEnabled()) {
+            lastPipelineNote = "Сообщение получено, но ИИ-модерация выключена";
+            return;
+        }
+
+        AiChatMessageParser.Parsed parsed;
+        try {
+            parsed = AiChatMessageParser.parse(component);
+        } catch (RuntimeException parseError) {
+            rejectedChatComponents++;
+            lastPipelineNote = "Ошибка парсера чата: " + parseError.getClass().getSimpleName();
+            System.err.println("[Nexium AI] Chat parse error (" + lastChatSource + "): " + parseError);
+            return;
+        }
+        if (parsed == null || parsed.message().isBlank()) {
+            rejectedChatComponents++;
+            String raw = component == null ? "" : component.getString();
+            lastPipelineNote = "Получено " + lastChatSource
+                    + ", но не распознаны ник/формат. Длина строки: " + raw.length();
+            return;
+        }
+
+        parsedChatComponents++;
+        lastPipelineNote = "Распознано сообщение " + parsed.nickname() + " через " + lastChatSource;
 
         if (DIAGNOSTIC_TRIGGER.equalsIgnoreCase(parsed.message().trim())) {
             runDiagnosticTest(Notifier::show);
             return;
         }
-        if (!ServerRules.isAvailable()) return;
+        if (!ServerRules.isAvailable()) {
+            lastPipelineNote = "Игрок распознан, но правила сервера недоступны";
+            return;
+        }
 
         String pseudonym = AiPseudonymStore.pseudonym(parsed.uuid());
         AiChatBuffer.Entry entry = AiChatBuffer.add(
@@ -79,12 +118,32 @@ public final class AiModerationService {
         if (localSignal != null) {
             Notifier.show("NEXIUM: " + compact(parsed.nickname(), 16) + " — "
                     + localSignal + "; ИИ проверяет контекст.");
+            lastPipelineNote = "Локальный сигнал: " + localSignal + "; поставлено в AI-очередь";
+        } else {
+            lastPipelineNote = "Сообщение игрока поставлено в AI-очередь";
         }
 
         synchronized (PENDING_ANALYSIS) {
             if (PENDING_ANALYSIS.size() >= 180) PENDING_ANALYSIS.removeFirst();
             PENDING_ANALYSIS.addLast(new Task(entry, 0));
+            queuedChatMessages++;
         }
+    }
+
+    public static String debugStatus() {
+        int pending;
+        synchronized (PENDING_ANALYSIS) {
+            pending = PENDING_ANALYSIS.size();
+        }
+        return "Чат: получено " + incomingChatComponents
+                + ", распознано " + parsedChatComponents
+                + ", не распознано " + rejectedChatComponents
+                + ", в очереди " + pending
+                + ", AI-запросов " + cloudAnalysisRequests
+                + ", успешных " + cloudAnalysisSuccesses
+                + ", обнаружений " + cloudDetections
+                + ". Источник: " + lastChatSource
+                + ". Последнее: " + compact(lastPipelineNote, 130);
     }
 
     public static void tick() {
@@ -174,7 +233,8 @@ public final class AiModerationService {
                 String failure = error == null ? validateDiagnosticResponse(response, rule) : errorName(error);
                 if (failure == null) {
                     finishDiagnostic("Тест AI пройден: JSON принят, правило " + rule.number()
-                            + " найдено в индексе сервера. Наказаний и записей нарушений не создано.", callback);
+                            + " найдено в индексе сервера. Наказаний и записей нарушений не создано. "
+                            + debugStatus(), callback);
                     return;
                 }
 
@@ -428,6 +488,8 @@ public final class AiModerationService {
         }
 
         requestRunning = true;
+        cloudAnalysisRequests++;
+        lastPipelineNote = "AI анализирует " + batch.size() + " сообщений";
         lastRequestAt = now;
         String model = AiModerationSettings.getPrimaryModel();
         List<AiChatBuffer.Entry> entries = batch.stream().map(Task::entry).toList();
@@ -736,6 +798,9 @@ public final class AiModerationService {
         if (error != null || response == null) {
             requeue(tasks);
             status = "Ошибка анализа: " + errorName(error);
+            lastPipelineNote = "Ошибка облачного анализа: " + compact(errorName(error), 140);
+            System.err.println("[Nexium AI] Analysis request failed: " + errorName(error));
+            Notifier.show("NEXIUM: ошибка AI — " + compact(errorName(error), 90));
             return;
         }
         try {
@@ -794,11 +859,18 @@ public final class AiModerationService {
                         classification.rules(), classification.confidence(), classification.durations(),
                         classification.maskedEvidence(), classification.maskContextSupported());
             }
+            cloudAnalysisSuccesses++;
+            cloudDetections += parsed.size();
+            lastPipelineNote = parsed.isEmpty()
+                    ? "AI проверил " + batch.size() + " сообщений: нарушений не обнаружено"
+                    : "AI обнаружил " + parsed.size() + " возможных нарушений из " + batch.size() + " сообщений";
             status = "Активна";
         } catch (RuntimeException parseError) {
             requeue(tasks);
             status = "Ошибка разбора ответа ИИ; повторная попытка поставлена в очередь";
+            lastPipelineNote = "Ошибка разбора ответа AI: " + compact(parseError.getMessage(), 120);
             System.err.println("[Nexium] Invalid AI moderation response: " + parseError.getMessage());
+            Notifier.show("NEXIUM: не удалось разобрать ответ AI");
         }
     }
 
