@@ -41,7 +41,7 @@ public final class AiModerationService {
     private static final List<AiDetection> WAITING = new ArrayList<>();
     private static final int MAX_ANALYSIS_BATCH = 8;
     // Short batching window: do not wait several seconds before starting cloud analysis.
-    private static final long MIN_REQUEST_INTERVAL_MS = 3_100L;
+    private static final long MIN_REQUEST_INTERVAL_MS = 700L;
 
     private static volatile AiDetection active;
     private static volatile boolean requestRunning;
@@ -473,7 +473,7 @@ public final class AiModerationService {
         if (requestRunning || rulesRecheckRunning || diagnosticRunning || now - lastRequestAt < MIN_REQUEST_INTERVAL_MS) return;
         if (!ServerRules.isAvailable() || !AiModerationSettings.hasApiKey()) return;
         if (AiModerationStats.dailyRequests() >= AiModerationStats.dailyRequestLimit()) {
-            status = "Достигнут дневной лимит бесплатного API; очередь сохранена до следующего дня";
+            status = "Ожидание доступности анализа; очередь сохранена";
             return;
         }
 
