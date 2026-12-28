@@ -133,7 +133,7 @@ public final class AiModerationScreen extends Screen {
                 addButton(left, y, wide, "Сохранить API-подключения", () -> saveProviders());
                 y += 26;
                 addButton(left, y, wide,
-                        connectionTestRunning ? "Проверка провайдеров..." : "Проверить все подключённые API",
+                        connectionTestRunning ? "Проверка провайдеров..." : "Проверить API с автопереключением",
                         () -> testProviders());
                 y += 26;
                 addRenderableWidget(Button.builder(Component.literal(showKeys ? "Скрыть ключи" : "Показать ключи"), button -> {
