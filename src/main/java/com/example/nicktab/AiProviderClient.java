@@ -163,7 +163,7 @@ public final class AiProviderClient {
         JsonObject u = new JsonObject(); u.addProperty("role", "user"); u.addProperty("content", user); messages.add(u);
         payload.add("messages", messages); payload.addProperty("max_tokens", Math.max(128, Math.min(4096, maxTokens)));
         String url = "https://api.cloudflare.com/client/v4/accounts/" + encode(p.accountId())
-                + "/ai/run/" + encode(p.model());
+                + "/ai/run/" + p.model();
         return HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofSeconds(Math.max(8, Math.min(40, timeout))))
                 .header("Authorization", "Bearer " + p.key())
