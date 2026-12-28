@@ -354,7 +354,7 @@ public final class AiModerationService {
         // The masked-text prompt is larger and some models use output tokens for reasoning.
         // Keep one provider attempt, but allow enough budget for a valid JSON classification.
         AiOpenRouterClient.complete(AiModerationSettings.getApiKey(), model,
-                systemPrompt(), prompt, 700, 15).whenComplete((response, error) -> {
+                systemPrompt(), prompt, 600, 8).whenComplete((response, error) -> {
             long elapsed = System.currentTimeMillis() - started;
             AiModerationStats.recordResult(model, error == null, elapsed);
             Minecraft.getInstance().execute(() -> {
