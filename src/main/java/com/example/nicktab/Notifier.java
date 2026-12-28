@@ -4,7 +4,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
+import java.util.ArrayList;
+import java.util.List;
+
+/** Wrapped in-game notifications sized to the Nexium panel width. */
 public final class Notifier {
+    private static final int PANEL_WIDTH = 480;
     private static volatile String message = "";
     private static volatile long visibleUntil;
     private static volatile String errorMessage = "";
@@ -14,13 +19,11 @@ public final class Notifier {
     private Notifier() {
     }
 
-    /** Called from any thread after a clipboard operation completes. */
     public static void show(String text) {
-        message = text == null ? "" : text;
+        message = text == null ? "" : text.replaceAll("\\s+", " ").trim();
         visibleUntil = System.currentTimeMillis() + 3_000L;
     }
 
-    /** Displays a failure in the upper-right corner, independently from ordinary notices. */
     public static void showError(String text) {
         String next = text == null ? "Неизвестная ошибка" : text.replaceAll("\\s+", " ").trim();
         if (next.isEmpty()) next = "Неизвестная ошибка";
@@ -29,55 +32,91 @@ public final class Notifier {
             errorVisibleUntil = now + 8_000L;
             return;
         }
-        errorMessage = next.length() > 180 ? next.substring(0, 177) + "..." : next;
+        errorMessage = next.length() > 500 ? next.substring(0, 497) + "..." : next;
         errorVisibleUntil = now + 8_000L;
         lastErrorAt = now;
         System.err.println("[Nexium] " + errorMessage);
     }
 
-    /** Draws temporary notices and a separate error banner in the upper-right corner. */
     public static void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
-        String current = message;
         Minecraft mc = Minecraft.getInstance();
-        if (!current.isEmpty() && System.currentTimeMillis() <= visibleUntil) {
-            int x = (graphics.guiWidth() - mc.font.width(current)) / 2;
-            int y = graphics.guiHeight() - 52;
-            graphics.text(mc.font, current, x, y, 0xFFFFFFFF, true);
-        }
+        int maxWidth = Math.min(PANEL_WIDTH, graphics.guiWidth() - 20);
+        if (maxWidth < 140) return;
 
         String failure = errorMessage;
-        if (failure.isEmpty() || System.currentTimeMillis() > errorVisibleUntil) return;
-        int maxWidth = Math.min(360, graphics.guiWidth() - 20);
-        if (maxWidth < 120) return;
-        int textWidth = maxWidth - 20;
-        java.util.List<String> lines = new java.util.ArrayList<>();
-        StringBuilder line = new StringBuilder();
-        for (String word : failure.split("\\s+")) {
-            String candidate = line.isEmpty() ? word : line + " " + word;
-            if (mc.font.width(candidate) <= textWidth) {
-                line.setLength(0);
-                line.append(candidate);
-            } else {
-                if (!line.isEmpty()) lines.add(line.toString());
-                line.setLength(0);
-                line.append(word);
-                if (lines.size() >= 2) break;
-            }
+        if (!failure.isEmpty() && System.currentTimeMillis() <= errorVisibleUntil) {
+            drawBanner(graphics, mc, failure, maxWidth, true);
         }
-        if (lines.size() < 3 && !line.isEmpty()) lines.add(line.toString());
-        if (lines.isEmpty()) lines.add(failure);
-        while (lines.size() > 3) lines.remove(lines.size() - 1);
-        int boxWidth = Math.min(maxWidth, lines.stream().mapToInt(mc.font::width).max().orElse(0) + 20);
-        int boxHeight = 12 + lines.size() * (mc.font.lineHeight + 2);
-        int x = graphics.guiWidth() - boxWidth - 10;
-        int y = 10;
-        graphics.fill(x, y, x + boxWidth, y + boxHeight, 0xEE641F28);
-        graphics.fill(x, y, x + 3, y + boxHeight, 0xFFFF5964);
-        graphics.text(mc.font, "NEXIUM: ОШИБКА", x + 10, y + 6, 0xFFFFFFFF, true);
-        int lineY = y + 8 + mc.font.lineHeight;
-        for (String value : lines) {
-            graphics.text(mc.font, value, x + 10, lineY, 0xFFFFE5E7, true);
+
+        String current = message;
+        if (!current.isEmpty() && System.currentTimeMillis() <= visibleUntil) {
+            drawBanner(graphics, mc, current, maxWidth, false);
+        }
+    }
+
+    private static void drawBanner(GuiGraphicsExtractor graphics, Minecraft mc,
+                                   String value, int maxWidth, boolean error) {
+        List<String> lines = wrap(mc, value, maxWidth - 24, 4);
+        int boxWidth = maxWidth;
+        int boxHeight = 12 + mc.font.lineHeight + 5
+                + lines.size() * (mc.font.lineHeight + 2) + 8;
+        int x = (graphics.guiWidth() - boxWidth) / 2;
+        int y = error ? 10 : graphics.guiHeight() - boxHeight - 38;
+        int background = error ? 0xEE641F28 : 0xEE202A36;
+        int accent = error ? 0xFFFF5964 : 0xFF59A6D8;
+        graphics.fill(x, y, x + boxWidth, y + boxHeight, background);
+        graphics.fill(x, y, x + 3, y + boxHeight, accent);
+        String title = error ? "NEXIUM: ОШИБКА" : "NEXIUM";
+        graphics.text(mc.font, title, x + 12, y + 6, 0xFFFFFFFF, true);
+        int lineY = y + 8 + mc.font.lineHeight + 4;
+        for (String line : lines) {
+            graphics.text(mc.font, line, x + 12, lineY,
+                    error ? 0xFFFFE5E7 : 0xFFFFFFFF, true);
             lineY += mc.font.lineHeight + 2;
         }
+    }
+
+    private static List<String> wrap(Minecraft mc, String value, int maxWidth, int maxLines) {
+        List<String> lines = new ArrayList<>();
+        if (value == null || value.isBlank()) return List.of("—");
+        StringBuilder line = new StringBuilder();
+        for (String word : value.split("\\s+")) {
+            String candidate = line.isEmpty() ? word : line + " " + word;
+            if (mc.font.width(candidate) <= maxWidth) {
+                line.setLength(0);
+                line.append(candidate);
+                continue;
+            }
+            if (!line.isEmpty()) lines.add(line.toString());
+            line.setLength(0);
+            if (mc.font.width(word) <= maxWidth) {
+                line.append(word);
+            } else {
+                StringBuilder fragment = new StringBuilder();
+                for (int i = 0; i < word.length(); i++) {
+                    String next = fragment.toString() + word.charAt(i);
+                    if (mc.font.width(next) > maxWidth && !fragment.isEmpty()) {
+                        lines.add(fragment.toString());
+                        fragment.setLength(0);
+                        if (lines.size() >= maxLines) break;
+                    }
+                    fragment.append(word.charAt(i));
+                }
+                if (lines.size() < maxLines && !fragment.isEmpty()) line.append(fragment);
+            }
+            if (lines.size() >= maxLines) break;
+        }
+        if (lines.size() < maxLines && !line.isEmpty()) lines.add(line.toString());
+        if (lines.isEmpty()) lines.add("—");
+        if (lines.size() > maxLines) lines.subList(maxLines, lines.size()).clear();
+        if (lines.size() == maxLines) {
+            int lastIndex = maxLines - 1;
+            String last = lines.get(lastIndex);
+            while (!last.isEmpty() && mc.font.width(last + "…") > maxWidth) {
+                last = last.substring(0, last.length() - 1);
+            }
+            lines.set(lastIndex, last + "…");
+        }
+        return List.copyOf(lines);
     }
 }
