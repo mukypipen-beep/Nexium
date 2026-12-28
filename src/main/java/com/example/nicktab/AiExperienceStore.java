@@ -25,8 +25,22 @@ public final class AiExperienceStore {
             String message,
             String context,
             List<String> ruleNumbers,
-            String muteDuration
+            String muteDuration,
+            String source
     ) {
+        public Example(long timestamp, boolean accepted, String confidence,
+                       String rulesVersion, String pseudonym, String message,
+                       String context, List<String> ruleNumbers, String muteDuration) {
+            this(timestamp, accepted, confidence, rulesVersion, pseudonym, message,
+                    context, ruleNumbers, muteDuration,
+                    accepted ? "AI_CONFIRMED" : "AI_REJECTED");
+        }
+
+        public Example {
+            source = source == null || source.isBlank()
+                    ? (accepted ? "AI_CONFIRMED" : "AI_REJECTED") : source;
+            ruleNumbers = ruleNumbers == null ? List.of() : List.copyOf(ruleNumbers);
+        }
     }
 
     private static final Path FILE = FabricLoader.getInstance().getConfigDir()
@@ -56,12 +70,14 @@ public final class AiExperienceStore {
 
     public static synchronized int acceptedCount() {
         loadIfNeeded();
-        return (int) EXAMPLES.stream().filter(Example::accepted).count();
+        return (int) EXAMPLES.stream()
+                .filter(example -> "AI_CONFIRMED".equals(example.source())).count();
     }
 
     public static synchronized int rejectedCount() {
         loadIfNeeded();
-        return (int) EXAMPLES.stream().filter(example -> !example.accepted()).count();
+        return (int) EXAMPLES.stream()
+                .filter(example -> "AI_REJECTED".equals(example.source())).count();
     }
 
     public static synchronized void clear() {
@@ -105,7 +121,7 @@ public final class AiExperienceStore {
     }
 
     private static String uniqueKey(Example example) {
-        return example.timestamp() + "|" + example.accepted() + "|"
+        return example.timestamp() + "|" + example.source() + "|"
                 + example.pseudonym() + "|" + example.message();
     }
 
@@ -196,19 +212,23 @@ public final class AiExperienceStore {
                 + enc(e.message()) + "|"
                 + enc(e.context()) + "|"
                 + enc(String.join("+", e.ruleNumbers())) + "|"
-                + enc(e.muteDuration());
+                + enc(e.muteDuration()) + "|"
+                + enc(e.source());
     }
 
     private static Example decodeLine(String line) {
         try {
             String[] f = line.split("\\|", -1);
-            if (f.length != 9) return null;
+            if (f.length != 9 && f.length != 10) return null;
             String ruleValue = dec(f[7]);
             List<String> rules = ruleValue.isBlank()
                     ? List.of() : List.of(ruleValue.split("\\+"));
-            return new Example(Long.parseLong(f[0]), "1".equals(f[1]),
+            boolean accepted = "1".equals(f[1]);
+            String source = f.length == 10 ? dec(f[9])
+                    : accepted ? "AI_CONFIRMED" : "AI_REJECTED";
+            return new Example(Long.parseLong(f[0]), accepted,
                     dec(f[2]), dec(f[3]), dec(f[4]), dec(f[5]), dec(f[6]),
-                    rules, dec(f[8]));
+                    rules, dec(f[8]), source);
         } catch (RuntimeException ignored) {
             return null;
         }
