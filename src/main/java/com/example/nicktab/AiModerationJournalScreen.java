@@ -30,7 +30,7 @@ public final class AiModerationJournalScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = Math.min(660, Math.max(1, width - 24));
+        pw = Math.min(460, Math.max(1, width - 24));
         ph = Math.min(450, Math.max(1, height - 20));
         px = (width - pw) / 2;
         py = (height - ph) / 2;

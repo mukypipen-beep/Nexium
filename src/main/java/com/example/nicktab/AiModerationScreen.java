@@ -16,7 +16,7 @@ import java.util.Map;
 /** Dedicated settings and tools workspace for AI chat moderation. */
 public final class AiModerationScreen extends Screen {
     private static final String[] SECTIONS = {
-            "Основные", "Модели", "Обнаружение", "Опыт ИИ", "Статистика"
+            "Общие", "Модели", "Фильтр", "Тест", "Опыт", "Стат."
     };
 
     private final Screen parent;
@@ -30,6 +30,10 @@ public final class AiModerationScreen extends Screen {
     private EditBox fallbackModelField;
     private boolean connectionTestRunning;
     private boolean aiPipelineTestRunning;
+    private boolean manualTestRunning;
+    private String manualTestMessage = "";
+    private String manualTestResult = "";
+    private EditBox manualTestField;
 
     public AiModerationScreen(Screen parent) {
         super(Component.literal("Nexium - AI Moderation"));
@@ -38,7 +42,7 @@ public final class AiModerationScreen extends Screen {
 
     @Override
     protected void init() {
-        pw = Math.min(720, Math.max(1, width - 24));
+        pw = Math.min(480, Math.max(1, width - 24));
         ph = Math.min(460, Math.max(1, height - 20));
         px = (width - pw) / 2;
         py = (height - ph) / 2;
@@ -58,9 +62,10 @@ public final class AiModerationScreen extends Screen {
         apiKeyField = null;
         primaryModelField = null;
         fallbackModelField = null;
+        manualTestField = null;
 
-        int tabGap = 5;
-        int tabWidth = Math.max(1, (pw - 24 - tabGap * 4) / 5);
+        int tabGap = 4;
+        int tabWidth = Math.max(1, (pw - 24 - tabGap * 5) / 6);
         for (int i = 0; i < SECTIONS.length; i++) {
             final int tab = i;
             addButton(px + 12 + i * (tabWidth + tabGap), py + 43, tabWidth,
@@ -164,6 +169,17 @@ public final class AiModerationScreen extends Screen {
                         : status;
             }
             case 3 -> {
+                manualTestField = new EditBox(font, left, y, wide, 20, Component.literal("Тестовое сообщение"));
+                manualTestField.setMaxLength(500);
+                manualTestField.setValue(manualTestMessage);
+                addRenderableWidget(manualTestField);
+                y += 30;
+                addButton(left, y, wide, manualTestRunning ? "Проверка выполняется..." : "Проверить сообщение",
+                        () -> runManualMessageTest());
+                y += 31;
+                status = status.isBlank() ? "Проверка по правилам сервера. Без наказаний и записей." : status;
+            }
+            case 4 -> {
                 addButton(left, y, wide, "Экспортировать базу опыта",
                         () -> exportExperience());
                 y += 29;
@@ -178,7 +194,7 @@ public final class AiModerationScreen extends Screen {
                 addButton(left, y, wide, "Открыть папку данных ИИ",
                         () -> openFolder(FabricLoader.getInstance().getConfigDir().resolve("nicktab")));
             }
-            case 4 -> {
+            case 5 -> {
                 addButton(left, y, wide,
                         "Запросы OpenRouter сегодня · " + AiModerationStats.dailyRequests()
                                 + " / " + AiModerationStats.dailyRequestLimit(), () -> status = "Счётчик обновляется автоматически.");
@@ -206,6 +222,22 @@ public final class AiModerationScreen extends Screen {
                 () -> NexiumTabs.open(this, NexiumTabs.HOME));
     }
 
+
+    private void runManualMessageTest() {
+        if (manualTestRunning || manualTestField == null) return;
+        manualTestMessage = manualTestField.getValue().trim();
+        if (manualTestMessage.isBlank()) { status = "Введи сообщение для проверки."; rebuild(); return; }
+        manualTestRunning = true;
+        manualTestResult = "Отправляю сообщение на анализ...";
+        status = manualTestResult;
+        rebuild();
+        AiModerationService.testMessage(manualTestMessage, result -> {
+            manualTestRunning = false;
+            manualTestResult = result;
+            status = result;
+            if (Minecraft.getInstance().gui.screen() == this) rebuild();
+        });
+    }
 
     private void testAiPipeline() {
         if (aiPipelineTestRunning) return;
@@ -391,7 +423,10 @@ public final class AiModerationScreen extends Screen {
 
         int cardY = py + 70;
         UiTheme.drawCard(graphics, px + 12, cardY, pw - 24, ph - 110, false);
-        graphics.text(font, sectionDescription(), px + 24, cardY + 9, UiTheme.muted(), shadow);
+        graphics.text(font, clip(sectionDescription(), Math.max(12, (pw - 48) / 6)), px + 24, cardY + 9, UiTheme.muted(), shadow);
+        if (selectedSection == 3 && !manualTestResult.isBlank()) {
+            graphics.text(font, clip(manualTestResult, Math.max(12, (pw - 48) / 6)), px + 24, cardY + 34, UiTheme.accent(), shadow);
+        }
         if (!status.isBlank()) {
             graphics.text(font, status, px + 24, py + ph - 54,
                     status.startsWith("Не удалось") || status.startsWith("Импорт не")
@@ -407,7 +442,8 @@ public final class AiModerationScreen extends Screen {
             case 0 -> "Переключатели, полный тест AI и журнал обнаружений.";
             case 1 -> "OpenRouter API и выбор основной/резервной модели.";
             case 2 -> "Контекст, таймеры уведомлений и источник правил.";
-            case 3 -> "Общий опыт всех моделей. Подтверждения и ошибки хранятся локально.";
+            case 3 -> "Ручная проверка текста по правилам сервера без наказаний.";
+            case 4 -> "Общий опыт всех моделей. Подтверждения и ошибки хранятся локально.";
             default -> "Статистика запросов и качества каждой модели.";
         };
     }
