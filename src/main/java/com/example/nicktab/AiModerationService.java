@@ -561,6 +561,11 @@ public final class AiModerationService {
                 Ты — строгий классификатор нарушений правил чата Minecraft-сервера.
                 Анализируй смысл и контекст, а не отдельные слова. Учитывай адресата, цитирование,
                 жалобы, дружеский контекст, иронию, провокацию, намерение и обход фильтров.
+                Не пропускай прямые разговорные оскорбительные конструкции только из-за опечаток:
+                варианты «пошёл нах», «пошел нах», «пошол нах», «иди нах», «вали нах», «иди нахуй»
+                обычно являются грубым обращением, если направлены другому игроку. Проверяй адресность,
+                цитирование и контекст; локальная подсказка LOCAL_ABUSE_PHRASE_CANDIDATE требует
+                отдельной оценки по правилам сервера, но сама по себе не является готовым вердиктом.
                 Не делай исключений для должности или статуса автора. Не считай упоминание запретного
                 слова нарушением само по себе. Не выдумывай правила и не добавляй правила, которых
                 нет в предоставленном списке. Применяй одинаковые критерии ко всем сообщениям:
@@ -656,6 +661,10 @@ public final class AiModerationService {
                     .append(" text=").append(entry.message());
             String maskHints = maskedWordFeatures(entry.message());
             if (!maskHints.isBlank()) prompt.append(" | ").append(maskHints);
+            String abuseHint = directAbusePhraseHint(entry.message());
+            if (!abuseHint.isBlank()) prompt.append(" | LOCAL_ABUSE_PHRASE_CANDIDATE: ")
+                    .append(abuseHint)
+                    .append(" (проверь адресность и контекст; это подсказка, не автоматический вердикт)");
             prompt.append('\n');
         }
         return prompt.toString();
@@ -669,6 +678,7 @@ public final class AiModerationService {
         String message = entry.message() == null ? "" : entry.message().trim();
         if (message.isEmpty()) return null;
         if (containsMaskedWord(message)) return "маска фильтра";
+        if (!directAbusePhraseHint(message).isBlank()) return "возможное прямое оскорбление";
 
         for (String token : message.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
             if (token.length() < 3) continue;
@@ -706,6 +716,36 @@ public final class AiModerationService {
         if (repeatedSameMessage >= 2) return "повтор сообщения";
         if (recentFromSamePlayer >= 4) return "возможный флуд";
         return null;
+    }
+
+    /**
+     * Recognizes a small set of clear Russian abusive phrase patterns locally.
+     * This is evidence for the AI prompt only; it never creates a detection or punishment.
+     * Normalize ё/е and common typo пошол/пошёл to reduce spelling-based misses.
+     */
+    private static String directAbusePhraseHint(String message) {
+        if (message == null || message.isBlank()) return "";
+        String normalized = message.toLowerCase(Locale.ROOT)
+                .replace('ё', 'е')
+                .replaceAll("[^\\p{L}\\p{N}]+", " ")
+                .trim()
+                .replaceAll("\\s+", " ");
+        if (normalized.isEmpty()) return "";
+
+        // "пошёл нах" and common misspellings/transliterated variants.
+        if (Pattern.compile("(?U)(?:^|\\\\s)(?:пошел|пошол|пашол)\\\\s+(?:нах|нахуй|нахер)(?:$|\\\\s)")
+                .matcher(normalized).find()) {
+            return "пошёл нах (включая варианты написания пошол/пашол)";
+        }
+        if (Pattern.compile("(?U)(?:^|\\\\s)(?:иди|вали|шел|шёл)\\\\s+(?:нах|нахуй|нахер)(?:$|\\\\s)")
+                .matcher(normalized).find()) {
+            return "направленная грубая фраза с нах/нахуй/нахер";
+        }
+        if (Pattern.compile("(?U)(?:^|\\\\s)(?:нахуй|нахер)\\\\s+(?:иди|вали)(?:$|\\\\s)")
+                .matcher(normalized).find()) {
+            return "направленная грубая фраза с нахуй/нахер";
+        }
+        return "";
     }
 
     private static boolean samePlayer(AiChatBuffer.Entry left, AiChatBuffer.Entry right) {
