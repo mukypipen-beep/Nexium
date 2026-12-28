@@ -206,17 +206,17 @@ public final class AiModerationService {
 
     private static String diagnosticSystemPrompt(ServerRules.RuleInfo rule) {
         return "Ты выполняешь техническую диагностику Nexium. Верни только JSON-объект вида "
-                + "{\\"detections\\":[{\\"message_id\\":1,\\"rule_numbers\\":[\\\""
-                + rule.number() + "\\\"],\\"confidence\\":\\\"HIGH\\\","
-                + "\\"mute_durations\\":{}}]}. Это изолированный тест схемы: "
-                + "не анализируй реальных игроков, не добавляй другие правила и не меняй указанный номер.";
+                + "{\"detections\":[{\"message_id\":1,\"rule_numbers\":[\""
+                + rule.number() + "\"],\"confidence\":\"HIGH\",\"mute_durations\":{}}]}. "
+                + "Это изолированный тест схемы: не анализируй реальных игроков, "
+                + "не добавляй другие правила и не меняй указанный номер.";
     }
 
     private static String diagnosticUserPrompt(ServerRules.RuleInfo rule) {
         return "ТЕСТОВОЕ ПРАВИЛО ИЗ ЗАГРУЖЕННОГО ИНДЕКСА: номер="
                 + rule.number() + "; описание=" + compact(rule.description(), 500)
-                + ". Сформируй ровно один технический тестовый элемент с message_id=1 и rule_numbers=[\\""
-                + rule.number() + "\\"], confidence=HIGH, mute_durations={}. "
+                + ". Сформируй ровно один технический тестовый элемент с message_id=1 и rule_numbers=[\""
+                + rule.number() + "\"], confidence=HIGH, mute_durations={}. "
                 + "Это синтетический тест, не реальное нарушение. Верни только JSON.";
     }
 
