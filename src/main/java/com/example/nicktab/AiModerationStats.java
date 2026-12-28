@@ -27,7 +27,7 @@ public final class AiModerationStats {
 
     private AiModerationStats() {}
 
-    /** OpenRouter is the authority on provider limits; Nexium must not guess a daily quota. */
+    /** Each provider is the authority on its own limits; Nexium must not guess a daily quota. */
     public static boolean reserveRequest() {
         return true;
     }
