@@ -8,7 +8,6 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-import java.awt.Desktop;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -365,11 +364,19 @@ public final class AiModerationScreen extends Screen {
 
     private void openFolder(Path folder) {
         try {
-            Files.createDirectories(folder);
-            if (Desktop.isDesktopSupported()) Desktop.getDesktop().open(folder.toFile());
-            else status = "Открой папку вручную: " + folder;
+            Path target = folder.toAbsolutePath().normalize();
+            Files.createDirectories(target);
+            String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
+            if (os.contains("win")) {
+                new ProcessBuilder("explorer.exe", target.toString()).start();
+            } else if (java.awt.Desktop.isDesktopSupported()) {
+                java.awt.Desktop.getDesktop().open(target.toFile());
+            } else {
+                status = "Не удалось запустить файловый менеджер для: " + target;
+            }
         } catch (Exception error) {
-            status = "Не удалось открыть папку: " + folder;
+            status = "Не удалось открыть папку: " + folder.getFileName()
+                    + " (" + error.getClass().getSimpleName() + ")";
         }
     }
 
@@ -413,7 +420,10 @@ public final class AiModerationScreen extends Screen {
 
         int cardY = py + 70;
         UiTheme.drawCard(graphics, px + 12, cardY, pw - 24, ph - 110, false);
-        graphics.text(font, clip(sectionDescription(), Math.max(12, (pw - 48) / 6)), px + 24, cardY + 9, UiTheme.muted(), shadow);
+        if (selectedSection != 1) {
+            graphics.text(font, clip(sectionDescription(), Math.max(12, (pw - 48) / 6)),
+                    px + 24, cardY + 9, UiTheme.muted(), shadow);
+        }
         if (selectedSection == 1) {
             int labelX = px + 24;
             int labelY = contentY;
@@ -421,9 +431,6 @@ public final class AiModerationScreen extends Screen {
             graphics.text(font, "Gemini · aistudio.google.com/apikey", labelX, labelY + 40, UiTheme.text(), shadow);
             graphics.text(font, "Cloudflare · API Token", labelX, labelY + 80, UiTheme.text(), shadow);
             graphics.text(font, "Cloudflare · Account ID", labelX, labelY + 120, UiTheme.text(), shadow);
-        }
-        if (selectedSection == 3 && !manualTestResult.isBlank()) {
-            graphics.text(font, clip(manualTestResult, Math.max(12, (pw - 48) / 6)), px + 24, cardY + 34, UiTheme.accent(), shadow);
         }
         if (!status.isBlank()) {
             graphics.text(font, status, px + 24, py + ph - 54,
