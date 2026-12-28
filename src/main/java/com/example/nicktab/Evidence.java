@@ -99,6 +99,8 @@ public final class Evidence {
             try {
                 DiscordWebhook.sendText(webhook, text);
                 textSent = true;
+                // Store a manual punishment example only after its webhook report was sent.
+                AiModerationService.recordManualPunishmentReport(parsed);
             } catch (Exception error) {
                 System.err.println("[Nexium] Discord evidence text send failed: "
                         + error.getClass().getSimpleName());
