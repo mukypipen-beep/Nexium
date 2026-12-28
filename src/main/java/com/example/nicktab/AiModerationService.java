@@ -39,9 +39,9 @@ public final class AiModerationService {
     private static final Deque<Task> PENDING_ANALYSIS = new ArrayDeque<>();
     private static final Map<String, AiDetection> UNRESOLVED = new LinkedHashMap<>();
     private static final List<AiDetection> WAITING = new ArrayList<>();
-    private static final int MAX_ANALYSIS_BATCH = 4;
+    private static final int MAX_ANALYSIS_BATCH = 8;
     // Short batching window: do not wait several seconds before starting cloud analysis.
-    private static final long MIN_REQUEST_INTERVAL_MS = 250L;
+    private static final long MIN_REQUEST_INTERVAL_MS = 3_100L;
 
     private static volatile AiDetection active;
     private static volatile boolean requestRunning;
