@@ -398,7 +398,15 @@ public final class AiModerationScreen extends Screen {
 
         int cardY = py + 70;
         UiTheme.drawCard(graphics, px + 12, cardY, pw - 24, ph - 110, false);
-        graphics.text(font, clip(sectionDescription(), Math.max(12, (pw - 48) / 6)), px + 24, cardY + 9, UiTheme.muted(), shadow);\n        if (selectedSection == 1) {\n            int labelX = px + 24;\n            int labelY = contentY;\n            graphics.text(font, "Groq · console.groq.com/keys", labelX, labelY, UiTheme.text(), shadow);\n            graphics.text(font, "Gemini · aistudio.google.com/apikey", labelX, labelY + 40, UiTheme.text(), shadow);\n            graphics.text(font, "Cloudflare · API Token", labelX, labelY + 80, UiTheme.text(), shadow);\n            graphics.text(font, "Cloudflare · Account ID", labelX, labelY + 120, UiTheme.text(), shadow);\n        }
+        graphics.text(font, clip(sectionDescription(), Math.max(12, (pw - 48) / 6)), px + 24, cardY + 9, UiTheme.muted(), shadow);
+        if (selectedSection == 1) {
+            int labelX = px + 24;
+            int labelY = contentY;
+            graphics.text(font, "Groq · console.groq.com/keys", labelX, labelY, UiTheme.text(), shadow);
+            graphics.text(font, "Gemini · aistudio.google.com/apikey", labelX, labelY + 40, UiTheme.text(), shadow);
+            graphics.text(font, "Cloudflare · API Token", labelX, labelY + 80, UiTheme.text(), shadow);
+            graphics.text(font, "Cloudflare · Account ID", labelX, labelY + 120, UiTheme.text(), shadow);
+        }
         if (selectedSection == 3 && !manualTestResult.isBlank()) {
             graphics.text(font, clip(manualTestResult, Math.max(12, (pw - 48) / 6)), px + 24, cardY + 34, UiTheme.accent(), shadow);
         }
