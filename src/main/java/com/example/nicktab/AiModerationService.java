@@ -64,6 +64,7 @@ public final class AiModerationService {
     private static volatile String lastRulesVersion = "";
     private static volatile boolean wasEnabled;
     private static volatile long sessionGeneration;
+    private static volatile long freeDailyLimitUntil;
 
     private AiModerationService() {}
 
@@ -239,7 +240,8 @@ public final class AiModerationService {
                 }
 
                 String fallback = AiModerationSettings.getFallbackModel();
-                if (allowFallback && fallback != null && !fallback.isBlank()
+                if (allowFallback && !isFreeDailyLimitError(error)
+                        && fallback != null && !fallback.isBlank()
                         && !fallback.equals(model) && AiModerationStats.dailyRequests()
                         < AiModerationStats.dailyRequestLimit()) {
                     runDiagnosticAttempt(rule, fallback, false, callback);
@@ -471,6 +473,11 @@ public final class AiModerationService {
 
     private static void processAnalysisQueue(long now) {
         if (requestRunning || rulesRecheckRunning || diagnosticRunning || now - lastRequestAt < MIN_REQUEST_INTERVAL_MS) return;
+        if (freeDailyLimitUntil > now) {
+            status = "Бесплатная квота OpenRouter исчерпана; очередь сохранена до сброса лимита";
+            return;
+        }
+        if (freeDailyLimitUntil != 0L && freeDailyLimitUntil <= now) freeDailyLimitUntil = 0L;
         if (!ServerRules.isAvailable() || !AiModerationSettings.hasApiKey()) return;
         if (AiModerationStats.dailyRequests() >= AiModerationStats.dailyRequestLimit()) {
             status = "Ожидание доступности анализа; очередь сохранена";
@@ -510,8 +517,8 @@ public final class AiModerationService {
             }
 
             String fallback = AiModerationSettings.getFallbackModel();
-            if (fallback == null || fallback.isBlank() || fallback.equals(model)
-                    || !AiModerationStats.reserveRequest()) {
+            if (isFreeDailyLimitError(error) || fallback == null || fallback.isBlank()
+                    || fallback.equals(model) || !AiModerationStats.reserveRequest()) {
                 Minecraft.getInstance().execute(() -> finishAnalysis(batch, null, error, generation));
                 return;
             }
@@ -800,6 +807,14 @@ public final class AiModerationService {
         requestRunning = false;
         if (!AiModerationSettings.isEnabled()) return;
         if (error != null || response == null) {
+            if (isFreeDailyLimitError(error)) {
+                defer(tasks);
+                applyFreeDailyLimitCooldown(error);
+                status = "Бесплатная квота OpenRouter исчерпана; очередь сохранена до сброса лимита";
+                lastPipelineNote = status;
+                System.err.println("[Nexium AI] " + status);
+                return;
+            }
             requeue(tasks);
             status = "Ошибка анализа: " + errorName(error);
             lastPipelineNote = "Ошибка облачного анализа: " + compact(errorName(error), 140);
@@ -1220,12 +1235,17 @@ public final class AiModerationService {
                 return;
             }
             String fallback = AiModerationSettings.getFallbackModel();
-            if (fallback == null || fallback.isBlank() || fallback.equals(model)
-                    || !AiModerationStats.reserveRequest()) {
+            if (isFreeDailyLimitError(error) || fallback == null || fallback.isBlank()
+                    || fallback.equals(model) || !AiModerationStats.reserveRequest()) {
                 Minecraft.getInstance().execute(() -> {
                     if (generation != sessionGeneration) return;
                     rulesRecheckRunning = false;
-                    status = "Не удалось перепроверить очередь по новым правилам";
+                    if (isFreeDailyLimitError(error)) {
+                        applyFreeDailyLimitCooldown(error);
+                        status = "Бесплатная квота OpenRouter исчерпана; перепроверка отложена";
+                    } else {
+                        status = "Не удалось перепроверить очередь по новым правилам";
+                    }
                     Notifier.showError(status);
                 });
                 return;
@@ -1324,6 +1344,33 @@ public final class AiModerationService {
         } finally {
             rulesRecheckRunning = false;
         }
+    }
+
+    private static boolean isFreeDailyLimitError(Throwable error) {
+        return error != null && errorName(error).toLowerCase(Locale.ROOT).contains("free-models-per-day");
+    }
+
+    private static void applyFreeDailyLimitCooldown(Throwable error) {
+        String message = errorName(error);
+        long now = System.currentTimeMillis();
+        long until = 0L;
+        Matcher reset = Pattern.compile("(?i)X-RateLimit-Reset=([0-9]{10,13})").matcher(message);
+        if (reset.find()) {
+            try {
+                long value = Long.parseLong(reset.group(1));
+                until = value < 100_000_000_000L ? value * 1000L : value;
+            } catch (NumberFormatException ignored) {
+                until = 0L;
+            }
+        }
+        if (until <= now) {
+            Matcher retry = Pattern.compile("(?i)Retry-After=([0-9]{1,6})").matcher(message);
+            if (retry.find()) {
+                try { until = now + Long.parseLong(retry.group(1)) * 1000L; }
+                catch (NumberFormatException ignored) { until = 0L; }
+            }
+        }
+        freeDailyLimitUntil = until > now ? until : now + 24L * 60L * 60L * 1000L;
     }
 
     private static String errorName(Throwable error) {
