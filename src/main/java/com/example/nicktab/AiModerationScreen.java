@@ -7,8 +7,6 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Style;
-import net.minecraft.util.FormattedCharSequence;
 
 import java.awt.Desktop;
 import java.nio.file.Files;
@@ -32,6 +30,9 @@ public final class AiModerationScreen extends Screen {
     private EditBox cloudflareTokenField;
     private EditBox cloudflareAccountField;
     private boolean showKeys;
+    private String groqSecret = "";
+    private String geminiSecret = "";
+    private String cloudflareSecret = "";
     private boolean connectionTestRunning;
     private boolean aiPipelineTestRunning;
     private boolean manualTestRunning;
@@ -120,15 +121,17 @@ public final class AiModerationScreen extends Screen {
             }
             case 1 -> {
                 int row = 0;
-                groqField = providerField(left, y + row++ * 40 + 12, "Groq API key", AiModerationSettings.getGroqApiKey());
-                geminiField = providerField(left, y + row++ * 40 + 12, "Gemini API key", AiModerationSettings.getGeminiApiKey());
-                cloudflareTokenField = providerField(left, y + row++ * 40 + 12, "Cloudflare API token", AiModerationSettings.getCloudflareApiToken());
+                groqSecret = AiModerationSettings.getGroqApiKey();
+                groqField = providerField(left, y + row++ * 40 + 12, "Groq API key", showKeys ? groqSecret : maskKey(groqSecret));
+                geminiSecret = AiModerationSettings.getGeminiApiKey();
+                geminiField = providerField(left, y + row++ * 40 + 12, "Gemini API key", showKeys ? geminiSecret : maskKey(geminiSecret));
+                cloudflareSecret = AiModerationSettings.getCloudflareApiToken();
+                cloudflareTokenField = providerField(left, y + row++ * 40 + 12, "Cloudflare API token", showKeys ? cloudflareSecret : maskKey(cloudflareSecret));
                 cloudflareAccountField = new EditBox(font, left, y + row++ * 40 + 12, wide, 20,
                         Component.literal("Cloudflare Account ID"));
                 cloudflareAccountField.setMaxLength(128);
                 cloudflareAccountField.setValue(AiModerationSettings.getCloudflareAccountId());
                 addRenderableWidget(cloudflareAccountField);
-                applyKeyVisibility();
                 y += 4 * 40 + 2;
                 addButton(left, y, wide, "Сохранить API-подключения", () -> saveProviders());
                 y += 26;
@@ -137,8 +140,18 @@ public final class AiModerationScreen extends Screen {
                         () -> testProviders());
                 y += 26;
                 addRenderableWidget(Button.builder(Component.literal(showKeys ? "Скрыть ключи" : "Показать ключи"), button -> {
-                    showKeys = !showKeys;
-                    applyKeyVisibility();
+                    if (showKeys) {
+                        captureVisibleSecrets();
+                        showKeys = false;
+                        if (groqField != null) groqField.setValue(maskKey(groqSecret));
+                        if (geminiField != null) geminiField.setValue(maskKey(geminiSecret));
+                        if (cloudflareTokenField != null) cloudflareTokenField.setValue(maskKey(cloudflareSecret));
+                    } else {
+                        showKeys = true;
+                        if (groqField != null) groqField.setValue(groqSecret);
+                        if (geminiField != null) geminiField.setValue(geminiSecret);
+                        if (cloudflareTokenField != null) cloudflareTokenField.setValue(cloudflareSecret);
+                    }
                     button.setMessage(Component.literal(showKeys ? "Скрыть ключи" : "Показать ключи"));
                 }).bounds(left, y, wide, 20).build());
                 status = status.isBlank()
@@ -263,20 +276,22 @@ public final class AiModerationScreen extends Screen {
         return field;
     }
 
-    private void applyKeyVisibility() {
-        java.util.function.BiFunction<String, Integer, FormattedCharSequence> formatter = showKeys
-                ? (value, index) -> FormattedCharSequence.forward(value.substring(Math.min(index, value.length())), Style.EMPTY)
-                : (value, index) -> FormattedCharSequence.forward("•".repeat(Math.max(0, value.length() - index)), Style.EMPTY);
-        if (groqField != null) groqField.setFormatter(formatter);
-        if (geminiField != null) geminiField.setFormatter(formatter);
-        if (cloudflareTokenField != null) cloudflareTokenField.setFormatter(formatter);
+    private static String maskKey(String value) {
+        return value == null || value.isBlank() ? "" : "••••••••••••••••";
+    }
+
+    private void captureVisibleSecrets() {
+        if (groqField != null) groqSecret = groqField.getValue();
+        if (geminiField != null) geminiSecret = geminiField.getValue();
+        if (cloudflareTokenField != null) cloudflareSecret = cloudflareTokenField.getValue();
     }
 
     private boolean saveProviders() {
         if (groqField == null || geminiField == null || cloudflareTokenField == null || cloudflareAccountField == null)
             return false;
-        AiModerationSettings.setProviders(groqField.getValue(), geminiField.getValue(),
-                cloudflareTokenField.getValue(), cloudflareAccountField.getValue());
+        if (showKeys) captureVisibleSecrets();
+        AiModerationSettings.setProviders(groqSecret, geminiSecret,
+                cloudflareSecret, cloudflareAccountField.getValue());
         status = "API-настройки сохранены локально в config/nicktab.";
         return true;
     }
