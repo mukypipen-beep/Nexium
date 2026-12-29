@@ -579,6 +579,25 @@ public final class PunishLog {
         return count;
     }
 
+    /** Counts previous mute decisions for one exact rule number (rule 1.10 recidivism). */
+    public static synchronized int countMutesForRule(String nick, String ruleNumber) {
+        removeOwnNickFromJournal();
+        if (nick == null || nick.isBlank() || isOwnNick(nick)
+                || ruleNumber == null || !ruleNumber.matches("\\d+(?:\\.\\d+)+")) return 0;
+        List<Punishment> matched = new ArrayList<>();
+        for (Punishment event : EVENTS) {
+            if (!event.nick.equalsIgnoreCase(nick) || !isAfterWipe(event) || !event.isMute()
+                    || event.reason == null) continue;
+            boolean containsRule = Arrays.asList(event.reason.split("[^0-9.]+")).contains(ruleNumber);
+            if (!containsRule) continue;
+            boolean duplicate = matched.stream().anyMatch(previous ->
+                    previous.reason.equalsIgnoreCase(event.reason)
+                            && Math.abs(previous.timestamp - event.timestamp) <= 120_000L);
+            if (!duplicate) matched.add(event);
+        }
+        return matched.size();
+    }
+
     public static synchronized void reloadFromDisk() {
         PLAYERS.clear();
         EVENTS.clear();

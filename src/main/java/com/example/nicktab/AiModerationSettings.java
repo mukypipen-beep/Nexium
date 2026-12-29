@@ -29,6 +29,10 @@ public final class AiModerationSettings {
     private static volatile int contextMinutes = 5;
     private static volatile int notificationSeconds = 15;
     private static volatile int mergeWindowSeconds = 120;
+    private static volatile boolean ollamaEnabled = true;
+    private static volatile String ollamaEndpoint = "http://localhost:11434";
+    private static volatile String ollamaModel = "qwen3:4b";
+    private static volatile String cloudProviderOrder = "Gemini,Groq,Cloudflare";
     private static volatile String groqApiKey = "";
     private static volatile String geminiApiKey = "";
     private static volatile String cloudflareApiToken = "";
@@ -59,6 +63,34 @@ public final class AiModerationSettings {
     public static int getMergeWindowSeconds() { return mergeWindowSeconds; }
     public static void setMergeWindowSeconds(int value) { mergeWindowSeconds = clamp(value, 30, 600); save(); }
 
+    public static boolean isOllamaEnabled() { return ollamaEnabled; }
+    public static String getOllamaEndpoint() { return ollamaEndpoint; }
+    public static String getOllamaModel() { return ollamaModel; }
+    public static String getCloudProviderOrder() { return cloudProviderOrder; }
+
+    public static void setOllama(boolean enabled, String endpoint, String model) {
+        String nextEndpoint = clean(endpoint, 240);
+        String nextModel = clean(model, 120);
+        if (nextEndpoint.isBlank()) nextEndpoint = "http://localhost:11434";
+        if (nextModel.isBlank()) nextModel = "qwen3:4b";
+        if (!nextEndpoint.startsWith("http://") && !nextEndpoint.startsWith("https://")) return;
+        ollamaEnabled = enabled;
+        ollamaEndpoint = nextEndpoint.replaceAll("/+$", "");
+        ollamaModel = nextModel;
+        save();
+    }
+
+    public static void rotateCloudProviderOrder() {
+        String[] providers = cloudProviderOrder.split(",");
+        if (providers.length > 1) {
+            String first = providers[0];
+            System.arraycopy(providers, 1, providers, 0, providers.length - 1);
+            providers[providers.length - 1] = first;
+            cloudProviderOrder = String.join(",", providers);
+            save();
+        }
+    }
+
     public static String getGroqApiKey() { return groqApiKey; }
     public static String getGeminiApiKey() { return geminiApiKey; }
     public static String getCloudflareApiToken() { return cloudflareApiToken; }
@@ -73,7 +105,8 @@ public final class AiModerationSettings {
     }
 
     public static boolean hasApiKey() {
-        return !groqApiKey.isBlank() || !geminiApiKey.isBlank()
+        return (ollamaEnabled && !ollamaEndpoint.isBlank() && !ollamaModel.isBlank())
+                || !groqApiKey.isBlank() || !geminiApiKey.isBlank()
                 || (!cloudflareApiToken.isBlank() && !cloudflareAccountId.isBlank());
     }
 
@@ -112,6 +145,14 @@ public final class AiModerationSettings {
             contextMinutes = clamp(readInt(props, "context_minutes", 5), 1, 15);
             notificationSeconds = clamp(readInt(props, "notification_seconds", 15), 5, 60);
             mergeWindowSeconds = clamp(readInt(props, "merge_window_seconds", 120), 30, 600);
+            ollamaEnabled = Boolean.parseBoolean(props.getProperty("ollama_enabled", "true"));
+            ollamaEndpoint = clean(props.getProperty("ollama_endpoint", "http://localhost:11434"), 240)
+                    .replaceAll("/+$", "");
+            if (!ollamaEndpoint.startsWith("http://") && !ollamaEndpoint.startsWith("https://"))
+                ollamaEndpoint = "http://localhost:11434";
+            ollamaModel = safeModel(props.getProperty("ollama_model"), "qwen3:4b");
+            cloudProviderOrder = sanitizeCloudOrder(props.getProperty("cloud_provider_order",
+                    "Gemini,Groq,Cloudflare"));
             groqApiKey = props.getProperty("groq_api_key", "").trim();
             geminiApiKey = props.getProperty("gemini_api_key", "").trim();
             cloudflareApiToken = props.getProperty("cloudflare_api_token", "").trim();
@@ -126,6 +167,19 @@ public final class AiModerationSettings {
         } catch (IOException error) {
             System.err.println("[Nexium] Could not load AI moderation settings: " + error.getMessage());
         }
+    }
+
+    private static String sanitizeCloudOrder(String value) {
+        java.util.LinkedHashSet<String> allowed = new java.util.LinkedHashSet<>();
+        if (value != null) {
+            for (String item : value.split(",")) {
+                String normalized = item.trim();
+                if (java.util.Set.of("Gemini", "Groq", "Cloudflare").contains(normalized))
+                    allowed.add(normalized);
+            }
+        }
+        for (String provider : new String[] {"Gemini", "Groq", "Cloudflare"}) allowed.add(provider);
+        return String.join(",", allowed);
     }
 
     private static String safeModel(String value, String fallback) {
@@ -151,6 +205,10 @@ public final class AiModerationSettings {
             props.setProperty("context_minutes", Integer.toString(contextMinutes));
             props.setProperty("notification_seconds", Integer.toString(notificationSeconds));
             props.setProperty("merge_window_seconds", Integer.toString(mergeWindowSeconds));
+            props.setProperty("ollama_enabled", Boolean.toString(ollamaEnabled));
+            props.setProperty("ollama_endpoint", ollamaEndpoint);
+            props.setProperty("ollama_model", ollamaModel);
+            props.setProperty("cloud_provider_order", cloudProviderOrder);
             props.setProperty("groq_api_key", groqApiKey);
             props.setProperty("gemini_api_key", geminiApiKey);
             props.setProperty("cloudflare_api_token", cloudflareApiToken);

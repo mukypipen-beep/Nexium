@@ -111,7 +111,7 @@ public final class AiModerationHud {
         graphics.text(mc.font, fit(mc, "Правила: " + rules, textW), left, infoY, muted, shadow);
         if (detection.hasMuteRules()) {
             String duration = detection.muteDurationsComplete()
-                    ? formatDuration(detection.totalMuteMillis()) : "не опр.";
+                    ? formatDuration(AiModerationService.effectiveMuteMillis(detection)) : "не опр.";
             String detail = "Увер.: " + confidence + " · мут " + duration;
             graphics.text(mc.font, fit(mc, detail, textW), left, infoY + 9, confidenceColor, shadow);
         } else {

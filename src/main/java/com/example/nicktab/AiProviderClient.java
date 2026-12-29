@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
 public final class AiProviderClient {
     private record Provider(String name, String model, String key, String accountId) {}
     private static final HttpClient CLIENT = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(6)).build();
+            .connectTimeout(Duration.ofSeconds(5)).build();
     private record Cooldown(long until, String reason) {}
     private static final Map<String, Cooldown> COOLDOWNS = new ConcurrentHashMap<>();
     private static final Pattern RETRY_SECONDS = Pattern.compile("(?i)(?:try again in\\s+|retryDelay[^0-9]*)([0-9]+(?:\\.[0-9]+)?)\\s*s");
@@ -34,7 +34,7 @@ public final class AiProviderClient {
 
     public static CompletableFuture<String> complete(
             String ignoredKey, String ignoredModel, String systemPrompt, String userPrompt) {
-        return complete(ignoredKey, ignoredModel, systemPrompt, userPrompt, 450, 10);
+        return complete(ignoredKey, ignoredModel, systemPrompt, userPrompt, 450, 45);
     }
 
     public static CompletableFuture<String> complete(
@@ -42,26 +42,40 @@ public final class AiProviderClient {
             int maxTokens, int timeoutSeconds) {
         List<Provider> configured = configuredProviders();
         if (configured.isEmpty()) return CompletableFuture.failedFuture(
-                new IOException("Не настроен ни один API: добавь ключ Groq, Gemini или Cloudflare."));
-        List<Provider> providers = new ArrayList<>();
+                new IOException("Не настроены Ollama или резервные AI API."));
         List<String> errors = new ArrayList<>();
         long now = System.currentTimeMillis();
+        Provider local = configured.stream().filter(p -> p.name().equals("Ollama")).findFirst().orElse(null);
+        List<Provider> remote = new ArrayList<>();
         for (Provider provider : configured) {
+            if (provider.name().equals("Ollama")) continue;
             Cooldown cooldown = COOLDOWNS.get(provider.name());
             if (cooldown != null && cooldown.until() <= now) {
                 COOLDOWNS.remove(provider.name(), cooldown);
                 cooldown = null;
             }
-            if (cooldown == null) {
-                providers.add(provider);
-            } else {
-                errors.add(provider.name() + ": временно отключён на "
-                        + remaining(cooldown.until() - now) + " (" + cooldown.reason() + ")");
-            }
+            if (cooldown == null) remote.add(provider);
+            else errors.add(provider.name() + ": временно отключён на "
+                    + remaining(cooldown.until() - now) + " (" + cooldown.reason() + ")");
         }
-        if (providers.isEmpty()) return CompletableFuture.failedFuture(new IOException(
+
+        if (local != null) {
+            Cooldown cooldown = COOLDOWNS.get("Ollama");
+            if (cooldown != null && cooldown.until() <= now) {
+                COOLDOWNS.remove("Ollama", cooldown);
+                cooldown = null;
+            }
+            if (cooldown == null) {
+                return tryOllamaPrimary(local, remote, systemPrompt, userPrompt,
+                        maxTokens, timeoutSeconds, errors);
+            }
+            errors.add("Ollama: проверка повторится через "
+                    + remaining(cooldown.until() - now) + " (" + cooldown.reason() + ")");
+        }
+
+        if (remote.isEmpty()) return CompletableFuture.failedFuture(new IOException(
                 "Все настроенные AI-провайдеры временно недоступны: " + String.join(" | ", errors)));
-        return tryProvider(providers, 0, systemPrompt, userPrompt, maxTokens, timeoutSeconds, errors);
+        return tryProvider(remote, 0, systemPrompt, userPrompt, maxTokens, timeoutSeconds, errors);
     }
 
     public static CompletableFuture<Void> testConnection() {
@@ -72,18 +86,69 @@ public final class AiProviderClient {
 
     private static List<Provider> configuredProviders() {
         List<Provider> list = new ArrayList<>();
-        // Gemini is the primary moderation provider; Groq and Cloudflare are fallbacks.
-        if (!AiModerationSettings.getGeminiApiKey().isBlank())
-            list.add(new Provider("Gemini", "gemini-3.8-flash",
-                    AiModerationSettings.getGeminiApiKey(), ""));
-        if (!AiModerationSettings.getGroqApiKey().isBlank())
-            list.add(new Provider("Groq", "openai/gpt-oss-120b",
-                    AiModerationSettings.getGroqApiKey(), ""));
-        if (!AiModerationSettings.getCloudflareApiToken().isBlank()
-                && !AiModerationSettings.getCloudflareAccountId().isBlank())
-            list.add(new Provider("Cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-                    AiModerationSettings.getCloudflareApiToken(), AiModerationSettings.getCloudflareAccountId()));
+        if (AiModerationSettings.isOllamaEnabled()
+                && !AiModerationSettings.getOllamaEndpoint().isBlank()
+                && !AiModerationSettings.getOllamaModel().isBlank()) {
+            list.add(new Provider("Ollama", AiModerationSettings.getOllamaModel(),
+                    AiModerationSettings.getOllamaEndpoint(), ""));
+        }
+
+        for (String name : AiModerationSettings.getCloudProviderOrder().split(",")) {
+            switch (name.trim()) {
+                case "Gemini" -> {
+                    if (!AiModerationSettings.getGeminiApiKey().isBlank())
+                        list.add(new Provider("Gemini", "gemini-3.8-flash",
+                                AiModerationSettings.getGeminiApiKey(), ""));
+                }
+                case "Groq" -> {
+                    if (!AiModerationSettings.getGroqApiKey().isBlank())
+                        list.add(new Provider("Groq", "openai/gpt-oss-120b",
+                                AiModerationSettings.getGroqApiKey(), ""));
+                }
+                case "Cloudflare" -> {
+                    if (!AiModerationSettings.getCloudflareApiToken().isBlank()
+                            && !AiModerationSettings.getCloudflareAccountId().isBlank())
+                        list.add(new Provider("Cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+                                AiModerationSettings.getCloudflareApiToken(),
+                                AiModerationSettings.getCloudflareAccountId()));
+                }
+                default -> { }
+            }
+        }
         return list;
+    }
+
+    private static CompletableFuture<String> tryOllamaPrimary(Provider local, List<Provider> remote,
+            String systemPrompt, String userPrompt, int maxTokens, int timeoutSeconds, List<String> errors) {
+        long firstStarted = System.currentTimeMillis();
+        return send(local, systemPrompt, userPrompt, maxTokens, timeoutSeconds)
+                .handle((response, error) -> {
+                    AiModerationStats.recordResult(local.name() + "/" + local.model(),
+                            error == null, System.currentTimeMillis() - firstStarted);
+                    if (error == null) {
+                        COOLDOWNS.remove("Ollama");
+                        return CompletableFuture.completedFuture(response);
+                    }
+                    String firstError = shortError(error);
+                    long retryStarted = System.currentTimeMillis();
+                    return send(local, systemPrompt, userPrompt, maxTokens, timeoutSeconds)
+                            .handle((retryResponse, retryError) -> {
+                                AiModerationStats.recordResult(local.name() + "/" + local.model(),
+                                        retryError == null, System.currentTimeMillis() - retryStarted);
+                                if (retryError == null) {
+                                    COOLDOWNS.remove("Ollama");
+                                    return CompletableFuture.completedFuture(retryResponse);
+                                }
+                                String message = firstError + "; повтор: " + shortError(retryError);
+                                COOLDOWNS.put("Ollama", new Cooldown(
+                                        System.currentTimeMillis() + 5_000L, message));
+                                errors.add("Ollama: две попытки не удались: " + message);
+                                if (remote.isEmpty()) return CompletableFuture.<String>failedFuture(
+                                        new IOException("Ollama недоступна; резервные API не настроены: " + message));
+                                return tryProvider(remote, 0, systemPrompt, userPrompt,
+                                        maxTokens, timeoutSeconds, errors);
+                            }).thenCompose(future -> future);
+                }).thenCompose(future -> future);
     }
 
     private static CompletableFuture<String> tryProvider(List<Provider> providers, int index,
@@ -116,6 +181,7 @@ public final class AiProviderClient {
             String userPrompt, int maxTokens, int timeoutSeconds) {
         try {
             HttpRequest request = switch (provider.name()) {
+                case "Ollama" -> ollamaRequest(provider, systemPrompt, userPrompt, maxTokens, timeoutSeconds);
                 case "Groq" -> openAiRequest(
                         "https://api.groq.com/openai/v1/chat/completions", provider.key(),
                         provider.model(), systemPrompt, userPrompt, maxTokens, timeoutSeconds);
@@ -130,6 +196,7 @@ public final class AiProviderClient {
                                     + response.statusCode() + ": " + shortBody(response.body())));
                         try {
                             String text = switch (provider.name()) {
+                                case "Ollama" -> ollamaText(response.body());
                                 case "Groq" -> openAiText(response.body(), provider.name());
                                 case "Gemini" -> geminiText(response.body());
                                 case "Cloudflare" -> cloudflareText(response.body());
@@ -236,6 +303,43 @@ public final class AiProviderClient {
         if (seconds >= 3_600L) return (seconds / 3_600L) + " ч " + ((seconds % 3_600L) / 60L) + " мин";
         if (seconds >= 60L) return (seconds / 60L) + " мин";
         return seconds + " с";
+    }
+
+    private static HttpRequest ollamaRequest(Provider provider, String system, String user,
+            int maxTokens, int timeout) {
+        JsonObject payload = new JsonObject();
+        payload.addProperty("model", provider.model());
+        payload.addProperty("stream", false);
+        payload.addProperty("format", "json");
+        payload.addProperty("think", false);
+        JsonArray messages = new JsonArray();
+        JsonObject systemMessage = new JsonObject();
+        systemMessage.addProperty("role", "system");
+        systemMessage.addProperty("content", system);
+        messages.add(systemMessage);
+        JsonObject userMessage = new JsonObject();
+        userMessage.addProperty("role", "user");
+        userMessage.addProperty("content", user);
+        messages.add(userMessage);
+        payload.add("messages", messages);
+        JsonObject options = new JsonObject();
+        options.addProperty("temperature", 0.1);
+        options.addProperty("num_predict", Math.max(128, Math.min(4096, maxTokens)));
+        payload.add("options", options);
+        String endpoint = provider.key().replaceAll("/+$", "") + "/api/chat";
+        return HttpRequest.newBuilder(URI.create(endpoint))
+                .timeout(Duration.ofSeconds(Math.max(5, Math.min(45, timeout))))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(payload.toString())).build();
+    }
+
+    private static String ollamaText(String body) throws IOException {
+        JsonObject root = JsonParser.parseString(body).getAsJsonObject();
+        if (root.has("error")) throw new IOException(shortBody(root.get("error").getAsString()));
+        JsonObject message = root.getAsJsonObject("message");
+        if (message == null || !message.has("content") || message.get("content").isJsonNull())
+            throw new IOException("Ollama returned empty content");
+        return validateJson(message.get("content").getAsString(), "Ollama");
     }
 
     private static HttpRequest openAiRequest(String url, String key, String model, String system,

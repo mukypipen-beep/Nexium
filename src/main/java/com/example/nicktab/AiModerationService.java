@@ -40,7 +40,7 @@ public final class AiModerationService {
     private static final Map<String, AiDetection> UNRESOLVED = new LinkedHashMap<>();
     private static final List<AiDetection> WAITING = new ArrayList<>();
     private static final Set<String> AUTO_MUTE_ATTEMPTED = new LinkedHashSet<>();
-    private static final int MAX_ANALYSIS_BATCH = 8;
+    private static final int MAX_ANALYSIS_BATCH = 1;
     // Short batching window: do not wait several seconds before starting cloud analysis.
     private static final long MIN_REQUEST_INTERVAL_MS = 200L;
 
@@ -519,7 +519,7 @@ public final class AiModerationService {
         synchronized (PENDING_ANALYSIS) {
             while (!PENDING_ANALYSIS.isEmpty() && batch.size() < MAX_ANALYSIS_BATCH) {
                 Task task = PENDING_ANALYSIS.removeFirst();
-                if (now - task.entry().timestamp() <= 5 * 60_000L) batch.add(task);
+                if (now - task.entry().timestamp() <= 24 * 60 * 60_000L) batch.add(task);
             }
         }
         if (batch.isEmpty()) return;
@@ -1027,10 +1027,10 @@ public final class AiModerationService {
         for (AiChatBuffer.Entry entry : batch) {
             List<String> candidates = guessCandidateRules(entry.message());
             for (AiExperienceStore.Example example : AiExperienceStore.findRelevant(
-                    entry.message(), candidates, 5)) {
-                String key = example.timestamp() + ":" + example.accepted() + ":" + example.pseudonym();
+                    entry.message(), candidates, ServerRules.currentVersion(), 8)) {
+                String key = example.timestamp() + ":" + example.source() + ":" + example.pseudonym();
                 merged.putIfAbsent(key, example);
-                if (merged.size() >= 2) return List.copyOf(merged.values());
+                if (merged.size() >= 8) return List.copyOf(merged.values());
             }
         }
         return List.copyOf(merged.values());
@@ -1356,7 +1356,7 @@ public final class AiModerationService {
             NickHistory.recordFromCommand(command);
             PunishLog.recordFromCommand(command);
             Evidence.onAiModerationCommand(command, saved);
-            String duration = detection.totalMuteMinutes() + " мин.";
+            String duration = effectiveMuteMinutes(detection) + " мин.";
             Notifier.show("Команда на мут отправлена: " + detection.nickname()
                     + " · " + duration + " · правила " + String.join("+", detection.muteRuleNumbers()));
             addJournal(detection, "AUTO_MUTE_COMMAND_SENT", saved);
@@ -1415,7 +1415,7 @@ public final class AiModerationService {
 
         String statusText = "CONFIRMED_NO_COMMAND";
         boolean maskedWithoutContext = detection.hasMaskedEvidence() && !detection.maskContextSupported();
-        String command = maskedWithoutContext ? null : buildMuteCommand(detection);
+        String command = maskedWithoutContext ? null : buildMuteCommand(detection, true);
         if (maskedWithoutContext) {
             statusText = "CONFIRMED_MASKED_CONTEXT_REQUIRED";
             Notifier.show("Автоматический мут не отправлен: смысл скрытого слова не подтверждён контекстом.");
@@ -1447,13 +1447,18 @@ public final class AiModerationService {
     }
 
     private static String buildMuteCommand(AiDetection detection) {
+        return buildMuteCommand(detection, false);
+    }
+
+    private static String buildMuteCommand(AiDetection detection, boolean moderatorConfirmed) {
         if (detection.hasMaskedEvidence() && !detection.maskContextSupported()) return null;
-        if (detection.confidence().ordinal() < AiModerationSettings.getMinimumConfidence().ordinal()) {
+        if (!moderatorConfirmed
+                && detection.confidence().ordinal() < AiModerationSettings.getMinimumConfidence().ordinal()) {
             return null;
         }
         List<String> muteRules = detection.muteRuleNumbers();
         if (muteRules.isEmpty() || !detection.muteDurationsComplete()) return null;
-        long minutes = detection.totalMuteMinutes();
+        long minutes = effectiveMuteMinutes(detection);
         if (minutes <= 0L) return null;
         String nick = detection.nickname();
         if (nick == null || !nick.matches("[A-Za-z0-9_]{1,16}")) return null;
@@ -1465,17 +1470,53 @@ public final class AiModerationService {
                 .replace("{reason}", reason);
     }
 
+    /** Applies rule 1.10 in Java: each previous mute for the same rule doubles its base term. */
+    public static long effectiveMuteMillis(AiDetection detection) {
+        if (detection == null) return 0L;
+        long total = 0L;
+        for (String rule : detection.muteRuleNumbers()) {
+            long base = ServerRules.durationMillis(detection.muteDurations().get(rule));
+            if (base <= 0L) return 0L;
+            int previous = PunishLog.countMutesForRule(detection.nickname(), rule);
+            long multiplier = previous >= 62 ? Long.MAX_VALUE : 1L << previous;
+            long adjusted;
+            try {
+                adjusted = Math.multiplyExact(base, multiplier);
+            } catch (ArithmeticException overflow) {
+                adjusted = Long.MAX_VALUE;
+            }
+            try {
+                total = Math.addExact(total, adjusted);
+            } catch (ArithmeticException overflow) {
+                return Long.MAX_VALUE;
+            }
+        }
+        return total;
+    }
+
+    public static long effectiveMuteMinutes(AiDetection detection) {
+        long millis = effectiveMuteMillis(detection);
+        return millis <= 0L ? 0L : Math.max(1L,
+                millis / 60_000L + (millis % 60_000L == 0L ? 0L : 1L));
+    }
+
     private static void rejectOnClient(String id) {
         AiDetection detection = active;
         if (detection == null || !detection.id().equals(id)) return;
+        List<java.nio.file.Path> saved = List.of();
+        try {
+            saved = AiScreenshotCapture.saveConfirmed(id, detection.screenshots());
+        } catch (Exception error) {
+            System.err.println("[Nexium] Could not preserve rejected AI evidence: " + error.getMessage());
+        }
         AiExperienceStore.add(new AiExperienceStore.Example(
                 System.currentTimeMillis(), false, detection.confidence().name(),
                 detection.rulesVersion(), detection.pseudonym(), detection.allMessagesForExperience(),
                 detection.allContextForExperience(), detection.ruleNumbers(), ""
         ));
         AiModerationStats.recordFeedback(false);
-        AiScreenshotCapture.delete(id);
-        addJournal(detection, "REJECTED", List.of());
+        if (saved.isEmpty()) AiScreenshotCapture.delete(id);
+        addJournal(detection, "REJECTED", saved);
         removeResolved(detection);
     }
 
@@ -1492,7 +1533,7 @@ public final class AiModerationService {
                 detection.latestMessage(), String.join("+", detection.ruleNumbers()),
                 detection.confidence().name(),
                 detection.hasMuteRules() && detection.muteDurationsComplete()
-                        ? detection.totalMuteMinutes() + "m"
+                        ? effectiveMuteMinutes(detection) + "m"
                         : detection.hasMuteRules() ? "не определён" : "",
                 decision, screenshots.stream().map(java.nio.file.Path::toString).toList(),
                 detection.rulesVersion()));

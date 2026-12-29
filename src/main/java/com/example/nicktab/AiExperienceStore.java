@@ -146,11 +146,17 @@ public final class AiExperienceStore {
                 + example.pseudonym() + "|" + example.message();
     }
 
-    /** Returns at most five examples, prioritizing the same rule and balancing feedback labels. */
+    /** Returns up to eight reviewed examples, balancing accepted and rejected moderator feedback. */
     public static synchronized List<Example> findRelevant(
             String message, List<String> candidateRules, int limit) {
+        return findRelevant(message, candidateRules, null, limit);
+    }
+
+    /** RAG retrieval for one ruleset. Unverified manual history is never treated as a label. */
+    public static synchronized List<Example> findRelevant(
+            String message, List<String> candidateRules, String rulesVersion, int limit) {
         loadIfNeeded();
-        int count = Math.max(0, Math.min(5, limit));
+        int count = Math.max(0, Math.min(8, limit));
         if (count == 0 || EXAMPLES.isEmpty()) return List.of();
 
         Set<String> queryTokens = tokens(message);
@@ -162,9 +168,10 @@ public final class AiExperienceStore {
                                 TOKEN_CACHE.computeIfAbsent(e, key -> tokens(key.message())))).reversed())
                 .thenComparing(Example::timestamp, Comparator.reverseOrder());
 
-        // Keep only the best few candidates instead of sorting the entire history for every message.
         List<Example> candidates = new ArrayList<>(count);
         for (Example example : EXAMPLES) {
+            if ("MANUAL_PUNISHMENT".equals(example.source())) continue;
+            if (rulesVersion != null && !rulesVersion.equals(example.rulesVersion())) continue;
             int insertAt = 0;
             while (insertAt < candidates.size()
                     && ranking.compare(candidates.get(insertAt), example) <= 0) insertAt++;
@@ -180,7 +187,6 @@ public final class AiExperienceStore {
         Example negative = candidates.stream().filter(e -> !e.accepted()).findFirst().orElse(null);
         if (positive != null) chosen.add(positive);
         if (negative != null && chosen.size() < count) chosen.add(negative);
-
         for (Example example : candidates) {
             if (chosen.size() >= count) break;
             if (!chosen.contains(example)) chosen.add(example);

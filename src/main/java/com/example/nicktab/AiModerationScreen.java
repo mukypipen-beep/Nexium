@@ -24,6 +24,8 @@ public final class AiModerationScreen extends Screen {
     private int contentY;
     private String status = "";
     private long clearArmedUntil;
+    private EditBox ollamaEndpointField;
+    private EditBox ollamaModelField;
     private EditBox groqField;
     private EditBox geminiField;
     private EditBox cloudflareTokenField;
@@ -64,6 +66,8 @@ public final class AiModerationScreen extends Screen {
 
     private void rebuild() {
         clearWidgets();
+        ollamaEndpointField = null;
+        ollamaModelField = null;
         groqField = null;
         geminiField = null;
         cloudflareTokenField = null;
@@ -120,24 +124,52 @@ public final class AiModerationScreen extends Screen {
                         () -> openFolder(Minecraft.getInstance().gameDirectory.toPath().resolve("screenshots")));
             }
             case 1 -> {
-                int row = 0;
+                addButton(left, y, wide,
+                        "Основная модель Ollama · " + onOff(AiModerationSettings.isOllamaEnabled()),
+                        () -> {
+                            captureVisibleSecrets();
+                            AiModerationSettings.setOllama(!AiModerationSettings.isOllamaEnabled(),
+                                    ollamaEndpointField == null ? AiModerationSettings.getOllamaEndpoint() : ollamaEndpointField.getValue(),
+                                    ollamaModelField == null ? AiModerationSettings.getOllamaModel() : ollamaModelField.getValue());
+                            status = AiModerationSettings.isOllamaEnabled()
+                                    ? "Ollama включена как основной провайдер."
+                                    : "Ollama выключена; используются только резервные API.";
+                        });
+                y += 27;
+
+                int gap = 6;
+                int half = (wide - gap) / 2;
+                ollamaEndpointField = providerField(left, y + 12, half, "Ollama endpoint",
+                        AiModerationSettings.getOllamaEndpoint());
+                ollamaModelField = providerField(left + half + gap, y + 12, half, "Ollama model",
+                        AiModerationSettings.getOllamaModel());
+                y += 40;
+
                 groqSecret = AiModerationSettings.getGroqApiKey();
-                groqField = providerField(left, y + row++ * 40 + 12, "Groq API key", showKeys ? groqSecret : maskKey(groqSecret));
                 geminiSecret = AiModerationSettings.getGeminiApiKey();
-                geminiField = providerField(left, y + row++ * 40 + 12, "Gemini API key", showKeys ? geminiSecret : maskKey(geminiSecret));
+                groqField = providerField(left, y + 12, half, "Groq API key",
+                        showKeys ? groqSecret : maskKey(groqSecret));
+                geminiField = providerField(left + half + gap, y + 12, half, "Gemini API key",
+                        showKeys ? geminiSecret : maskKey(geminiSecret));
+                y += 40;
+
                 cloudflareSecret = AiModerationSettings.getCloudflareApiToken();
-                cloudflareTokenField = providerField(left, y + row++ * 40 + 12, "Cloudflare API token", showKeys ? cloudflareSecret : maskKey(cloudflareSecret));
-                cloudflareAccountField = new EditBox(font, left, y + row++ * 40 + 12, wide, 20,
-                        Component.literal("Cloudflare Account ID"));
-                cloudflareAccountField.setMaxLength(128);
-                cloudflareAccountField.setValue(AiModerationSettings.getCloudflareAccountId());
-                addRenderableWidget(cloudflareAccountField);
-                y += 4 * 40 + 2;
-                addButton(left, y, wide, "Сохранить API-подключения", () -> saveProviders());
+                cloudflareTokenField = providerField(left, y + 12, half, "Cloudflare API token",
+                        showKeys ? cloudflareSecret : maskKey(cloudflareSecret));
+                cloudflareAccountField = providerField(left + half + gap, y + 12, half,
+                        "Cloudflare Account ID", AiModerationSettings.getCloudflareAccountId());
+                y += 40;
+
+                addButton(left, y, wide, "Сохранить настройки моделей и API", () -> saveProviders());
                 y += 26;
                 addButton(left, y, wide,
-                        connectionTestRunning ? "Проверка провайдеров..." : "Проверить API с автопереключением",
+                        connectionTestRunning ? "Проверка провайдеров..." : "Проверить цепочку AI-провайдеров",
                         () -> testProviders());
+                y += 26;
+                addButton(left, y, wide,
+                        "Порядок резервных API · " + AiModerationSettings.getCloudProviderOrder().replace(",", " → ")
+                                + " (нажми для смены)",
+                        () -> AiModerationSettings.rotateCloudProviderOrder());
                 y += 26;
                 addRenderableWidget(Button.builder(Component.literal(showKeys ? "Скрыть ключи" : "Показать ключи"), button -> {
                     if (showKeys) {
@@ -155,7 +187,7 @@ public final class AiModerationScreen extends Screen {
                     button.setMessage(Component.literal(showKeys ? "Скрыть ключи" : "Показать ключи"));
                 }).bounds(left, y, wide, 20).build());
                 status = status.isBlank()
-                        ? "Добавь один или несколько ключей. Nexium будет переключаться между ними автоматически."
+                        ? "Локальная Ollama — основная. При сбое сообщения, включая ЛС, могут перейти резервным облачным API."
                         : status;
             }
             case 2 -> {
@@ -290,7 +322,11 @@ public final class AiModerationScreen extends Screen {
     }
 
     private EditBox providerField(int x, int y, String label, String value) {
-        EditBox field = new EditBox(font, x, y, Math.max(1, pw - 48), 20, Component.literal(label));
+        return providerField(x, y, Math.max(1, pw - 48), label, value);
+    }
+
+    private EditBox providerField(int x, int y, int fieldWidth, String label, String value) {
+        EditBox field = new EditBox(font, x, y, Math.max(1, fieldWidth), 20, Component.literal(label));
         field.setMaxLength(512);
         field.setValue(value);
         addRenderableWidget(field);
@@ -302,18 +338,24 @@ public final class AiModerationScreen extends Screen {
     }
 
     private void captureVisibleSecrets() {
-        if (groqField != null) groqSecret = groqField.getValue();
-        if (geminiField != null) geminiSecret = geminiField.getValue();
-        if (cloudflareTokenField != null) cloudflareSecret = cloudflareTokenField.getValue();
+        if (groqField != null && (showKeys || !groqField.getValue().contains("•")))
+            groqSecret = groqField.getValue();
+        if (geminiField != null && (showKeys || !geminiField.getValue().contains("•")))
+            geminiSecret = geminiField.getValue();
+        if (cloudflareTokenField != null && (showKeys || !cloudflareTokenField.getValue().contains("•")))
+            cloudflareSecret = cloudflareTokenField.getValue();
     }
 
     private boolean saveProviders() {
-        if (groqField == null || geminiField == null || cloudflareTokenField == null || cloudflareAccountField == null)
+        if (ollamaEndpointField == null || ollamaModelField == null || groqField == null
+                || geminiField == null || cloudflareTokenField == null || cloudflareAccountField == null)
             return false;
-        if (showKeys) captureVisibleSecrets();
+        captureVisibleSecrets();
+        AiModerationSettings.setOllama(AiModerationSettings.isOllamaEnabled(),
+                ollamaEndpointField.getValue(), ollamaModelField.getValue());
         AiModerationSettings.setProviders(groqSecret, geminiSecret,
                 cloudflareSecret, cloudflareAccountField.getValue());
-        status = "API-настройки сохранены локально в config/nicktab.";
+        status = "Настройки моделей и API сохранены локально в config/nicktab.";
         return true;
     }
 
