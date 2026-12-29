@@ -493,12 +493,14 @@ public final class AiModerationScreen extends Screen {
             } else {
                 int statusY = py + ph - 61;
                 int visibleLines = 3;
-                for (int i = 0; i < Math.min(visibleLines, lines.size()); i++) {
-                    String line = lines.get(i);
-                    if (i == visibleLines - 1 && lines.size() > visibleLines) {
-                        line = fitStatusLine(line, statusWidth);
-                    }
-                    graphics.text(font, line, statusX, statusY + i * 10, statusColor, shadow);
+                int maxScroll = Math.max(0, lines.size() - visibleLines);
+                statusScrollOffset = Math.max(0, Math.min(statusScrollOffset, maxScroll));
+                for (int i = 0; i < visibleLines && statusScrollOffset + i < lines.size(); i++) {
+                    graphics.text(font, lines.get(statusScrollOffset + i),
+                            statusX, statusY + i * 10, statusColor, shadow);
+                }
+                if (maxScroll > 0) {
+                    graphics.text(font, "↕", px + pw - 22, statusY + 10, UiTheme.muted(), shadow);
                 }
             }
         }
@@ -555,13 +557,17 @@ public final class AiModerationScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY,
                                  double horizontalAmount, double verticalAmount) {
-        if (selectedSection == 3 && !status.isBlank()) {
-            int top = contentY + 56;
-            int bottom = py + ph - 40;
-            if (mouseX >= px + 12 && mouseX <= px + pw - 12
-                    && mouseY >= top && mouseY <= bottom) {
+        if (!status.isBlank() && mouseX >= px + 12 && mouseX <= px + pw - 12) {
+            boolean inOutput = selectedSection == 3
+                    ? mouseY >= contentY + 56 && mouseY <= py + ph - 40
+                    : mouseY >= py + ph - 66 && mouseY <= py + ph - 30;
+            if (inOutput) {
+                int maxLines = selectedSection == 3
+                        ? Math.max(1, (py + ph - 40 - (contentY + 64) - 12) / 10) : 3;
+                int totalLines = wrapStatus(status, Math.max(40, pw - 48)).size();
+                int maxScroll = Math.max(0, totalLines - maxLines);
                 int step = verticalAmount > 0 ? -3 : 3;
-                statusScrollOffset = Math.max(0, statusScrollOffset + step);
+                statusScrollOffset = Math.max(0, Math.min(maxScroll, statusScrollOffset + step));
                 return true;
             }
         }
