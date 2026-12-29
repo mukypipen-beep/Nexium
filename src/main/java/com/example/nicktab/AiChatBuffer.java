@@ -68,7 +68,7 @@ public final class AiChatBuffer {
         int recentBudget = Math.max(700, limit * 2 / 3);
         for (int i = entries.size() - 1; i >= 0; i--) {
             Entry entry = entries.get(i);
-            int lineLength = entry.pseudonym().length() + entry.message().length() + 3;
+            int lineLength = entry.pseudonym().length() + entry.message().length() + (entry.teamMember() ? 24 : 3);
             if (!recent.isEmpty() && recentCharacters + lineLength > recentBudget) break;
             recent.add(0, entry);
             recentCharacters += lineLength;
