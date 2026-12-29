@@ -7,12 +7,13 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Compact right-top moderation card. Click handling is routed by a MouseHandler mixin. */
+/** Half-scale top-center moderation card. Click handling is routed by a MouseHandler mixin. */
 public final class AiModerationHud {
-    private static final int OUTER = 8;
+    private static final int OUTER = 4;
     private static final int WIDTH = 155;
     private static final int PAD = 5;
     private static final int BUTTON_HEIGHT = 14;
+    private static final float SCALE = 0.5f;
     private static volatile int mouseX;
     private static volatile int mouseY;
     private static volatile Rect confirmRect = new Rect(0, 0, 0, 0);
@@ -46,21 +47,17 @@ public final class AiModerationHud {
         }
 
         Minecraft mc = Minecraft.getInstance();
-        int panelW = Math.min(WIDTH, graphics.guiWidth() - 16);
-        if (panelW < 120) {
-            clearHitboxes();
-            return;
-        }
-        int x = graphics.guiWidth() - panelW - OUTER;
-        int y = OUTER;
+        int panelW = Math.min(WIDTH, Math.max(1, (int) (graphics.guiWidth() / SCALE) - 16));
+        int screenW = Math.max(1, Math.round(panelW * SCALE));
+        int originX = (graphics.guiWidth() - screenW) / 2;
+        int originY = OUTER;
         int innerW = panelW - PAD * 2;
         int textW = innerW - 4;
         List<String> messageLines = wrap(mc, detection.latestMessage(), textW, 2);
 
-        // The compact layout keeps normal-size text while reducing the card itself.
         int messageH = 4 + messageLines.size() * (mc.font.lineHeight + 1);
         int infoH = detection.hasMuteRules() ? 18 : 9;
-        int cy = y + 19;
+        int cy = 19;
         int playerY = cy;
         cy += 10;
         int msgY = cy;
@@ -72,77 +69,100 @@ public final class AiModerationHud {
         int buttonsY = cy;
         cy += BUTTON_HEIGHT + 3;
         int queueY = cy;
-        int panelH = queueY - y + 11;
-
-        UiTheme.drawPanel(graphics, x, y, panelW, panelH);
-        boolean shadow = !UiTheme.light();
-        int left = x + PAD;
-        int right = x + panelW - PAD;
-        int textColor = UiTheme.text();
-        int muted = UiTheme.muted();
-
-        graphics.text(mc.font, "NEXIUM", left, y + 4, UiTheme.accent(), shadow);
-        String header = "ИИ · проверка";
-        graphics.text(mc.font, header, right - mc.font.width(header), y + 4, muted, shadow);
-        UiTheme.drawDivider(graphics, left, y + 15, innerW);
-
-        String playerLine = fit(mc, "Игрок: " + detection.nickname(), textW);
-        graphics.text(mc.font, playerLine, left, playerY, textColor, shadow);
-
-        UiTheme.drawCard(graphics, left, msgY, innerW, messageH, false);
-        int lineY = msgY + 2;
-        for (String line : messageLines) {
-            graphics.text(mc.font, line, left + 3, lineY, textColor, shadow);
-            lineY += mc.font.lineHeight + 1;
-        }
-
-        String rules = detection.ruleNumbers().isEmpty()
-                ? "—" : String.join("+", detection.ruleNumbers());
-        String confidence = switch (detection.confidence()) {
-            case LOW -> "Низкая";
-            case MEDIUM -> "Средняя";
-            case HIGH -> "Высокая";
-        };
-        int confidenceColor = switch (detection.confidence()) {
-            case LOW -> 0xFFE06B72;
-            case MEDIUM -> 0xFFE5B45B;
-            case HIGH -> 0xFF55C98A;
-        };
-        graphics.text(mc.font, fit(mc, "Правила: " + rules, textW), left, infoY, muted, shadow);
-        if (detection.hasMuteRules()) {
-            String duration = detection.muteDurationsComplete()
-                    ? formatDuration(detection.totalMuteMillis()) : "не опр.";
-            String detail = "Увер.: " + confidence + " · мут " + duration;
-            graphics.text(mc.font, fit(mc, detail, textW), left, infoY + 9, confidenceColor, shadow);
-        } else {
-            String detail = "Уверенность: " + confidence;
-            graphics.text(mc.font, fit(mc, detail, textW), left, infoY, confidenceColor, shadow);
-        }
-
-        int screenshotColor = detection.canConfirm() ? 0xFF55C98A : 0xFFE5B45B;
-        graphics.text(mc.font, fit(mc, detection.screenshotStatus(), textW),
-                left, screenshotY, screenshotColor, shadow);
+        int panelH = queueY + 11;
 
         int buttonGap = 4;
         int buttonW = (innerW - buttonGap) / 2;
-        confirmRect = new Rect(left, buttonsY, buttonW, BUTTON_HEIGHT);
-        int confirmFill = detection.canConfirm() ? 0xFF277B54 : 0xFF48515D;
-        graphics.fill(confirmRect.x(), confirmRect.y(),
-                confirmRect.x() + confirmRect.w(), confirmRect.y() + confirmRect.h(), confirmFill);
-        drawCenteredFitted(graphics, mc, "Подтвердить", confirmRect, 0xFFFFFFFF);
+        Rect localConfirm = new Rect(PAD, buttonsY, buttonW, BUTTON_HEIGHT);
+        Rect localReject = new Rect(PAD + buttonW + buttonGap, buttonsY,
+                innerW - buttonW - buttonGap, BUTTON_HEIGHT);
 
-        rejectRect = new Rect(left + buttonW + buttonGap, buttonsY, innerW - buttonW - buttonGap, BUTTON_HEIGHT);
-        graphics.fill(rejectRect.x(), rejectRect.y(),
-                rejectRect.x() + rejectRect.w(), rejectRect.y() + rejectRect.h(), 0xFF963D46);
-        drawCenteredFitted(graphics, mc, "ИИ ошибся", rejectRect, 0xFFFFFFFF);
+        var pose = graphics.pose();
+        pose.pushMatrix();
+        try {
+            pose.translate(originX, originY);
+            pose.scale(SCALE, SCALE);
 
-        String queue = "В очереди: " + AiModerationService.waitingCount();
-        graphics.text(mc.font, fit(mc, queue, textW),
-                x + (panelW - mc.font.width(fit(mc, queue, textW))) / 2, queueY, muted, shadow);
+            UiTheme.drawPanel(graphics, 0, 0, panelW, panelH);
+            boolean shadow = !UiTheme.light();
+            int left = PAD;
+            int right = panelW - PAD;
+            int textColor = UiTheme.text();
+            int muted = UiTheme.muted();
 
-        boolean hovered = mouseX >= x && mouseX < x + panelW && mouseY >= y && mouseY < y + panelH;
+            graphics.text(mc.font, "NEXIUM", left, 4, UiTheme.accent(), shadow);
+            String header = "ИИ · проверка";
+            graphics.text(mc.font, header, right - mc.font.width(header), 4, muted, shadow);
+            UiTheme.drawDivider(graphics, left, 15, innerW);
+
+            String playerLine = fit(mc, "Игрок: " + detection.nickname(), textW);
+            graphics.text(mc.font, playerLine, left, playerY, textColor, shadow);
+
+            UiTheme.drawCard(graphics, left, msgY, innerW, messageH, false);
+            int lineY = msgY + 2;
+            for (String line : messageLines) {
+                graphics.text(mc.font, line, left + 3, lineY, textColor, shadow);
+                lineY += mc.font.lineHeight + 1;
+            }
+
+            String rules = detection.ruleNumbers().isEmpty()
+                    ? "—" : String.join("+", detection.ruleNumbers());
+            String confidence = switch (detection.confidence()) {
+                case LOW -> "Низкая";
+                case MEDIUM -> "Средняя";
+                case HIGH -> "Высокая";
+            };
+            int confidenceColor = switch (detection.confidence()) {
+                case LOW -> 0xFFE06B72;
+                case MEDIUM -> 0xFFE5B45B;
+                case HIGH -> 0xFF55C98A;
+            };
+            graphics.text(mc.font, fit(mc, "Правила: " + rules, textW), left, infoY, muted, shadow);
+            if (detection.hasMuteRules()) {
+                String duration = detection.muteDurationsComplete()
+                        ? formatDuration(detection.totalMuteMillis()) : "не опр.";
+                String detail = "Увер.: " + confidence + " · мут " + duration;
+                graphics.text(mc.font, fit(mc, detail, textW), left, infoY + 9, confidenceColor, shadow);
+            } else {
+                String detail = "Уверенность: " + confidence;
+                graphics.text(mc.font, fit(mc, detail, textW), left, infoY, confidenceColor, shadow);
+            }
+
+            int screenshotColor = detection.canConfirm() ? 0xFF55C98A : 0xFFE5B45B;
+            graphics.text(mc.font, fit(mc, detection.screenshotStatus(), textW),
+                    left, screenshotY, screenshotColor, shadow);
+
+            int confirmFill = detection.canConfirm() ? 0xFF277B54 : 0xFF48515D;
+            graphics.fill(localConfirm.x(), localConfirm.y(),
+                    localConfirm.x() + localConfirm.w(), localConfirm.y() + localConfirm.h(), confirmFill);
+            drawCenteredFitted(graphics, mc, "Подтвердить", localConfirm, 0xFFFFFFFF);
+
+            graphics.fill(localReject.x(), localReject.y(),
+                    localReject.x() + localReject.w(), localReject.y() + localReject.h(), 0xFF963D46);
+            drawCenteredFitted(graphics, mc, "ИИ ошибся", localReject, 0xFFFFFFFF);
+
+            String queue = "В очереди: " + AiModerationService.waitingCount();
+            String fittedQueue = fit(mc, queue, textW);
+            graphics.text(mc.font, fittedQueue,
+                    (panelW - mc.font.width(fittedQueue)) / 2, queueY, muted, shadow);
+        } finally {
+            pose.popMatrix();
+        }
+
+        confirmRect = scaleRect(localConfirm, originX, originY);
+        rejectRect = scaleRect(localReject, originX, originY);
+        boolean hovered = mouseX >= originX && mouseX < originX + screenW
+                && mouseY >= originY && mouseY < originY + Math.round(panelH * SCALE);
         detection.setHovered(hovered);
         renderedId = detection.id();
+    }
+
+    private static Rect scaleRect(Rect local, int originX, int originY) {
+        int x = originX + Math.round(local.x() * SCALE);
+        int y = originY + Math.round(local.y() * SCALE);
+        int right = originX + Math.round((local.x() + local.w()) * SCALE);
+        int bottom = originY + Math.round((local.y() + local.h()) * SCALE);
+        return new Rect(x, y, right - x, bottom - y);
     }
 
     private static void clearHitboxes() {
