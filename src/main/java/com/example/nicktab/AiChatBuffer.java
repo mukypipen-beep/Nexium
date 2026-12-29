@@ -39,7 +39,7 @@ public final class AiChatBuffer {
         StringBuilder transcript = new StringBuilder();
         for (int i = from; i < to; i++) {
             Entry entry = all.get(i);
-            if (!transcript.isEmpty()) transcript.append("\\n");
+            if (!transcript.isEmpty()) transcript.append("\n");
             transcript.append(i == target ? "[НАРУШЕНИЕ] " : "")
                     .append(String.format(java.util.Locale.ROOT, "[%tT] ", entry.timestamp()))
                     .append(entry.playerName()).append(": ").append(entry.message());
