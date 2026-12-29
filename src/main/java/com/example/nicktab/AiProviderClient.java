@@ -176,7 +176,7 @@ public final class AiProviderClient {
         int head = 650;
         int tail = maxChars - head - 80;
         return prompt.substring(0, head)
-                + "\\n[Промежуточные контекст, история и примеры сокращены для лимита Groq]\\n"
+                + "\n[Промежуточные контекст, история и примеры сокращены для лимита Groq]\n"
                 + prompt.substring(Math.max(head, prompt.length() - tail));
     }
 
