@@ -15,7 +15,7 @@ import java.util.Map;
 /** Dedicated settings and tools workspace for AI chat moderation. */
 public final class AiModerationScreen extends Screen {
     private static final String[] SECTIONS = {
-            "Общие", "Модели", "Фильтр", "Тест", "Опыт", "Стат."
+            "Общие", "Модели", "Фильтр", "Тест", "Опыт", "Стат.", "Команда"
     };
 
     private final Screen parent;
@@ -70,7 +70,7 @@ public final class AiModerationScreen extends Screen {
         manualTestField = null;
 
         int tabGap = 4;
-        int tabWidth = Math.max(1, (pw - 24 - tabGap * 5) / 6);
+        int tabWidth = Math.max(1, (pw - 24 - tabGap * 6) / 7);
         for (int i = 0; i < SECTIONS.length; i++) {
             final int tab = i;
             addButton(px + 12 + i * (tabWidth + tabGap), py + 43, tabWidth,
@@ -236,6 +236,18 @@ public final class AiModerationScreen extends Screen {
                     y += 25;
                     if (y > py + ph - 60) break;
                 }
+            }
+            case 6 -> {
+                addButton(left, y, wide, "Открыть базу участников команды",
+                        () -> openFolder(TeamRosterStore.folder()));
+                y += 29;
+                addButton(left, y, wide, "Очистить кэш рангов",
+                        () -> { TeamRosterStore.clear(); status = "Кэш рангов очищен."; });
+                y += 39;
+                status = status.isBlank()
+                        ? "Ранги определяются по префиксу чата и сохраняются локально. Командных участников: "
+                            + TeamRosterStore.size() + "."
+                        : status;
             }
             default -> { }
         }
@@ -431,7 +443,7 @@ public final class AiModerationScreen extends Screen {
             graphics.text(font, clip(sectionDescription(), Math.max(12, (pw - 48) / 6)),
                     px + 24, cardY + 9, UiTheme.muted(), shadow);
         }
-        if (selectedSection == 1) {
+        if (selectedSection == 6) {\n            int rowY = contentY + 12;\n            graphics.text(font, "СОХРАНЁННЫЕ УЧАСТНИКИ: " + TeamRosterStore.size(), px + 24, rowY, UiTheme.text(), shadow);\n            rowY += 22;\n            for (TeamRosterStore.Member member : TeamRosterStore.members()) {\n                if (rowY > py + ph - 70) break;\n                String line = member.nickname() + "  ·  " + member.rank();\n                graphics.text(font, clip(line, Math.max(12, pw / 6)), px + 24, rowY, UiTheme.text(), shadow);\n                rowY += 16;\n            }\n        }\n        if (selectedSection == 1) {
             int labelX = px + 24;
             int labelY = contentY;
             graphics.text(font, "Groq · console.groq.com/keys", labelX, labelY, UiTheme.text(), shadow);
@@ -455,7 +467,7 @@ public final class AiModerationScreen extends Screen {
             case 1 -> "Groq, Gemini и Cloudflare. Ключи скрываются и сохраняются локально.";
             case 2 -> "Контекст, таймеры уведомлений и источник правил.";
             case 3 -> "Ручная проверка текста по правилам сервера без наказаний.";
-            case 4 -> "Общий опыт всех моделей. Подтверждения и ошибки хранятся локально.";
+            case 4 -> "Общий опыт всех моделей. Подтверждения и ошибки хранятся локально.";\n            case 6 -> "Распознанные ники и ранги сотрудников проекта.";
             default -> "Качество и среднее время ответа каждой модели.";
         };
     }
