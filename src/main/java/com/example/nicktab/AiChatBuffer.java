@@ -24,6 +24,29 @@ public final class AiChatBuffer {
         return entry;
     }
 
+    public record EvidenceContext(String transcript, long timestamp) {}
+
+    /** Captures a small chronological window around the exact message flagged by AI. */
+    public static synchronized EvidenceContext evidenceContext(long messageId, int before, int after) {
+        List<Entry> all = new ArrayList<>(ENTRIES);
+        int target = -1;
+        for (int i = 0; i < all.size(); i++) {
+            if (all.get(i).id() == messageId) { target = i; break; }
+        }
+        if (target < 0) return new EvidenceContext("", 0L);
+        int from = Math.max(0, target - Math.max(0, before));
+        int to = Math.min(all.size(), target + Math.max(0, after) + 1);
+        StringBuilder transcript = new StringBuilder();
+        for (int i = from; i < to; i++) {
+            Entry entry = all.get(i);
+            if (!transcript.isEmpty()) transcript.append("\\n");
+            transcript.append(i == target ? "[НАРУШЕНИЕ] " : "")
+                    .append(String.format(java.util.Locale.ROOT, "[%tT] ", entry.timestamp()))
+                    .append(entry.playerName()).append(": ").append(entry.message());
+        }
+        return new EvidenceContext(transcript.toString(), all.get(target).timestamp());
+    }
+
     public static synchronized List<Entry> before(long messageId, int minutes) {
         long cutoff = System.currentTimeMillis() - Math.max(1, Math.min(15, minutes)) * 60_000L;
         List<Entry> result = new ArrayList<>();
