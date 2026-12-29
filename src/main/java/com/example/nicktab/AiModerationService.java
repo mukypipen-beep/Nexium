@@ -1081,7 +1081,7 @@ public final class AiModerationService {
             status = "Ошибка анализа: " + errorName(error);
             lastPipelineNote = "Ошибка облачного анализа: " + compact(errorName(error), 140);
             System.err.println("[Nexium AI] Analysis request failed: " + errorName(error));
-            Notifier.showError("Ошибка AI: " + compact(errorName(error), 140));
+            Notifier.showError("Ошибка AI: " + errorName(error));
             return;
         }
         try {
