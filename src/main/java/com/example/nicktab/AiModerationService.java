@@ -186,14 +186,14 @@ public final class AiModerationService {
         if (!wasEnabled) {
             wasEnabled = true;
             status = AiModerationSettings.hasApiKey()
-                    ? "Ожидание сообщений" : "Нужен API-ключ AI-провайдер";
+                    ? "Ожидание сообщений" : "Нет доступных AI-провайдеров";
         }
 
         if (!ServerRules.isAvailable()) {
             status = ServerRules.isRefreshing()
                     ? "Загрузка правил" : "Нет доступной копии правил";
         } else if (!AiModerationSettings.hasApiKey()) {
-            status = "Нужен API-ключ AI-провайдер";
+            status = "Нет доступных AI-провайдеров";
         } else {
             status = "Активна";
             detectRuleVersionChange();
