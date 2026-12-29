@@ -77,7 +77,7 @@ public final class AiProviderClient {
             list.add(new Provider("Gemini", "gemini-3.8-flash",
                     AiModerationSettings.getGeminiApiKey(), ""));
         if (!AiModerationSettings.getGroqApiKey().isBlank())
-            list.add(new Provider("Groq", "openai/gpt-oss-safeguard-20b",
+            list.add(new Provider("Groq", "openai/gpt-oss-120b",
                     AiModerationSettings.getGroqApiKey(), ""));
         if (!AiModerationSettings.getCloudflareApiToken().isBlank()
                 && !AiModerationSettings.getCloudflareAccountId().isBlank())
@@ -243,15 +243,11 @@ public final class AiProviderClient {
         JsonObject payload = new JsonObject();
         payload.addProperty("model", model);
         payload.addProperty("temperature", 0.1);
-        boolean groqSafeguard = url.contains("api.groq.com")
-                && model.startsWith("openai/gpt-oss-safeguard");
-        if (groqSafeguard) {
-            // Groq's free/on-demand TPM budget is small. Send a compact, provider-specific
-            // moderation context and reserve only a small completion budget. Gemini and
-            // Cloudflare continue receiving the full prompts unchanged.
-            system = compactGroqSystem();
-            user = compactGroqUser(user);
-            payload.addProperty("max_completion_tokens", 256);
+        boolean groqGptOss = url.contains("api.groq.com") && model.startsWith("openai/gpt-oss-");
+        if (groqGptOss) {
+            // GPT-OSS uses low reasoning and JSON mode, but receives the full moderation
+            // context so it can evaluate indirect abuse and conversation context.
+            payload.addProperty("max_completion_tokens", 512);
             payload.addProperty("reasoning_effort", "low");
             JsonObject responseFormat = new JsonObject();
             responseFormat.addProperty("type", "json_object");
@@ -264,7 +260,7 @@ public final class AiProviderClient {
         JsonObject u = new JsonObject(); u.addProperty("role", "user"); u.addProperty("content", user); messages.add(u);
         payload.add("messages", messages);
         return HttpRequest.newBuilder(URI.create(url))
-                .timeout(Duration.ofSeconds(groqSafeguard
+                .timeout(Duration.ofSeconds(groqGptOss
                         ? Math.max(20, Math.min(40, timeout))
                         : Math.max(8, Math.min(40, timeout))))
                 .header("Authorization", "Bearer " + key)
