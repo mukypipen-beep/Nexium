@@ -38,6 +38,7 @@ public final class AiModerationScreen extends Screen {
     private String manualTestMessage = "";
     private String manualTestResult = "";
     private EditBox manualTestField;
+    private int statusScrollOffset;
 
     public AiModerationScreen(Screen parent) {
         super(Component.literal("Nexium - AI Moderation"));
@@ -264,11 +265,13 @@ public final class AiModerationScreen extends Screen {
         manualTestRunning = true;
         manualTestResult = "Отправляю сообщение на анализ...";
         status = manualTestResult;
+        statusScrollOffset = 0;
         rebuild();
         AiModerationService.testMessage(manualTestMessage, result -> {
             manualTestRunning = false;
             manualTestResult = result;
             status = result;
+            statusScrollOffset = 0;
             if (Minecraft.getInstance().gui.screen() == this) rebuild();
         });
     }
@@ -463,13 +466,106 @@ public final class AiModerationScreen extends Screen {
             graphics.text(font, "Cloudflare · Account ID", labelX, labelY + 120, UiTheme.text(), shadow);
         }
         if (!status.isBlank()) {
-            graphics.text(font, status, px + 24, py + ph - 54,
-                    status.startsWith("Не удалось") || status.startsWith("Импорт не")
-                            || status.startsWith("Ошибка")
-                            ? 0xFFE06B72 : UiTheme.accent(), shadow);
+            int statusColor = status.startsWith("Не удалось") || status.startsWith("Импорт не")
+                    || status.startsWith("Ошибка") ? 0xFFE06B72 : UiTheme.accent();
+            int statusX = px + 24;
+            int statusWidth = Math.max(40, pw - 48);
+            java.util.List<String> lines = wrapStatus(status, statusWidth);
+
+            if (selectedSection == 3) {
+                int statusY = contentY + 64;
+                int statusBottom = py + ph - 40;
+                int visibleLines = Math.max(1, (statusBottom - statusY - 12) / 10);
+                int maxScroll = Math.max(0, lines.size() - visibleLines);
+                statusScrollOffset = Math.max(0, Math.min(statusScrollOffset, maxScroll));
+                UiTheme.drawCard(graphics, statusX - 8, statusY - 8,
+                        statusWidth + 16, statusBottom - statusY + 8, false);
+                for (int i = 0; i < visibleLines && statusScrollOffset + i < lines.size(); i++) {
+                    graphics.text(font, lines.get(statusScrollOffset + i),
+                            statusX, statusY + i * 10, statusColor, shadow);
+                }
+                if (maxScroll > 0) {
+                    String hint = "Прокрутка: " + (statusScrollOffset + 1) + "-"
+                            + Math.min(lines.size(), statusScrollOffset + visibleLines)
+                            + " / " + lines.size();
+                    graphics.text(font, hint, statusX, statusBottom - 8, UiTheme.muted(), shadow);
+                }
+            } else {
+                int statusY = py + ph - 61;
+                int visibleLines = 3;
+                for (int i = 0; i < Math.min(visibleLines, lines.size()); i++) {
+                    String line = lines.get(i);
+                    if (i == visibleLines - 1 && lines.size() > visibleLines) {
+                        line = fitStatusLine(line, statusWidth);
+                    }
+                    graphics.text(font, line, statusX, statusY + i * 10, statusColor, shadow);
+                }
+            }
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         ScreenTransition.draw(graphics, width, height);
+    }
+
+    private java.util.List<String> wrapStatus(String value, int maxWidth) {
+        java.util.List<String> result = new java.util.ArrayList<>();
+        if (value == null || value.isBlank()) return result;
+        for (String paragraph : value.split("\R", -1)) {
+            if (paragraph.isBlank()) {
+                result.add("");
+                continue;
+            }
+            StringBuilder line = new StringBuilder();
+            for (String word : paragraph.trim().split("\s+")) {
+                if (line.length() > 0 && font.width(line + " " + word) <= maxWidth) {
+                    line.append(' ').append(word);
+                    continue;
+                }
+                if (line.length() > 0) {
+                    result.add(line.toString());
+                    line.setLength(0);
+                }
+                if (font.width(word) <= maxWidth) {
+                    line.append(word);
+                    continue;
+                }
+                StringBuilder part = new StringBuilder();
+                for (int i = 0; i < word.length(); i++) {
+                    char ch = word.charAt(i);
+                    if (part.length() > 0 && font.width(part.toString() + ch) > maxWidth) {
+                        result.add(part.toString());
+                        part.setLength(0);
+                    }
+                    part.append(ch);
+                }
+                line.append(part);
+            }
+            if (line.length() > 0) result.add(line.toString());
+        }
+        return result;
+    }
+
+    private String fitStatusLine(String value, int maxWidth) {
+        String line = value == null ? "" : value;
+        while (!line.isEmpty() && font.width(line + "…") > maxWidth) {
+            line = line.substring(0, line.length() - 1);
+        }
+        return line.isEmpty() ? "…" : line + "…";
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY,
+                                 double horizontalAmount, double verticalAmount) {
+        if (selectedSection == 3 && !status.isBlank()) {
+            int top = contentY + 56;
+            int bottom = py + ph - 40;
+            if (mouseX >= px + 12 && mouseX <= px + pw - 12
+                    && mouseY >= top && mouseY <= bottom) {
+                int step = verticalAmount > 0 ? -3 : 3;
+                statusScrollOffset = Math.max(0, statusScrollOffset + step);
+                return true;
+            }
+        }
+        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
     }
 
     private String sectionDescription() {
