@@ -521,6 +521,15 @@ public final class PunishLog {
         return latest;
     }
 
+    /** Snapshot of mute records available for explicit AI-history import. */
+    public static synchronized List<Punishment> allMutesForTraining() {
+        removeOwnNickFromJournal();
+        return EVENTS.stream()
+                .filter(event -> event.isMute() && isAfterWipe(event))
+                .sorted((a, b) -> Long.compare(b.timestamp, a.timestamp))
+                .toList();
+    }
+
     public static synchronized List<Punishment> punishmentsFor(String nick) {
         removeOwnNickFromJournal();
         if (isOwnNick(nick)) return List.of();
