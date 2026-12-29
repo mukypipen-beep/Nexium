@@ -34,6 +34,20 @@ public final class Notifier {
     public static void showError(String text) {
         String next = text == null ? "Неизвестная ошибка" : text.replaceAll("\\s+", " ").trim();
         if (next.isEmpty()) next = "Неизвестная ошибка";
+
+        // Preserve the complete error before the on-screen banner truncates it.
+        // Clipboard access is scheduled on Minecraft's client thread.
+        String clipboardText = next;
+        try {
+            Minecraft.getInstance().execute(() -> {
+                if (!ClipboardUtil.copyText(clipboardText)) {
+                    System.err.println("[Nexium] Could not copy the full error text to clipboard.");
+                }
+            });
+        } catch (Throwable clipboardError) {
+            System.err.println("[Nexium] Could not schedule error clipboard copy: " + clipboardError);
+        }
+
         long now = System.currentTimeMillis();
         if (next.equals(errorMessage) && now - lastErrorAt < 10_000L) {
             errorVisibleUntil = now + 8_000L;
