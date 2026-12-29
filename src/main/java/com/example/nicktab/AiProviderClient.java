@@ -19,6 +19,7 @@ import java.util.concurrent.CompletionException;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -29,6 +30,10 @@ public final class AiProviderClient {
             .connectTimeout(Duration.ofSeconds(3)).build();
     private record Cooldown(long until, String reason) {}
     private static final Map<String, Cooldown> COOLDOWNS = new ConcurrentHashMap<>();
+    private static final AtomicBoolean OLLAMA_PRELOAD_RUNNING = new AtomicBoolean();
+    private static volatile long lastOllamaActivityAt;
+    private static volatile long nextOllamaPreloadAttemptAt;
+    private static final long OLLAMA_KEEP_ALIVE_MS = 15L * 60L * 1000L;
     private static final Pattern RETRY_SECONDS = Pattern.compile("(?i)(?:try again in\\s+|retryDelay[^0-9]*)([0-9]+(?:\\.[0-9]+)?)\\s*s");
     private AiProviderClient() {}
 
@@ -100,6 +105,9 @@ public final class AiProviderClient {
                 .handle((response, error) -> {
                     AiModerationStats.recordResult(provider.name() + "/" + provider.model(),
                             error == null, System.currentTimeMillis() - started);
+                    if ("Ollama".equals(provider.name()) && error == null) {
+                        lastOllamaActivityAt = System.currentTimeMillis();
+                    }
                     if (error == null) {
                         COOLDOWNS.remove(provider.name());
                         return CompletableFuture.completedFuture(response);
@@ -147,6 +155,62 @@ public final class AiProviderClient {
         } catch (Exception error) {
             return CompletableFuture.failedFuture(error);
         }
+    }
+
+    /**
+     * Preloads Qwen while Nexium is idle so the first moderation message does not pay
+     * the model-weight loading cost. The API request is asynchronous and never blocks
+     * Minecraft's render/client thread.
+     */
+    public static void preloadOllamaIfNeeded() {
+        long now = System.currentTimeMillis();
+        if (OLLAMA_PRELOAD_RUNNING.get() || now < nextOllamaPreloadAttemptAt) return;
+        if (lastOllamaActivityAt > 0L
+                && now - lastOllamaActivityAt < OLLAMA_KEEP_ALIVE_MS - 60_000L) return;
+
+        Cooldown cooldown = COOLDOWNS.get("Ollama");
+        if (cooldown != null && cooldown.until() > now) return;
+        if (!OLLAMA_PRELOAD_RUNNING.compareAndSet(false, true)) return;
+        nextOllamaPreloadAttemptAt = now + 15_000L;
+
+        Provider provider = new Provider("Ollama", AiModerationSettings.getOllamaModel(), "", "");
+        try {
+            JsonObject payload = new JsonObject();
+            payload.addProperty("model", provider.model());
+            payload.addProperty("keep_alive", "15m");
+            String url = AiModerationSettings.getOllamaBaseUrl().replaceAll("/+$", "") + "/api/generate";
+            HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(45))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(payload.toString())).build();
+
+            CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+                    .whenComplete((response, error) -> {
+                        try {
+                            if (error == null && response.statusCode() >= 200 && response.statusCode() < 300) {
+                                lastOllamaActivityAt = System.currentTimeMillis();
+                                COOLDOWNS.remove("Ollama");
+                            } else {
+                                String message = error != null
+                                        ? shortError(error)
+                                        : "Ollama HTTP " + response.statusCode() + ": "
+                                                + shortBody(response.body());
+                                registerCooldown(provider, message);
+                                lastOllamaActivityAt = 0L;
+                            }
+                        } finally {
+                            OLLAMA_PRELOAD_RUNNING.set(false);
+                        }
+                    });
+        } catch (Exception error) {
+            registerCooldown(provider, shortError(error));
+            OLLAMA_PRELOAD_RUNNING.set(false);
+        }
+    }
+
+    /** True while a background preload is in progress; moderation waits rather than racing it. */
+    public static boolean isOllamaPreloadRunning() {
+        return OLLAMA_PRELOAD_RUNNING.get();
     }
 
     /** Earliest time when at least one configured provider can be tried again. */
@@ -250,6 +314,7 @@ public final class AiProviderClient {
     private static HttpRequest ollamaRequest(Provider provider, String system, String user) {
         JsonObject payload = new JsonObject();
         payload.addProperty("model", provider.model());
+        payload.addProperty("keep_alive", "15m");
         JsonArray messages = new JsonArray();
         JsonObject s = new JsonObject(); s.addProperty("role", "system"); s.addProperty("content", system); messages.add(s);
         JsonObject u = new JsonObject(); u.addProperty("role", "user"); u.addProperty("content", user); messages.add(u);
