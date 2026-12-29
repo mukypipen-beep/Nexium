@@ -767,6 +767,16 @@ public final class AiModerationService {
             prompt.append('\n');
         }
 
+        prompt.append("\\nУЧАСТНИКИ КОМАНДЫ ИЗ ЛОКАЛЬНОГО КЭША (ник — ранг):\\n");
+        List<TeamRosterStore.Member> teamMembers = TeamRosterStore.members();
+        if (teamMembers.isEmpty()) {
+            prompt.append("(кэш пока пуст)\\n");
+        } else {
+            for (TeamRosterStore.Member member : teamMembers) {
+                prompt.append(member.nickname()).append(" — ").append(member.rank()).append('\\n');
+            }
+        }
+
         AiChatBuffer.Entry first = batch.get(0);
         List<AiChatBuffer.Entry> context = AiChatBuffer.before(
                 first.id(), AiModerationSettings.getContextMinutes());
