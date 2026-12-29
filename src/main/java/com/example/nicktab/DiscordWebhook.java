@@ -24,26 +24,8 @@ public final class DiscordWebhook {
 
     public static void sendEvidence(String webhook, String text, Path screenshot)
             throws IOException, InterruptedException {
-        if (screenshot == null || !Files.isRegularFile(screenshot)) {
-            throw new IOException("Screenshot unavailable");
-        }
-
-        String boundary = "----NexiumBoundary" + UUID.randomUUID().toString().replace("-", "");
-        ByteArrayOutputStream body = new ByteArrayOutputStream();
-
-        write(body, "--" + boundary + "\r\n");
-        write(body, "Content-Disposition: form-data; name=\"payload_json\"\r\n");
-        write(body, "Content-Type: application/json; charset=UTF-8\r\n\r\n");
-        write(body, "{\"username\":\"" + jsonEscape(WEBHOOK_USERNAME) + "\",\"avatar_url\":\"" + jsonEscape(WEBHOOK_AVATAR_URL) + "\",\"content\":\"" + jsonEscape(text) + "\"}\r\n");
-
-        String fileName = screenshot.getFileName().toString().replace("\"", "_");
-        write(body, "--" + boundary + "\r\n");
-        write(body, "Content-Disposition: form-data; name=\"files[0]\"; filename=\"" + fileName + "\"\r\n");
-        write(body, "Content-Type: image/png\r\n\r\n");
-        Files.copy(screenshot, body);
-        write(body, "\r\n--" + boundary + "--\r\n");
-
-        post(webhook, "multipart/form-data; boundary=" + boundary, body.toByteArray());
+        // AI moderation webhook evidence is image-only. Ignore all descriptive text.
+        sendImage(webhook, screenshot);
     }
 
     public static void sendText(String webhook, String text)
