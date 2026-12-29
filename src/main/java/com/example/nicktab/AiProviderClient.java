@@ -51,7 +51,7 @@ public final class AiProviderClient {
         List<Provider> list = new ArrayList<>();
         // Gemini is the primary moderation provider; Groq and Cloudflare are fallbacks.
         if (!AiModerationSettings.getGeminiApiKey().isBlank())
-            list.add(new Provider("Gemini", "gemini-3.5-flash-lite",
+            list.add(new Provider("Gemini", "gemini-3.8-flash",
                     AiModerationSettings.getGeminiApiKey(), ""));
         if (!AiModerationSettings.getGroqApiKey().isBlank())
             list.add(new Provider("Groq", "openai/gpt-oss-safeguard-20b",
@@ -161,7 +161,7 @@ public final class AiProviderClient {
         generation.addProperty("responseMimeType", "application/json");
         generation.addProperty("seed", 42);
         JsonObject thinking = new JsonObject();
-        thinking.addProperty("thinkingLevel", "MINIMAL");
+        thinking.addProperty("thinkingLevel", "LOW"); // Gemini 3.8 Flash does not support MINIMAL.
         generation.add("thinkingConfig", thinking);
         payload.add("generationConfig", generation);
         String url = "https://generativelanguage.googleapis.com/v1beta/models/"
