@@ -191,10 +191,11 @@ public final class AiScreenshotCapture {
         }
         if (detectionId != null && metadata != null) {
             try {
-                appendEvidencePanel(filePath, metadata);
+                // Keep the original Minecraft screenshot unchanged; no Nexium evidence panel.
+                Files.writeString(verificationMarker(filePath), "NEXIUM_SCREENSHOT_OK");
                 return detectionId;
-            } catch (Throwable error) {
-                System.err.println("[Nexium] Evidence panel validation failed: " + error.getMessage());
+            } catch (IOException error) {
+                System.err.println("[Nexium] Could not verify original AI screenshot: " + error.getMessage());
                 try { Files.deleteIfExists(filePath); } catch (IOException ignored) {}
                 return DISCARDED_CAPTURE;
             }
