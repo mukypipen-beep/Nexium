@@ -49,16 +49,17 @@ public final class AiProviderClient {
 
     private static List<Provider> configuredProviders() {
         List<Provider> list = new ArrayList<>();
+        // Cloudflare is the primary moderation provider; Groq and Gemini are fallbacks.
+        if (!AiModerationSettings.getCloudflareApiToken().isBlank()
+                && !AiModerationSettings.getCloudflareAccountId().isBlank())
+            list.add(new Provider("Cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+                    AiModerationSettings.getCloudflareApiToken(), AiModerationSettings.getCloudflareAccountId()));
         if (!AiModerationSettings.getGroqApiKey().isBlank())
             list.add(new Provider("Groq", "openai/gpt-oss-safeguard-20b",
                     AiModerationSettings.getGroqApiKey(), ""));
         if (!AiModerationSettings.getGeminiApiKey().isBlank())
             list.add(new Provider("Gemini", "gemini-3.5-flash-lite",
                     AiModerationSettings.getGeminiApiKey(), ""));
-        if (!AiModerationSettings.getCloudflareApiToken().isBlank()
-                && !AiModerationSettings.getCloudflareAccountId().isBlank())
-            list.add(new Provider("Cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-                    AiModerationSettings.getCloudflareApiToken(), AiModerationSettings.getCloudflareAccountId()));
         return list;
     }
 
