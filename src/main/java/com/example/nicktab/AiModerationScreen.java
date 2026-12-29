@@ -453,7 +453,8 @@ public final class AiModerationScreen extends Screen {
                 graphics.text(font, clip(line, Math.max(12, pw / 6)), px + 24, rowY, UiTheme.text(), shadow);
                 rowY += 16;
             }
-        }\n        if (selectedSection == 1) {
+        }
+        if (selectedSection == 1) {
             int labelX = px + 24;
             int labelY = contentY;
             graphics.text(font, "Groq · console.groq.com/keys", labelX, labelY, UiTheme.text(), shadow);
