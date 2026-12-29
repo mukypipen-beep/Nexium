@@ -88,6 +88,48 @@ public final class AiScreenshotCapture {
     }
 
     private static Object findRenderTarget(Minecraft mc) {
+        if (mc == null) return null;
+
+        // In Minecraft 26.2 the main RenderTarget belongs to GameRenderer,
+        // not Minecraft. Resolve the renderer first, then ask it for its target.
+        Object renderer = null;
+        for (String name : List.of("getGameRenderer", "gameRenderer")) {
+            try {
+                Method method = mc.getClass().getMethod(name);
+                if (method.getParameterCount() == 0) {
+                    renderer = method.invoke(mc);
+                    if (renderer != null) break;
+                }
+            } catch (ReflectiveOperationException ignored) {}
+        }
+
+        if (renderer == null) {
+            for (Class<?> type = mc.getClass(); type != null && renderer == null; type = type.getSuperclass()) {
+                for (Field field : type.getDeclaredFields()) {
+                    if (!field.getName().toLowerCase(java.util.Locale.ROOT).contains("gamerenderer")
+                            && !field.getType().getSimpleName().contains("GameRenderer")) continue;
+                    try {
+                        field.setAccessible(true);
+                        renderer = field.get(mc);
+                        if (renderer != null) break;
+                    } catch (ReflectiveOperationException | RuntimeException ignored) {}
+                }
+            }
+        }
+
+        if (renderer != null) {
+            for (String name : List.of("mainRenderTarget", "getMainRenderTarget", "getFramebuffer", "getRenderTarget")) {
+                try {
+                    Method method = renderer.getClass().getMethod(name);
+                    if (method.getParameterCount() == 0) {
+                        Object value = method.invoke(renderer);
+                        if (value != null) return value;
+                    }
+                } catch (ReflectiveOperationException ignored) {}
+            }
+        }
+
+        // Compatibility fallback for versions exposing the target directly on Minecraft.
         for (String name : List.of("getMainRenderTarget", "getFramebuffer", "getRenderTarget")) {
             try {
                 Method method = mc.getClass().getMethod(name);
