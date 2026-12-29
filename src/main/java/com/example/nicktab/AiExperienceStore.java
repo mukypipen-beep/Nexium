@@ -13,6 +13,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.HashMap;
+import java.util.Map;
 
 /** Stores only examples explicitly confirmed or rejected by the moderator. */
 public final class AiExperienceStore {
@@ -46,6 +48,8 @@ public final class AiExperienceStore {
     private static final Path FILE = FabricLoader.getInstance().getConfigDir()
             .resolve("nicktab").resolve("ai-experience.jsonl");
     private static final List<Example> EXAMPLES = new ArrayList<>();
+    // Tokenize stored examples once so large imported datasets remain cheap to query.
+    private static final Map<Example, Set<String>> TOKEN_CACHE = new HashMap<>();
     private static boolean loaded;
 
     private AiExperienceStore() {
@@ -55,7 +59,22 @@ public final class AiExperienceStore {
         if (example == null) return;
         loadIfNeeded();
         EXAMPLES.add(example);
+        TOKEN_CACHE.put(example, tokens(example.message()));
         append(example);
+    }
+
+    /** Adds an example only once, using the stable historical identity key. */
+    public static synchronized boolean addIfAbsent(Example example) {
+        if (example == null) return false;
+        loadIfNeeded();
+        String key = uniqueKey(example);
+        for (Example existing : EXAMPLES) {
+            if (uniqueKey(existing).equals(key)) return false;
+        }
+        EXAMPLES.add(example);
+        TOKEN_CACHE.put(example, tokens(example.message()));
+        append(example);
+        return true;
     }
 
     public static synchronized List<Example> recent() {
@@ -83,6 +102,7 @@ public final class AiExperienceStore {
     public static synchronized void clear() {
         loadIfNeeded();
         EXAMPLES.clear();
+        TOKEN_CACHE.clear();
         try {
             Files.createDirectories(FILE.getParent());
             Files.writeString(FILE, "", StandardCharsets.UTF_8);
@@ -113,6 +133,7 @@ public final class AiExperienceStore {
             if (example == null) continue;
             if (known.add(uniqueKey(example))) {
                 EXAMPLES.add(example);
+                TOKEN_CACHE.put(example, tokens(example.message()));
                 append(example);
                 imported++;
             }
@@ -137,10 +158,23 @@ public final class AiExperienceStore {
         Comparator<Example> ranking = Comparator
                 .comparingInt((Example e) -> sameRuleCount(e.ruleNumbers(), rules)).reversed()
                 .thenComparing(Comparator.comparingInt(
-                        (Example e) -> overlap(queryTokens, tokens(e.message()))).reversed())
+                        (Example e) -> overlap(queryTokens,
+                                TOKEN_CACHE.computeIfAbsent(e, key -> tokens(key.message())))).reversed())
                 .thenComparing(Example::timestamp, Comparator.reverseOrder());
 
-        List<Example> candidates = EXAMPLES.stream().sorted(ranking).toList();
+        // Keep only the best few candidates instead of sorting the entire history for every message.
+        List<Example> candidates = new ArrayList<>(count);
+        for (Example example : EXAMPLES) {
+            int insertAt = 0;
+            while (insertAt < candidates.size()
+                    && ranking.compare(candidates.get(insertAt), example) <= 0) insertAt++;
+            if (insertAt < count) {
+                candidates.add(insertAt, example);
+                if (candidates.size() > count) candidates.remove(candidates.size() - 1);
+            } else if (candidates.size() < count) {
+                candidates.add(example);
+            }
+        }
         List<Example> chosen = new ArrayList<>();
         Example positive = candidates.stream().filter(Example::accepted).findFirst().orElse(null);
         Example negative = candidates.stream().filter(e -> !e.accepted()).findFirst().orElse(null);
@@ -184,7 +218,10 @@ public final class AiExperienceStore {
         try {
             for (String line : Files.readAllLines(FILE, StandardCharsets.UTF_8)) {
                 Example example = decodeLine(line);
-                if (example != null) EXAMPLES.add(example);
+                if (example != null) {
+                    EXAMPLES.add(example);
+                    TOKEN_CACHE.put(example, tokens(example.message()));
+                }
             }
         } catch (IOException error) {
             System.err.println("[Nexium] Could not load AI experience: " + error.getMessage());
