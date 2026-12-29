@@ -496,7 +496,14 @@ public final class AiModerationService {
     }
 
     private static void processAnalysisQueue(long now) {
-        if (requestRunning || rulesRecheckRunning || diagnosticRunning || now - lastRequestAt < MIN_REQUEST_INTERVAL_MS) return;
+        if (requestRunning || rulesRecheckRunning || diagnosticRunning) return;
+
+        // Load Qwen before the first flagged message; do not race a moderation request
+        // against the model-loading request.
+        AiProviderClient.preloadOllamaIfNeeded();
+        if (AiProviderClient.isOllamaPreloadRunning()) return;
+        if (now - lastRequestAt < MIN_REQUEST_INTERVAL_MS) return;
+
         long providerAvailableAt = AiProviderClient.nextProviderAvailabilityTime();
         if (providerAvailableAt > now) {
             status = "Все AI-провайдеры временно отключены; очередь сохранена. "
