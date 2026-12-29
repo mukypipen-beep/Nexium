@@ -31,6 +31,7 @@ public final class ClipboardUtil {
     private static volatile boolean clipboardErrorLogged;
 
     private static final int CF_DIB = 8;
+    private static final int CF_UNICODETEXT = 13;
     private static final int GMEM_MOVEABLE = 0x0002;
     private static final int BI_RGB = 0;
 
@@ -38,14 +39,83 @@ public final class ClipboardUtil {
     }
 
     public static boolean copyText(String text) {
+        String value = text == null ? "" : text;
         try {
-            Toolkit.getDefaultToolkit()
-                    .getSystemClipboard()
-                    .setContents(new StringSelection(text == null ? "" : text), null);
+            if (isWindows()) {
+                copyWindowsText(value);
+            } else {
+                Toolkit.getDefaultToolkit()
+                        .getSystemClipboard()
+                        .setContents(new StringSelection(value), null);
+            }
             return true;
         } catch (Throwable error) {
             System.err.println("[Nexium] Could not copy text: " + error);
+            error.printStackTrace(System.err);
             return false;
+        }
+    }
+
+    /**
+     * Publishes Unicode text directly through the Windows clipboard API.
+     * Avoids AWT's system clipboard, which can be unavailable in Minecraft's
+     * headless/GLFW runtime and otherwise leaves the previous text intact.
+     */
+    private static void copyWindowsText(String text) throws Exception {
+        byte[] payload = (text + "\0").getBytes(StandardCharsets.UTF_16LE);
+        NativeLibrary user32 = NativeLibrary.getInstance("user32");
+        NativeLibrary kernel32 = NativeLibrary.getInstance("kernel32");
+        Function openClipboard = user32.getFunction("OpenClipboard");
+        Function emptyClipboard = user32.getFunction("EmptyClipboard");
+        Function setClipboardData = user32.getFunction("SetClipboardData");
+        Function closeClipboard = user32.getFunction("CloseClipboard");
+        Function globalAlloc = kernel32.getFunction("GlobalAlloc");
+        Function globalLock = kernel32.getFunction("GlobalLock");
+        Function globalUnlock = kernel32.getFunction("GlobalUnlock");
+        Function globalFree = kernel32.getFunction("GlobalFree");
+
+        boolean opened = false;
+        boolean transferred = false;
+        Pointer memory = Pointer.NULL;
+        try {
+            for (int attempt = 0; attempt < 40; attempt++) {
+                if (openClipboard.invokeInt(new Object[]{Pointer.NULL}) != 0) {
+                    opened = true;
+                    break;
+                }
+                Thread.sleep(50L);
+            }
+            if (!opened) {
+                throw new IllegalStateException("OpenClipboard failed (Win32 error " + Native.getLastError() + ")");
+            }
+            if (emptyClipboard.invokeInt(new Object[0]) == 0) {
+                throw new IllegalStateException("EmptyClipboard failed (Win32 error " + Native.getLastError() + ")");
+            }
+
+            memory = globalAlloc.invokePointer(new Object[]{GMEM_MOVEABLE, (long) payload.length});
+            if (memory == null || Pointer.nativeValue(memory) == 0L) {
+                throw new IllegalStateException("GlobalAlloc failed (Win32 error " + Native.getLastError() + ")");
+            }
+            Pointer locked = globalLock.invokePointer(new Object[]{memory});
+            if (locked == null || Pointer.nativeValue(locked) == 0L) {
+                throw new IllegalStateException("GlobalLock failed (Win32 error " + Native.getLastError() + ")");
+            }
+            locked.write(0L, payload, 0, payload.length);
+            globalUnlock.invokeInt(new Object[]{memory});
+
+            Pointer result = setClipboardData.invokePointer(new Object[]{CF_UNICODETEXT, memory});
+            if (result == null || Pointer.nativeValue(result) == 0L) {
+                throw new IllegalStateException("SetClipboardData(CF_UNICODETEXT) failed (Win32 error "
+                        + Native.getLastError() + ")");
+            }
+            transferred = true;
+        } finally {
+            if (opened) {
+                closeClipboard.invokeInt(new Object[0]);
+            }
+            if (memory != null && Pointer.nativeValue(memory) != 0L && !transferred) {
+                globalFree.invokePointer(new Object[]{memory});
+            }
         }
     }
 
