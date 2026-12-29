@@ -464,7 +464,8 @@ public final class AiModerationService {
     }
 
     public static String status() {
-        return status;
+        String providerCooldowns = AiProviderClient.providerCooldownSummary();
+        return providerCooldowns.isBlank() ? status : status + " · " + providerCooldowns;
     }
 
     public static void setHovered(String id, boolean hovered) {
