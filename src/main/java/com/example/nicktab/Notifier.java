@@ -15,6 +15,8 @@ public final class Notifier {
     private static volatile String errorMessage = "";
     private static volatile long errorVisibleUntil;
     private static volatile long lastErrorAt;
+    private static volatile String aiCheckMessage = "";
+    private static volatile long aiCheckVisibleUntil;
 
     private Notifier() {
     }
@@ -22,6 +24,11 @@ public final class Notifier {
     public static void show(String text) {
         message = text == null ? "" : text.replaceAll("\\s+", " ").trim();
         visibleUntil = System.currentTimeMillis() + 3_000L;
+    }
+
+    public static void showAiCheck(String text) {
+        aiCheckMessage = text == null ? "" : text.replaceAll("\\s+", " ").trim();
+        aiCheckVisibleUntil = System.currentTimeMillis() + 3_000L;
     }
 
     public static void showError(String text) {
@@ -48,9 +55,41 @@ public final class Notifier {
             drawBanner(graphics, mc, failure, maxWidth, true);
         }
 
+        String checking = aiCheckMessage;
+        if (!checking.isEmpty() && System.currentTimeMillis() <= aiCheckVisibleUntil) {
+            drawAiCheckBanner(graphics, mc, checking);
+        }
+
         String current = message;
         if (!current.isEmpty() && System.currentTimeMillis() <= visibleUntil) {
             drawBanner(graphics, mc, current, maxWidth, false);
+        }
+    }
+
+    /** Compact AI-in-progress banner: half size, centered at the top of the screen. */
+    private static void drawAiCheckBanner(GuiGraphicsExtractor graphics, Minecraft mc, String value) {
+        final float scale = 0.5f;
+        final int logicalWidth = Math.min(PANEL_WIDTH, Math.max(140, graphics.guiWidth() * 2 - 24));
+        List<String> lines = wrap(mc, value, logicalWidth - 24, 3);
+        int logicalHeight = 12 + mc.font.lineHeight + 5
+                + lines.size() * (mc.font.lineHeight + 2) + 8;
+        int screenWidth = Math.round(logicalWidth * scale);
+        int x = (graphics.guiWidth() - screenWidth) / 2;
+        var pose = graphics.pose();
+        pose.pushMatrix();
+        try {
+            pose.translate(x, 6);
+            pose.scale(scale, scale);
+            graphics.fill(0, 0, logicalWidth, logicalHeight, 0xEE202A36);
+            graphics.fill(0, 0, 3, logicalHeight, 0xFF59A6D8);
+            graphics.text(mc.font, "NEXIUM · ИИ ПРОВЕРЯЕТ", 12, 6, 0xFFFFFFFF, true);
+            int lineY = 8 + mc.font.lineHeight + 4;
+            for (String line : lines) {
+                graphics.text(mc.font, line, 12, lineY, 0xFFFFFFFF, true);
+                lineY += mc.font.lineHeight + 2;
+            }
+        } finally {
+            pose.popMatrix();
         }
     }
 
