@@ -29,7 +29,7 @@ public final class AiProviderClient {
             .connectTimeout(Duration.ofSeconds(6)).build();
     private record Cooldown(long until, String reason) {}
     private static final Map<String, Cooldown> COOLDOWNS = new ConcurrentHashMap<>();
-    private static final Pattern RETRY_SECONDS = Pattern.compile("(?i)(?:try again in\\s+|retryDelay\\s*[\\\": ]+)([0-9]+(?:\\.[0-9]+)?)\\s*s");
+    private static final Pattern RETRY_SECONDS = Pattern.compile("(?i)(?:try again in\\s+|retryDelay[^0-9]*)([0-9]+(?:\\.[0-9]+)?)\\s*s");
     private AiProviderClient() {}
 
     public static CompletableFuture<String> complete(
@@ -143,6 +143,20 @@ public final class AiProviderClient {
         } catch (Exception error) {
             return CompletableFuture.failedFuture(error);
         }
+    }
+
+    /** Earliest time when at least one configured provider can be tried again. */
+    public static long nextProviderAvailabilityTime() {
+        long now = System.currentTimeMillis();
+        long earliest = Long.MAX_VALUE;
+        boolean configured = false;
+        for (Provider provider : configuredProviders()) {
+            configured = true;
+            Cooldown cooldown = COOLDOWNS.get(provider.name());
+            if (cooldown == null || cooldown.until() <= now) return now;
+            earliest = Math.min(earliest, cooldown.until());
+        }
+        return configured ? earliest : now;
     }
 
     /** Human-readable provider state for Nexium diagnostics. */
