@@ -443,7 +443,17 @@ public final class AiModerationScreen extends Screen {
             graphics.text(font, clip(sectionDescription(), Math.max(12, (pw - 48) / 6)),
                     px + 24, cardY + 9, UiTheme.muted(), shadow);
         }
-        if (selectedSection == 6) {\n            int rowY = contentY + 12;\n            graphics.text(font, "СОХРАНЁННЫЕ УЧАСТНИКИ: " + TeamRosterStore.size(), px + 24, rowY, UiTheme.text(), shadow);\n            rowY += 22;\n            for (TeamRosterStore.Member member : TeamRosterStore.members()) {\n                if (rowY > py + ph - 70) break;\n                String line = member.nickname() + "  ·  " + member.rank();\n                graphics.text(font, clip(line, Math.max(12, pw / 6)), px + 24, rowY, UiTheme.text(), shadow);\n                rowY += 16;\n            }\n        }\n        if (selectedSection == 1) {
+        if (selectedSection == 6) {
+            int rowY = contentY + 12;
+            graphics.text(font, "СОХРАНЁННЫЕ УЧАСТНИКИ: " + TeamRosterStore.size(), px + 24, rowY, UiTheme.text(), shadow);
+            rowY += 22;
+            for (TeamRosterStore.Member member : TeamRosterStore.members()) {
+                if (rowY > py + ph - 70) break;
+                String line = member.nickname() + "  ·  " + member.rank();
+                graphics.text(font, clip(line, Math.max(12, pw / 6)), px + 24, rowY, UiTheme.text(), shadow);
+                rowY += 16;
+            }
+        }\n        if (selectedSection == 1) {
             int labelX = px + 24;
             int labelY = contentY;
             graphics.text(font, "Groq · console.groq.com/keys", labelX, labelY, UiTheme.text(), shadow);
@@ -467,7 +477,8 @@ public final class AiModerationScreen extends Screen {
             case 1 -> "Groq, Gemini и Cloudflare. Ключи скрываются и сохраняются локально.";
             case 2 -> "Контекст, таймеры уведомлений и источник правил.";
             case 3 -> "Ручная проверка текста по правилам сервера без наказаний.";
-            case 4 -> "Общий опыт всех моделей. Подтверждения и ошибки хранятся локально.";\n            case 6 -> "Распознанные ники и ранги сотрудников проекта.";
+            case 4 -> "Общий опыт всех моделей. Подтверждения и ошибки хранятся локально.";
+            case 6 -> "Распознанные ники и ранги сотрудников проекта.";
             default -> "Качество и среднее время ответа каждой модели.";
         };
     }
