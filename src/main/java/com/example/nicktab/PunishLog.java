@@ -590,9 +590,14 @@ public final class PunishLog {
                     || event.reason == null) continue;
             boolean containsRule = Arrays.asList(event.reason.split("[^0-9.]+")).contains(ruleNumber);
             if (!containsRule) continue;
-            boolean duplicate = matched.stream().anyMatch(previous ->
-                    previous.reason.equalsIgnoreCase(event.reason)
-                            && Math.abs(previous.timestamp - event.timestamp) <= 120_000L);
+            boolean eventIsServerMirror = event.command.startsWith("server_") || "server".equals(event.command);
+            boolean duplicate = matched.stream().anyMatch(previous -> {
+                boolean previousIsServerMirror = previous.command.startsWith("server_")
+                        || "server".equals(previous.command);
+                return previousIsServerMirror != eventIsServerMirror
+                        && previous.reason.equalsIgnoreCase(event.reason)
+                        && Math.abs(previous.timestamp - event.timestamp) <= 120_000L;
+            });
             if (!duplicate) matched.add(event);
         }
         return matched.size();

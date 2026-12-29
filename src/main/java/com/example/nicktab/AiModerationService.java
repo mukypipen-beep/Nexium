@@ -834,8 +834,12 @@ public final class AiModerationService {
                             .append(" | история игрока: ").append(compact(example.context(), 900))
                             .append('\n');
                 } else if (ServerRules.currentVersion().equals(example.rulesVersion())) {
-                    prompt.append("AI_CONFIRMED".equals(example.source())
-                                    ? "ПОДТВЕРЖДЁННЫЙ ПРИМЕР" : "ОТКЛОНЁННЫЙ ПРИМЕР")
+                    String exampleLabel = switch (example.source()) {
+                        case "AI_CONFIRMED" -> "ПОДТВЕРЖДЁННЫЙ ПРИМЕР";
+                        case "AI_CORRECTED" -> "ИСПРАВЛЕННЫЙ МОДЕРАТОРОМ ПРИМЕР";
+                        default -> "ОТКЛОНЁННЫЙ ПРИМЕР";
+                    };
+                    prompt.append(exampleLabel)
                             .append(" | версия: ").append(example.rulesVersion())
                             .append(" | пункты: ").append(String.join("+", example.ruleNumbers()))
                             .append(" | текст: ").append(compact(example.message(), 280))

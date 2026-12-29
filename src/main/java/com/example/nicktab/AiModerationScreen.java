@@ -502,10 +502,16 @@ public final class AiModerationScreen extends Screen {
         if (selectedSection == 1) {
             int labelX = px + 24;
             int labelY = contentY;
-            graphics.text(font, "Groq · console.groq.com/keys", labelX, labelY, UiTheme.text(), shadow);
-            graphics.text(font, "Gemini · aistudio.google.com/apikey", labelX, labelY + 40, UiTheme.text(), shadow);
-            graphics.text(font, "Cloudflare · API Token", labelX, labelY + 80, UiTheme.text(), shadow);
-            graphics.text(font, "Cloudflare · Account ID", labelX, labelY + 120, UiTheme.text(), shadow);
+            int gap = 6;
+            int half = (pw - 48 - gap) / 2;
+            graphics.text(font, "Ollama endpoint", labelX, labelY + 28, UiTheme.text(), shadow);
+            graphics.text(font, "Модель Ollama", labelX + half + gap, labelY + 28, UiTheme.text(), shadow);
+            graphics.text(font, "Groq · console.groq.com/keys", labelX, labelY + 68, UiTheme.text(), shadow);
+            graphics.text(font, "Gemini · aistudio.google.com/apikey",
+                    labelX + half + gap, labelY + 68, UiTheme.text(), shadow);
+            graphics.text(font, "Cloudflare · API Token", labelX, labelY + 108, UiTheme.text(), shadow);
+            graphics.text(font, "Cloudflare · Account ID",
+                    labelX + half + gap, labelY + 108, UiTheme.text(), shadow);
         }
         if (!status.isBlank()) {
             int statusColor = status.startsWith("Не удалось") || status.startsWith("Импорт не")

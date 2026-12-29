@@ -80,7 +80,7 @@ public final class AiProviderClient {
 
     public static CompletableFuture<Void> testConnection() {
         return complete("", "", "Ты выполняешь проверку подключения к AI API. Верни только JSON {\"detections\":[]}.",
-                "Проверка соединения. Верни ровно {\"detections\":[]} и ничего больше.", 200, 10)
+                "Проверка соединения. Верни ровно {\"detections\":[]} и ничего больше.", 200, 45)
                 .thenApply(ignored -> null);
     }
 
