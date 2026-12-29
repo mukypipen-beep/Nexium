@@ -480,7 +480,17 @@ public final class AiModerationService {
 
     public static void reject(String id) {
         Minecraft mc = Minecraft.getInstance();
-        mc.execute(() -> rejectOnClient(id));
+        mc.execute(() -> {
+            AiDetection detection = active;
+            if (detection == null || !detection.id().equals(id)) return;
+            mc.gui.setScreen(new AiCorrectionScreen(mc.gui.screen(), id));
+        });
+    }
+
+    /** Called only after the moderator confirms the corrected classification in the correction screen. */
+    public static void saveCorrection(String id, List<String> correctedRules, String explanation) {
+        Minecraft.getInstance().execute(() ->
+                saveCorrectionOnClient(id, correctedRules == null ? List.of() : correctedRules, explanation));
     }
 
     /** Returns true when the just-written screenshot belongs to a provisional AI evidence capture. */
@@ -1500,24 +1510,58 @@ public final class AiModerationService {
                 millis / 60_000L + (millis % 60_000L == 0L ? 0L : 1L));
     }
 
-    private static void rejectOnClient(String id) {
+    private static void saveCorrectionOnClient(String id, List<String> requestedRules, String explanation) {
         AiDetection detection = active;
         if (detection == null || !detection.id().equals(id)) return;
+
+        LinkedHashSet<String> validatedRules = new LinkedHashSet<>();
+        for (String rule : requestedRules) {
+            String normalized = rule == null ? "" : rule.trim();
+            if (!normalized.matches("\\d+(?:\\.\\d+)+") || ServerRules.ruleInfo(normalized) == null) {
+                Notifier.showError("Исправление не сохранено: неизвестный пункт правил " + normalized);
+                return;
+            }
+            validatedRules.add(normalized);
+        }
+
         List<java.nio.file.Path> saved = List.of();
         try {
             saved = AiScreenshotCapture.saveConfirmed(id, detection.screenshots());
         } catch (Exception error) {
-            System.err.println("[Nexium] Could not preserve rejected AI evidence: " + error.getMessage());
+            System.err.println("[Nexium] Could not preserve corrected AI evidence: " + error.getMessage());
         }
+
+        boolean correctedViolation = !validatedRules.isEmpty();
+        String originalRules = String.join("+", detection.ruleNumbers());
+        String finalRules = String.join("+", validatedRules);
+        String details = explanation == null || explanation.isBlank()
+                ? "Быстрое исправление модератора" : explanation.trim();
+        String correctionContext = detection.allContextForExperience()
+                + "\\n[Исходная классификация AI: " + (originalRules.isBlank() ? "нет" : originalRules) + "]"
+                + "\\n[Исправление модератора: " + (correctedViolation ? finalRules : "нарушения нет") + "]"
+                + "\\n[Пояснение: " + details + "]";
+        String source = correctedViolation ? "AI_CORRECTED" : "AI_REJECTED";
+
         AiExperienceStore.add(new AiExperienceStore.Example(
-                System.currentTimeMillis(), false, detection.confidence().name(),
+                System.currentTimeMillis(), correctedViolation, detection.confidence().name(),
                 detection.rulesVersion(), detection.pseudonym(), detection.allMessagesForExperience(),
-                detection.allContextForExperience(), detection.ruleNumbers(), ""
+                correctionContext, List.copyOf(validatedRules), "", source
         ));
         AiModerationStats.recordFeedback(false);
+
+        String decision = correctedViolation
+                ? "AI_ERROR_CORRECTED:" + finalRules + " (AI:" + (originalRules.isBlank() ? "none" : originalRules) + ")"
+                : "AI_ERROR_NO_VIOLATION (AI:" + (originalRules.isBlank() ? "none" : originalRules) + ")";
+        AiModerationJournal.add(new AiModerationJournal.Entry(
+                System.currentTimeMillis(), detection.nickname(), detection.pseudonym(),
+                detection.latestMessage(), finalRules, detection.confidence().name(), "",
+                decision, saved.stream().map(java.nio.file.Path::toString).toList(),
+                detection.rulesVersion()));
         if (saved.isEmpty()) AiScreenshotCapture.delete(id);
-        addJournal(detection, "REJECTED", saved);
         removeResolved(detection);
+        Notifier.show(correctedViolation
+                ? "Исправление сохранено в базу AI: " + finalRules
+                : "Сохранено: в сообщении нет нарушения. Пример добавлен в базу AI.");
     }
 
     private static void expire(AiDetection detection) {

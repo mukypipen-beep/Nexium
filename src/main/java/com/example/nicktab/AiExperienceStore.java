@@ -90,7 +90,8 @@ public final class AiExperienceStore {
     public static synchronized int acceptedCount() {
         loadIfNeeded();
         return (int) EXAMPLES.stream()
-                .filter(example -> "AI_CONFIRMED".equals(example.source())).count();
+                .filter(example -> "AI_CONFIRMED".equals(example.source())
+                        || "AI_CORRECTED".equals(example.source())).count();
     }
 
     public static synchronized int rejectedCount() {
