@@ -509,13 +509,13 @@ public final class AiModerationScreen extends Screen {
     private java.util.List<String> wrapStatus(String value, int maxWidth) {
         java.util.List<String> result = new java.util.ArrayList<>();
         if (value == null || value.isBlank()) return result;
-        for (String paragraph : value.split("\R", -1)) {
+        for (String paragraph : value.split("\\R", -1)) {
             if (paragraph.isBlank()) {
                 result.add("");
                 continue;
             }
             StringBuilder line = new StringBuilder();
-            for (String word : paragraph.trim().split("\s+")) {
+            for (String word : paragraph.trim().split("\\s+")) {
                 if (line.length() > 0 && font.width(line + " " + word) <= maxWidth) {
                     line.append(' ').append(word);
                     continue;
