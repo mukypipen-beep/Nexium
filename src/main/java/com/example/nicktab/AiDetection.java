@@ -36,6 +36,8 @@ public final class AiDetection {
     private boolean captureFailedFinal;
     private int captureAttempts;
     private long retryAtMillis;
+    private String evidenceTranscript = "";
+    private long evidenceMessageTimestamp;
 
     AiDetection(String id, String nickname, String pseudonym, UUID playerUuid,
                 String message, String context, String rulesVersion,
@@ -79,6 +81,12 @@ public final class AiDetection {
     public List<String> messages() { return List.copyOf(messages); }
     public List<String> contextSnapshots() { return List.copyOf(contextSnapshots); }
     public List<Path> screenshots() { return List.copyOf(screenshots); }
+    public synchronized String evidenceTranscript() { return evidenceTranscript; }
+    public synchronized long evidenceMessageTimestamp() { return evidenceMessageTimestamp; }
+    public synchronized void setEvidenceContext(String transcript, long timestamp) {
+        evidenceTranscript = transcript == null ? "" : transcript;
+        evidenceMessageTimestamp = timestamp;
+    }
     public boolean captureComplete() { return !screenshots.isEmpty() && !capturePending && !captureFailedFinal; }
     public boolean capturePending() { return capturePending; }
     public boolean active() { return active; }
