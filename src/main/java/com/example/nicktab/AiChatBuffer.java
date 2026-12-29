@@ -8,15 +8,16 @@ import java.util.concurrent.atomic.AtomicLong;
 /** Volatile rolling chat context. Ordinary chat is not written to disk. */
 public final class AiChatBuffer {
     public record Entry(long id, long timestamp, String playerName, String playerUuid,
-                        String pseudonym, String message) {}
+                        String pseudonym, String message, String rank, boolean teamMember) {}
     private static final Deque<Entry> ENTRIES = new ArrayDeque<>();
     private static final AtomicLong IDS = new AtomicLong();
     private AiChatBuffer() {}
 
     public static synchronized Entry add(String playerName, String playerUuid,
-                                          String pseudonym, String message) {
+                                          String pseudonym, String message, String rank, boolean teamMember) {
         long now = System.currentTimeMillis();
-        Entry entry = new Entry(IDS.incrementAndGet(), now, playerName, playerUuid, pseudonym, message);
+        Entry entry = new Entry(IDS.incrementAndGet(), now, playerName, playerUuid, pseudonym, message,
+                rank == null ? "" : rank, teamMember);
         ENTRIES.addLast(entry);
         prune(now - 15 * 60_000L);
         while (ENTRIES.size() > 600) ENTRIES.removeFirst();
@@ -57,7 +58,8 @@ public final class AiChatBuffer {
 
         StringBuilder full = new StringBuilder();
         for (Entry entry : entries) {
-            full.append(entry.pseudonym()).append(": ").append(entry.message()).append('\n');
+            full.append(entry.teamMember() ? "[КОМАНДА · " + entry.rank() + "] " : "")
+                    .append(entry.pseudonym()).append(": ").append(entry.message()).append('\n');
         }
         if (full.length() <= limit) return full.toString();
 
@@ -81,7 +83,8 @@ public final class AiChatBuffer {
         if (!recent.isEmpty()) {
             if (!result.isEmpty()) result.append("\nПОСЛЕДНИЕ СООБЩЕНИЯ (дословно):\n");
             for (Entry entry : recent) {
-                result.append(entry.pseudonym()).append(": ").append(entry.message()).append('\n');
+                result.append(entry.teamMember() ? "[КОМАНДА · " + entry.rank() + "] " : "")
+                        .append(entry.pseudonym()).append(": ").append(entry.message()).append('\n');
             }
         }
         return result.toString();
