@@ -116,7 +116,13 @@ public final class AiModerationService {
                 parsed.nickname(), parsed.uuid() == null ? "" : parsed.uuid().toString(),
                 pseudonym, parsed.message(), parsed.rank(), parsed.teamMember());
 
-        if (entry.teamMember()) {\n            lastPipelineNote = \"Сообщение участника команды сохранено в контексте (\" + entry.rank() + \"); обычная автомодерация пропущена\";\n            return;\n        }\n\n        String localSignal = preliminaryLocalSignal(entry);
+        if (entry.teamMember()) {
+            lastPipelineNote = "Сообщение участника команды сохранено в контексте (" + entry.rank()
+                    + "); обычная автомодерация пропущена";
+            return;
+        }
+
+        String localSignal = preliminaryLocalSignal(entry);
         if (localSignal != null) {
             Notifier.show("NEXIUM: " + compact(parsed.nickname(), 16) + " — "
                     + localSignal + "; ИИ проверяет контекст.");
