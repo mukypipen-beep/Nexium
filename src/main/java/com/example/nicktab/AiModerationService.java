@@ -165,6 +165,7 @@ public final class AiModerationService {
                 + ", успешных " + cloudAnalysisSuccesses
                 + ", обнаружений " + cloudDetections
                 + ". Источник: " + lastChatSource
+                + ". Провайдеры: " + AiProviderClient.providerStatusSummary()
                 + ". Последнее: " + compact(lastPipelineNote, 130);
     }
 
@@ -495,6 +496,13 @@ public final class AiModerationService {
 
     private static void processAnalysisQueue(long now) {
         if (requestRunning || rulesRecheckRunning || diagnosticRunning || now - lastRequestAt < MIN_REQUEST_INTERVAL_MS) return;
+        long providerAvailableAt = AiProviderClient.nextProviderAvailabilityTime();
+        if (providerAvailableAt > now) {
+            status = "Все AI-провайдеры временно отключены; очередь сохранена. "
+                    + AiProviderClient.providerStatusSummary();
+            lastPipelineNote = status;
+            return;
+        }
         if (freeDailyLimitUntil > now) {
             status = "Бесплатная квота AI-провайдер исчерпана; очередь сохранена до сброса лимита";
             return;
