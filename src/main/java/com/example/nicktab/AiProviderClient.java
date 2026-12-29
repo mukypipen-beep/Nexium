@@ -321,7 +321,66 @@ public final class AiProviderClient {
         payload.add("messages", messages);
         payload.addProperty("stream", false);
         payload.addProperty("think", false);
-        payload.addProperty("format", "json");
+        // Ollama accepts a JSON Schema in "format". Constraining the response shape
+        // reduces malformed JSON and avoids expensive retry/fallback cycles.
+        JsonObject schema = new JsonObject();
+        schema.addProperty("type", "object");
+        JsonObject rootProperties = new JsonObject();
+        JsonObject detections = new JsonObject();
+        detections.addProperty("type", "array");
+        JsonObject detectionItems = new JsonObject();
+        detectionItems.addProperty("type", "object");
+        JsonObject detectionProperties = new JsonObject();
+
+        JsonObject messageId = new JsonObject();
+        messageId.addProperty("type", "integer");
+        detectionProperties.add("message_id", messageId);
+
+        JsonObject ruleNumbers = new JsonObject();
+        ruleNumbers.addProperty("type", "array");
+        JsonObject ruleNumberItems = new JsonObject();
+        ruleNumberItems.addProperty("type", "string");
+        ruleNumbers.add("items", ruleNumberItems);
+        detectionProperties.add("rule_numbers", ruleNumbers);
+
+        JsonObject confidence = new JsonObject();
+        confidence.addProperty("type", "string");
+        JsonArray confidenceValues = new JsonArray();
+        confidenceValues.add("LOW");
+        confidenceValues.add("MEDIUM");
+        confidenceValues.add("HIGH");
+        confidence.add("enum", confidenceValues);
+        detectionProperties.add("confidence", confidence);
+
+        JsonObject muteDurations = new JsonObject();
+        muteDurations.addProperty("type", "object");
+        JsonObject durationValue = new JsonObject();
+        durationValue.addProperty("type", "string");
+        muteDurations.add("additionalProperties", durationValue);
+        detectionProperties.add("mute_durations", muteDurations);
+
+        JsonObject maskSupported = new JsonObject();
+        maskSupported.addProperty("type", "boolean");
+        detectionProperties.add("mask_context_supported", maskSupported);
+
+        detectionItems.add("properties", detectionProperties);
+        JsonArray requiredDetection = new JsonArray();
+        requiredDetection.add("message_id");
+        requiredDetection.add("rule_numbers");
+        requiredDetection.add("confidence");
+        requiredDetection.add("mute_durations");
+        requiredDetection.add("mask_context_supported");
+        detectionItems.add("required", requiredDetection);
+        detectionItems.addProperty("additionalProperties", false);
+        detections.add("items", detectionItems);
+        rootProperties.add("detections", detections);
+        schema.add("properties", rootProperties);
+        JsonArray requiredRoot = new JsonArray();
+        requiredRoot.add("detections");
+        schema.add("required", requiredRoot);
+        schema.addProperty("additionalProperties", false);
+        payload.add("format", schema);
+
         JsonObject options = new JsonObject();
         options.addProperty("temperature", 0.1);
         options.addProperty("num_ctx", 4096);
