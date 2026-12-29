@@ -474,40 +474,33 @@ public final class AiModerationScreen extends Screen {
 
             if (selectedSection == 3) {
                 int statusY = contentY + 64;
-                int statusBottom = py + ph - 44;
-                int lineStep = font.lineHeight + 2;
-                int visibleLines = Math.max(1, (statusBottom - statusY - 22) / lineStep);
+                int statusBottom = py + ph - 40;
+                int visibleLines = Math.max(1, (statusBottom - statusY - 12) / 10);
                 int maxScroll = Math.max(0, lines.size() - visibleLines);
                 statusScrollOffset = Math.max(0, Math.min(statusScrollOffset, maxScroll));
                 UiTheme.drawCard(graphics, statusX - 8, statusY - 8,
-                        statusWidth + 16, statusBottom - statusY + 12, false);
-                graphics.enableScissor(statusX, statusY, statusX + statusWidth, statusBottom - 14);
+                        statusWidth + 16, statusBottom - statusY + 8, false);
                 for (int i = 0; i < visibleLines && statusScrollOffset + i < lines.size(); i++) {
                     graphics.text(font, lines.get(statusScrollOffset + i),
-                            statusX, statusY + i * lineStep, statusColor, shadow);
+                            statusX, statusY + i * 10, statusColor, shadow);
                 }
-                graphics.disableScissor();
                 if (maxScroll > 0) {
                     String hint = "Прокрутка: " + (statusScrollOffset + 1) + "-"
                             + Math.min(lines.size(), statusScrollOffset + visibleLines)
                             + " / " + lines.size();
-                    graphics.text(font, fitStatusLine(hint, statusWidth), statusX,
-                            statusBottom - font.lineHeight - 3, UiTheme.muted(), shadow);
+                    graphics.text(font, hint, statusX, statusBottom - 8, UiTheme.muted(), shadow);
                 }
             } else {
-                int statusY = py + ph - 62;
-                int lineStep = font.lineHeight + 2;
-                int visibleLines = 2;
+                int statusY = py + ph - 61;
+                int visibleLines = 3;
                 int maxScroll = Math.max(0, lines.size() - visibleLines);
                 statusScrollOffset = Math.max(0, Math.min(statusScrollOffset, maxScroll));
-                graphics.enableScissor(statusX, statusY, statusX + statusWidth, py + ph - 34);
                 for (int i = 0; i < visibleLines && statusScrollOffset + i < lines.size(); i++) {
                     graphics.text(font, lines.get(statusScrollOffset + i),
-                            statusX, statusY + i * lineStep, statusColor, shadow);
+                            statusX, statusY + i * 10, statusColor, shadow);
                 }
-                graphics.disableScissor();
                 if (maxScroll > 0) {
-                    graphics.text(font, "↕", px + pw - 22, statusY + lineStep, UiTheme.muted(), shadow);
+                    graphics.text(font, "↕", px + pw - 22, statusY + 10, UiTheme.muted(), shadow);
                 }
             }
         }
@@ -566,11 +559,11 @@ public final class AiModerationScreen extends Screen {
                                  double horizontalAmount, double verticalAmount) {
         if (!status.isBlank() && mouseX >= px + 12 && mouseX <= px + pw - 12) {
             boolean inOutput = selectedSection == 3
-                    ? mouseY >= contentY + 56 && mouseY <= py + ph - 44
-                    : mouseY >= py + ph - 66 && mouseY <= py + ph - 34;
+                    ? mouseY >= contentY + 56 && mouseY <= py + ph - 40
+                    : mouseY >= py + ph - 66 && mouseY <= py + ph - 30;
             if (inOutput) {
                 int maxLines = selectedSection == 3
-                        ? Math.max(1, (py + ph - 44 - (contentY + 64) - 22) / (font.lineHeight + 2)) : 2;
+                        ? Math.max(1, (py + ph - 40 - (contentY + 64) - 12) / 10) : 3;
                 int totalLines = wrapStatus(status, Math.max(40, pw - 48)).size();
                 int maxScroll = Math.max(0, totalLines - maxLines);
                 int step = verticalAmount > 0 ? -3 : 3;
