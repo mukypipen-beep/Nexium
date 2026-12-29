@@ -128,8 +128,8 @@ public final class AiModerationService {
 
         String localSignal = preliminaryLocalSignal(entry);
         if (localSignal != null) {
-            Notifier.show("NEXIUM: " + compact(parsed.nickname(), 16) + " — "
-                    + localSignal + "; ИИ проверяет контекст.");
+            Notifier.showAiCheck(compact(parsed.nickname(), 16) + " — "
+                    + localSignal + "; анализирую контекст.");
             lastPipelineNote = "Локальный сигнал: " + localSignal + "; поставлено в AI-очередь";
         } else {
             lastPipelineNote = "Сообщение игрока поставлено в AI-очередь";
