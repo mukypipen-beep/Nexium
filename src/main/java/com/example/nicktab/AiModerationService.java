@@ -1698,6 +1698,6 @@ public final class AiModerationService {
         }
         String message = cause.getMessage();
         if (message == null || message.isBlank()) return cause.getClass().getSimpleName();
-        return message.length() > 120 ? message.substring(0, 120) : message;
+        return message; // Preserve the complete provider error for clipboard diagnostics.
     }
 }
