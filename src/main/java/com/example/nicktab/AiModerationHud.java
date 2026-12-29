@@ -10,9 +10,9 @@ import java.util.List;
 /** Compact right-top moderation card. Click handling is routed by a MouseHandler mixin. */
 public final class AiModerationHud {
     private static final int OUTER = 8;
-    private static final int WIDTH = 310;
-    private static final int PAD = 10;
-    private static final int BUTTON_HEIGHT = 19;
+    private static final int WIDTH = 155;
+    private static final int PAD = 5;
+    private static final int BUTTON_HEIGHT = 14;
     private static volatile int mouseX;
     private static volatile int mouseY;
     private static volatile Rect confirmRect = new Rect(0, 0, 0, 0);
@@ -36,30 +36,43 @@ public final class AiModerationHud {
         if (AiScreenshotCapture.isCapturing()) {
             AiDetection current = AiModerationService.activeDetection();
             if (current != null) current.setHovered(false);
-            renderedId = "";
-            confirmRect = new Rect(0, 0, 0, 0);
-            rejectRect = new Rect(0, 0, 0, 0);
+            clearHitboxes();
             return;
         }
         AiDetection detection = AiModerationService.activeDetection();
         if (detection == null) {
-            renderedId = "";
-            confirmRect = new Rect(0, 0, 0, 0);
-            rejectRect = new Rect(0, 0, 0, 0);
+            clearHitboxes();
             return;
         }
 
         Minecraft mc = Minecraft.getInstance();
         int panelW = Math.min(WIDTH, graphics.guiWidth() - 16);
-        if (panelW < 240) return;
+        if (panelW < 120) {
+            clearHitboxes();
+            return;
+        }
         int x = graphics.guiWidth() - panelW - OUTER;
         int y = OUTER;
         int innerW = panelW - PAD * 2;
-        List<String> messageLines = wrap(mc, detection.latestMessage(), innerW - 12, 3);
+        int textW = innerW - 4;
+        List<String> messageLines = wrap(mc, detection.latestMessage(), textW, 2);
 
-        int messageH = 14 + messageLines.size() * (mc.font.lineHeight + 1) + 4;
-        int showMute = detection.hasMuteRules() ? 1 : 0;
-        int panelH = 22 + 14 + messageH + 6 + 25 + showMute * 14 + 14 + 14 + 4 + BUTTON_HEIGHT * 2 + 5 + 12 + 8;
+        // The compact layout keeps normal-size text while reducing the card itself.
+        int messageH = 4 + messageLines.size() * (mc.font.lineHeight + 1);
+        int infoH = detection.hasMuteRules() ? 18 : 9;
+        int cy = y + 19;
+        int playerY = cy;
+        cy += 10;
+        int msgY = cy;
+        cy += messageH + 3;
+        int infoY = cy;
+        cy += infoH + 1;
+        int screenshotY = cy;
+        cy += 9;
+        int buttonsY = cy;
+        cy += BUTTON_HEIGHT + 3;
+        int queueY = cy;
+        int panelH = queueY - y + 11;
 
         UiTheme.drawPanel(graphics, x, y, panelW, panelH);
         boolean shadow = !UiTheme.light();
@@ -68,79 +81,74 @@ public final class AiModerationHud {
         int textColor = UiTheme.text();
         int muted = UiTheme.muted();
 
-        graphics.text(mc.font, "NEXIUM", left, y + 7, UiTheme.accent(), shadow);
-        String header = "Проверка чата";
-        graphics.text(mc.font, header, right - mc.font.width(header), y + 7, muted, shadow);
-        UiTheme.drawDivider(graphics, left, y + 21, innerW);
+        graphics.text(mc.font, "NEXIUM", left, y + 4, UiTheme.accent(), shadow);
+        String header = "ИИ · проверка";
+        graphics.text(mc.font, header, right - mc.font.width(header), y + 4, muted, shadow);
+        UiTheme.drawDivider(graphics, left, y + 15, innerW);
 
-        int cy = y + 27;
-        String playerLine = "ИГРОК: " + detection.nickname();
-        graphics.text(mc.font, playerLine, left, cy, textColor, shadow);
-        cy += 15;
+        String playerLine = fit(mc, "Игрок: " + detection.nickname(), textW);
+        graphics.text(mc.font, playerLine, left, playerY, textColor, shadow);
 
-        int msgY = cy;
         UiTheme.drawCard(graphics, left, msgY, innerW, messageH, false);
-        graphics.text(mc.font, "СООБЩЕНИЕ", left + 6, msgY + 3, muted, shadow);
-        int lineY = msgY + 14;
+        int lineY = msgY + 2;
         for (String line : messageLines) {
-            graphics.text(mc.font, line, left + 7, lineY, textColor, shadow);
+            graphics.text(mc.font, line, left + 3, lineY, textColor, shadow);
             lineY += mc.font.lineHeight + 1;
         }
-        cy = msgY + messageH + 5;
 
-        graphics.text(mc.font, "Правила:", left, cy, muted, shadow);
-        String ruleText = detection.ruleNumbers().isEmpty()
-                ? "—" : String.join(" + ", detection.ruleNumbers());
-        graphics.text(mc.font, ruleText, left + mc.font.width("Правила: "), cy, UiTheme.accent(), shadow);
-        cy += 14;
-
-        if (showMute == 1) {
-            String duration = detection.muteDurationsComplete()
-                    ? formatDuration(detection.totalMuteMillis()) : "Не определено";
-            graphics.text(mc.font, "Мут: " + duration, right - mc.font.width("Мут: " + duration), cy, textColor, shadow);
-            cy += 14;
-        }
-
+        String rules = detection.ruleNumbers().isEmpty()
+                ? "—" : String.join("+", detection.ruleNumbers());
         String confidence = switch (detection.confidence()) {
             case LOW -> "Низкая";
             case MEDIUM -> "Средняя";
             case HIGH -> "Высокая";
         };
-        graphics.text(mc.font, "Уверенность:", left, cy, muted, shadow);
         int confidenceColor = switch (detection.confidence()) {
             case LOW -> 0xFFE06B72;
             case MEDIUM -> 0xFFE5B45B;
             case HIGH -> 0xFF55C98A;
         };
-        graphics.text(mc.font, confidence, right - mc.font.width(confidence), cy, confidenceColor, shadow);
-        cy += 14;
+        graphics.text(mc.font, fit(mc, "Правила: " + rules, textW), left, infoY, muted, shadow);
+        if (detection.hasMuteRules()) {
+            String duration = detection.muteDurationsComplete()
+                    ? formatDuration(detection.totalMuteMillis()) : "не опр.";
+            String detail = "Увер.: " + confidence + " · мут " + duration;
+            graphics.text(mc.font, fit(mc, detail, textW), left, infoY + 9, confidenceColor, shadow);
+        } else {
+            String detail = "Уверенность: " + confidence;
+            graphics.text(mc.font, fit(mc, detail, textW), left, infoY, confidenceColor, shadow);
+        }
 
-        String screenshot = detection.screenshotStatus();
         int screenshotColor = detection.canConfirm() ? 0xFF55C98A : 0xFFE5B45B;
-        graphics.text(mc.font, screenshot, left, cy, screenshotColor, shadow);
-        cy += 14;
+        graphics.text(mc.font, fit(mc, detection.screenshotStatus(), textW),
+                left, screenshotY, screenshotColor, shadow);
 
-        int buttonW = innerW;
-        confirmRect = new Rect(left, cy, buttonW, BUTTON_HEIGHT);
+        int buttonGap = 4;
+        int buttonW = (innerW - buttonGap) / 2;
+        confirmRect = new Rect(left, buttonsY, buttonW, BUTTON_HEIGHT);
         int confirmFill = detection.canConfirm() ? 0xFF277B54 : 0xFF48515D;
         graphics.fill(confirmRect.x(), confirmRect.y(),
                 confirmRect.x() + confirmRect.w(), confirmRect.y() + confirmRect.h(), confirmFill);
-        drawCentered(graphics, mc, "Подтвердить нарушение", confirmRect, 0xFFFFFFFF);
+        drawCenteredFitted(graphics, mc, "Подтвердить", confirmRect, 0xFFFFFFFF);
 
-        cy += BUTTON_HEIGHT + 5;
-        rejectRect = new Rect(left, cy, buttonW, BUTTON_HEIGHT);
+        rejectRect = new Rect(left + buttonW + buttonGap, buttonsY, innerW - buttonW - buttonGap, BUTTON_HEIGHT);
         graphics.fill(rejectRect.x(), rejectRect.y(),
                 rejectRect.x() + rejectRect.w(), rejectRect.y() + rejectRect.h(), 0xFF963D46);
-        drawCentered(graphics, mc, "ИИ ошибся", rejectRect, 0xFFFFFFFF);
+        drawCenteredFitted(graphics, mc, "ИИ ошибся", rejectRect, 0xFFFFFFFF);
 
-        cy += BUTTON_HEIGHT + 5;
-        String queue = "Ещё обнаружений в очереди: " + AiModerationService.waitingCount();
-        graphics.text(mc.font, queue,
-                x + (panelW - mc.font.width(queue)) / 2, cy, muted, shadow);
+        String queue = "В очереди: " + AiModerationService.waitingCount();
+        graphics.text(mc.font, fit(mc, queue, textW),
+                x + (panelW - mc.font.width(fit(mc, queue, textW))) / 2, queueY, muted, shadow);
 
         boolean hovered = mouseX >= x && mouseX < x + panelW && mouseY >= y && mouseY < y + panelH;
         detection.setHovered(hovered);
         renderedId = detection.id();
+    }
+
+    private static void clearHitboxes() {
+        renderedId = "";
+        confirmRect = new Rect(0, 0, 0, 0);
+        rejectRect = new Rect(0, 0, 0, 0);
     }
 
     public static boolean handleClick(int x, int y) {
@@ -168,11 +176,21 @@ public final class AiModerationHud {
         return false;
     }
 
-    private static void drawCentered(GuiGraphicsExtractor graphics, Minecraft mc,
-                                     String value, Rect bounds, int color) {
-        int x = bounds.x() + (bounds.w() - mc.font.width(value)) / 2;
+    private static void drawCenteredFitted(GuiGraphicsExtractor graphics, Minecraft mc,
+                                           String value, Rect bounds, int color) {
+        String fitted = fit(mc, value, bounds.w() - 4);
+        int x = bounds.x() + (bounds.w() - mc.font.width(fitted)) / 2;
         int y = bounds.y() + (bounds.h() - mc.font.lineHeight) / 2;
-        graphics.text(mc.font, value, x, y, color, true);
+        graphics.text(mc.font, fitted, x, y, color, true);
+    }
+
+    private static String fit(Minecraft mc, String value, int maxWidth) {
+        if (value == null || maxWidth <= 0) return "";
+        if (mc.font.width(value) <= maxWidth) return value;
+        String suffix = "…";
+        int end = value.length();
+        while (end > 0 && mc.font.width(value.substring(0, end) + suffix) > maxWidth) end--;
+        return end == 0 ? "" : value.substring(0, end) + suffix;
     }
 
     private static String formatDuration(long millis) {
@@ -186,31 +204,39 @@ public final class AiModerationHud {
     }
 
     private static List<String> wrap(Minecraft mc, String value, int maxWidth, int maxLines) {
-        List<String> lines = new ArrayList<>();
         if (value == null || value.isBlank()) return List.of("—");
+        List<String> lines = new ArrayList<>();
         StringBuilder line = new StringBuilder();
         for (String word : value.split("\\s+")) {
-            String candidate = line.isEmpty() ? word : line + " " + word;
-            if (mc.font.width(candidate) <= maxWidth) {
-                line.setLength(0);
-                line.append(candidate);
-            } else {
-                if (!line.isEmpty()) lines.add(line.toString());
-                line.setLength(0);
-                line.append(word);
-                if (lines.size() >= maxLines) break;
+            String remaining = word;
+            while (!remaining.isEmpty()) {
+                String candidate = line.isEmpty() ? remaining : line + " " + remaining;
+                if (mc.font.width(candidate) <= maxWidth) {
+                    line.setLength(0);
+                    line.append(candidate);
+                    remaining = "";
+                } else if (!line.isEmpty()) {
+                    lines.add(line.toString());
+                    line.setLength(0);
+                    if (lines.size() >= maxLines) return ellipsizeLast(mc, lines, maxWidth);
+                } else {
+                    int split = remaining.length();
+                    while (split > 1 && mc.font.width(remaining.substring(0, split)) > maxWidth) split--;
+                    lines.add(remaining.substring(0, split));
+                    remaining = remaining.substring(split);
+                    if (lines.size() >= maxLines) return ellipsizeLast(mc, lines, maxWidth);
+                }
             }
         }
-        if (lines.size() < maxLines && !line.isEmpty()) lines.add(line.toString());
-        if (lines.isEmpty()) lines.add(value.substring(0, Math.min(value.length(), 32)));
-        if (lines.size() == maxLines) {
-            String last = lines.get(maxLines - 1);
-            if (lines.size() < 1) return lines;
-            while (!last.isEmpty() && mc.font.width(last + "…") > maxWidth) {
-                last = last.substring(0, last.length() - 1);
-            }
-            lines.set(maxLines - 1, last + "…");
-        }
+        if (!line.isEmpty() && lines.size() < maxLines) lines.add(line.toString());
+        if (lines.isEmpty()) lines.add("—");
+        return List.copyOf(lines);
+    }
+
+    private static List<String> ellipsizeLast(Minecraft mc, List<String> source, int maxWidth) {
+        List<String> lines = new ArrayList<>(source);
+        int lastIndex = lines.size() - 1;
+        lines.set(lastIndex, fit(mc, lines.get(lastIndex), Math.max(1, maxWidth - mc.font.width("…"))) + "…");
         return List.copyOf(lines);
     }
 }
