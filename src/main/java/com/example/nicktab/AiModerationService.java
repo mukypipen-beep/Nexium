@@ -1220,7 +1220,7 @@ public final class AiModerationService {
         if (matching != null) {
             matching.addRelated(entry.message(), context, ServerRules.currentVersion(),
                     confidence, rules, durations, maskedEvidence, maskContextSupported);
-            requestScreenshot(matching);
+            requestScreenshot(matching, entry.id());
             sortWaiting();
             if (active == matching) matching.extendTimer();
             return;
@@ -1232,7 +1232,7 @@ public final class AiModerationService {
                 confidence, rules, durations, maskedEvidence, maskContextSupported);
         UNRESOLVED.put(id, detection);
         WAITING.add(detection);
-        requestScreenshot(detection);
+        requestScreenshot(detection, entry.id());
         sortWaiting();
         activateNext();
     }
@@ -1259,10 +1259,24 @@ public final class AiModerationService {
         catch (IllegalArgumentException ignored) { return null; }
     }
 
+    private static void requestScreenshot(AiDetection detection, long messageId) {
+        AiChatBuffer.EvidenceContext evidence = AiChatBuffer.evidenceContext(messageId, 4, 4);
+        detection.setEvidenceContext(evidence.transcript(), evidence.timestamp());
+        requestScreenshot(detection);
+    }
+
     private static void requestScreenshot(AiDetection detection) {
         long retryAt = System.currentTimeMillis() + 2_500L;
         detection.beginCaptureAttempt(retryAt);
-        boolean invoked = AiScreenshotCapture.capture(detection.id(), detection.captureAttempts());
+        String transcript = detection.evidenceTranscript();
+        if (transcript == null || transcript.isBlank()) {
+            detection.failCaptureAttempt(retryAt);
+            System.err.println("[Nexium] AI evidence blocked: exact flagged message is missing from chat buffer.");
+            return;
+        }
+        String reason = String.join("+", detection.ruleNumbers());
+        boolean invoked = AiScreenshotCapture.capture(detection.id(), detection.captureAttempts(),
+                detection.nickname(), detection.evidenceMessageTimestamp(), reason, transcript);
         if (!invoked) detection.failCaptureAttempt(retryAt);
     }
 
