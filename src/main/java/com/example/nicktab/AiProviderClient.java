@@ -119,13 +119,27 @@ public final class AiProviderClient {
         JsonObject payload = new JsonObject();
         payload.addProperty("model", model);
         payload.addProperty("temperature", 0.1);
-        payload.addProperty("max_tokens", Math.max(128, Math.min(4096, maxTokens)));
+        boolean groqSafeguard = url.contains("api.groq.com")
+                && model.startsWith("openai/gpt-oss-safeguard");
+        if (groqSafeguard) {
+            // GPT-OSS uses completion tokens for both reasoning and the final answer.
+            // Reserve enough budget for the moderation JSON after its reasoning phase.
+            payload.addProperty("max_completion_tokens", Math.max(1200, Math.min(4096, maxTokens)));
+            payload.addProperty("reasoning_effort", "low");
+            JsonObject responseFormat = new JsonObject();
+            responseFormat.addProperty("type", "json_object");
+            payload.add("response_format", responseFormat);
+        } else {
+            payload.addProperty("max_tokens", Math.max(128, Math.min(4096, maxTokens)));
+        }
         JsonArray messages = new JsonArray();
         JsonObject s = new JsonObject(); s.addProperty("role", "system"); s.addProperty("content", system); messages.add(s);
         JsonObject u = new JsonObject(); u.addProperty("role", "user"); u.addProperty("content", user); messages.add(u);
         payload.add("messages", messages);
         return HttpRequest.newBuilder(URI.create(url))
-                .timeout(Duration.ofSeconds(Math.max(8, Math.min(40, timeout))))
+                .timeout(Duration.ofSeconds(groqSafeguard
+                        ? Math.max(20, Math.min(40, timeout))
+                        : Math.max(8, Math.min(40, timeout))))
                 .header("Authorization", "Bearer " + key)
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(payload.toString())).build();
