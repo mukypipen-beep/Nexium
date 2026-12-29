@@ -199,6 +199,13 @@ public final class AiModerationScreen extends Screen {
                 status = status.isBlank() ? "Проверка по правилам сервера. Без наказаний и записей." : status;
             }
             case 4 -> {
+                addButton(left, y, wide, "Импортировать муты из локального журнала наказаний",
+                        () -> {
+                            int imported = AiModerationService.importHistoricalMutes();
+                            status = "Добавлено новых примеров мутов: " + imported
+                                    + ". Старые записи не содержат исходные скриншоты и чат.";
+                        });
+                y += 29;
                 addButton(left, y, wide, "Экспортировать базу опыта",
                         () -> exportExperience());
                 y += 29;
