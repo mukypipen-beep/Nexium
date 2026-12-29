@@ -102,14 +102,19 @@ public final class AiModerationService {
         parsedChatComponents++;
         lastPipelineNote = "Распознано сообщение " + parsed.nickname() + " через " + lastChatSource;
 
-        if (DIAGNOSTIC_TRIGGER.equalsIgnoreCase(parsed.message().trim())) {
+        String moderationMessage = stripServerAddress(parsed.message());
+        if (moderationMessage.replaceAll("[\\s\\p{P}]+", "").isEmpty()) {
+            lastPipelineNote = "Сообщение содержит только адрес сервера .vexworld.ru — пропущено";
+            return;
+        }
+        if (DIAGNOSTIC_TRIGGER.equalsIgnoreCase(moderationMessage.trim())) {
             runDiagnosticTest(Notifier::show);
             return;
         }
         String pseudonym = AiPseudonymStore.pseudonym(parsed.uuid());
         AiChatBuffer.Entry entry = AiChatBuffer.add(
                 parsed.nickname(), parsed.uuid() == null ? "" : parsed.uuid().toString(),
-                pseudonym, parsed.message(), parsed.rank(), parsed.teamMember());
+                pseudonym, moderationMessage, parsed.rank(), parsed.teamMember());
 
         if (entry.teamMember()) {
             lastPipelineNote = "Сообщение участника команды сохранено в контексте (" + entry.rank()
@@ -135,6 +140,16 @@ public final class AiModerationService {
             PENDING_ANALYSIS.addLast(new Task(entry, 0));
             queuedChatMessages++;
         }
+    }
+
+    // Server hostnames are routing information, not chat violations. Match any
+    // subdomain depth (play/eu/etc.) and an optional port, case-insensitively.
+    private static final Pattern VEXWORLD_HOST_PATTERN = Pattern.compile(
+            "(?i)(?<![\\p{L}\\p{N}_-])(?:[a-z0-9-]+\\.)*vexworld\\.ru(?::[0-9]{1,5})?(?![\\p{L}\\p{N}_-])");
+
+    private static String stripServerAddress(String message) {
+        if (message == null || message.isBlank()) return "";
+        return VEXWORLD_HOST_PATTERN.matcher(message).replaceAll(" ").trim();
     }
 
     public static String debugStatus() {
