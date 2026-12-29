@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
 public final class AiProviderClient {
     private record Provider(String name, String model, String key, String accountId) {}
     private static final HttpClient CLIENT = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(6)).build();
+            .connectTimeout(Duration.ofSeconds(3)).build();
     private record Cooldown(long until, String reason) {}
     private static final Map<String, Cooldown> COOLDOWNS = new ConcurrentHashMap<>();
     private static final Pattern RETRY_SECONDS = Pattern.compile("(?i)(?:try again in\\s+|retryDelay[^0-9]*)([0-9]+(?:\\.[0-9]+)?)\\s*s");
@@ -34,7 +34,7 @@ public final class AiProviderClient {
 
     public static CompletableFuture<String> complete(
             String ignoredKey, String ignoredModel, String systemPrompt, String userPrompt) {
-        return complete(ignoredKey, ignoredModel, systemPrompt, userPrompt, 450, 10);
+        return complete(ignoredKey, ignoredModel, systemPrompt, userPrompt, 450, 45);
     }
 
     public static CompletableFuture<String> complete(
@@ -72,7 +72,9 @@ public final class AiProviderClient {
 
     private static List<Provider> configuredProviders() {
         List<Provider> list = new ArrayList<>();
-        // Gemini is the primary moderation provider; Groq and Cloudflare are fallbacks.
+        // Local Qwen is always first. Cloud APIs are used only when Ollama is unavailable.
+        list.add(new Provider("Ollama", AiModerationSettings.getOllamaModel(), "", ""));
+        // Cloud providers are ordered fallbacks.
         if (!AiModerationSettings.getGeminiApiKey().isBlank())
             list.add(new Provider("Gemini", "gemini-3.8-flash",
                     AiModerationSettings.getGeminiApiKey(), ""));
@@ -116,6 +118,7 @@ public final class AiProviderClient {
             String userPrompt, int maxTokens, int timeoutSeconds) {
         try {
             HttpRequest request = switch (provider.name()) {
+                case "Ollama" -> ollamaRequest(provider, systemPrompt, userPrompt);
                 case "Groq" -> openAiRequest(
                         "https://api.groq.com/openai/v1/chat/completions", provider.key(),
                         provider.model(), systemPrompt, userPrompt, maxTokens, timeoutSeconds);
@@ -130,6 +133,7 @@ public final class AiProviderClient {
                                     + response.statusCode() + ": " + shortBody(response.body())));
                         try {
                             String text = switch (provider.name()) {
+                                case "Ollama" -> ollamaText(response.body());
                                 case "Groq" -> openAiText(response.body(), provider.name());
                                 case "Gemini" -> geminiText(response.body());
                                 case "Cloudflare" -> cloudflareText(response.body());
@@ -196,7 +200,11 @@ public final class AiProviderClient {
         String message = rawMessage == null ? "" : rawMessage;
         String lower = message.toLowerCase(Locale.ROOT);
         long delay = 0L;
-        if (provider.name().equals("Gemini")
+        if (provider.name().equals("Ollama")
+                && (lower.contains("connectexception") || lower.contains("connection refused")
+                    || lower.contains("connect timed out") || lower.contains("no route to host"))) {
+            delay = 10_000L;
+        } else if (provider.name().equals("Gemini")
                 && (lower.contains("per day") || lower.contains("perday")
                     || lower.contains("free_tier_requests") || lower.contains("requests per day"))) {
             delay = parseRetryDelay(message, 24L * 60L * 60L * 1000L);
@@ -236,6 +244,38 @@ public final class AiProviderClient {
         if (seconds >= 3_600L) return (seconds / 3_600L) + " ч " + ((seconds % 3_600L) / 60L) + " мин";
         if (seconds >= 60L) return (seconds / 60L) + " мин";
         return seconds + " с";
+    }
+
+    /** Native Ollama chat API. Thinking is disabled for Qwen3 moderation latency. */
+    private static HttpRequest ollamaRequest(Provider provider, String system, String user) {
+        JsonObject payload = new JsonObject();
+        payload.addProperty("model", provider.model());
+        JsonArray messages = new JsonArray();
+        JsonObject s = new JsonObject(); s.addProperty("role", "system"); s.addProperty("content", system); messages.add(s);
+        JsonObject u = new JsonObject(); u.addProperty("role", "user"); u.addProperty("content", user); messages.add(u);
+        payload.add("messages", messages);
+        payload.addProperty("stream", false);
+        payload.addProperty("think", false);
+        payload.addProperty("format", "json");
+        JsonObject options = new JsonObject();
+        options.addProperty("temperature", 0.1);
+        options.addProperty("num_ctx", 4096);
+        options.addProperty("num_predict", 256);
+        payload.add("options", options);
+        String url = AiModerationSettings.getOllamaBaseUrl().replaceAll("/+$", "") + "/api/chat";
+        return HttpRequest.newBuilder(URI.create(url))
+                .timeout(Duration.ofSeconds(45))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(payload.toString())).build();
+    }
+
+    private static String ollamaText(String body) throws IOException {
+        JsonObject root = JsonParser.parseString(body).getAsJsonObject();
+        if (root.has("error")) throw new IOException(shortBody(root.get("error").toString()));
+        JsonObject message = root.getAsJsonObject("message");
+        if (message == null || !message.has("content") || message.get("content").isJsonNull())
+            throw new IOException("Ollama returned empty content");
+        return message.get("content").getAsString();
     }
 
     private static HttpRequest openAiRequest(String url, String key, String model, String system,
