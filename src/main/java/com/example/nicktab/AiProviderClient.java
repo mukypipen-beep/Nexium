@@ -169,10 +169,27 @@ public final class AiProviderClient {
                 if (cooldown != null) COOLDOWNS.remove(provider.name(), cooldown);
                 states.add(provider.name() + ": доступен");
             } else {
-                states.add(provider.name() + ": пауза " + remaining(cooldown.until() - now));
+                states.add(provider.name() + ": пауза " + remaining(cooldown.until() - now)
+                        + " (" + cooldown.reason() + ")");
             }
         }
         return states.isEmpty() ? "провайдеры не настроены" : String.join(", ", states);
+    }
+
+    /** Returns only providers currently in cooldown, suitable for the live status line. */
+    public static String providerCooldownSummary() {
+        long now = System.currentTimeMillis();
+        List<String> states = new ArrayList<>();
+        for (Provider provider : configuredProviders()) {
+            Cooldown cooldown = COOLDOWNS.get(provider.name());
+            if (cooldown != null && cooldown.until() > now) {
+                states.add(provider.name() + " — пауза " + remaining(cooldown.until() - now)
+                        + " (" + cooldown.reason() + ")");
+            } else if (cooldown != null) {
+                COOLDOWNS.remove(provider.name(), cooldown);
+            }
+        }
+        return String.join("; ", states);
     }
 
     private static long registerCooldown(Provider provider, String rawMessage) {
