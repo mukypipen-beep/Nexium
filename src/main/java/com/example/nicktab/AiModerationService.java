@@ -837,22 +837,60 @@ public final class AiModerationService {
             return "чрезмерный CAPS";
         }
 
-        String normalized = message.toLowerCase(Locale.ROOT)
-                .replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+        String normalized = normalizeSpamMessage(message);
         if (normalized.isEmpty()) return null;
-        long repeatedSameMessage = 0L;
+        long similarMessages = 1L; // include the current message
         long recentFromSamePlayer = 0L;
         long now = entry.timestamp();
         for (AiChatBuffer.Entry previous : AiChatBuffer.before(entry.id(), 1)) {
-            if (now - previous.timestamp() > 10_000L || !samePlayer(entry, previous)) continue;
+            if (now - previous.timestamp() > 30_000L || !samePlayer(entry, previous)) continue;
             recentFromSamePlayer++;
-            String previousNormalized = previous.message().toLowerCase(Locale.ROOT)
-                    .replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
-            if (normalized.equals(previousNormalized)) repeatedSameMessage++;
+            String previousNormalized = normalizeSpamMessage(previous.message());
+            if (isSimilarSpamMessage(normalized, previousNormalized)) similarMessages++;
         }
-        if (repeatedSameMessage >= 2) return "повтор сообщения";
+        if (similarMessages >= 3) return "возможный спам: 3 похожих сообщения за 30 секунд";
         if (recentFromSamePlayer >= 4) return "возможный флуд";
         return null;
+    }
+
+    /** Normalizes case, ё/е, whitespace and punctuation before comparing repeated chat messages. */
+    private static String normalizeSpamMessage(String message) {
+        if (message == null) return "";
+        return message.toLowerCase(Locale.ROOT)
+                .replace('ё', 'е')
+                .replaceAll("[^\\p{L}\\p{N}]+", " ")
+                .trim()
+                .replaceAll("\\s+", " ");
+    }
+
+    /** Exact normalized matches always count; near-matches use a conservative edit-distance threshold. */
+    private static boolean isSimilarSpamMessage(String left, String right) {
+        if (left == null || right == null || left.isEmpty() || right.isEmpty()) return false;
+        if (left.equals(right)) return true;
+        int maxLength = Math.max(left.length(), right.length());
+        if (Math.min(left.length(), right.length()) < 6) return false;
+        int allowedDistance = Math.max(1, (int) Math.floor(maxLength * 0.18));
+        if (Math.abs(left.length() - right.length()) > allowedDistance) return false;
+
+        int[] previous = new int[right.length() + 1];
+        int[] current = new int[right.length() + 1];
+        for (int j = 0; j <= right.length(); j++) previous[j] = j;
+        for (int i = 1; i <= left.length(); i++) {
+            current[0] = i;
+            int rowMinimum = current[0];
+            for (int j = 1; j <= right.length(); j++) {
+                int cost = left.charAt(i - 1) == right.charAt(j - 1) ? 0 : 1;
+                current[j] = Math.min(
+                        Math.min(current[j - 1] + 1, previous[j] + 1),
+                        previous[j - 1] + cost);
+                rowMinimum = Math.min(rowMinimum, current[j]);
+            }
+            if (rowMinimum > allowedDistance) return false;
+            int[] swap = previous;
+            previous = current;
+            current = swap;
+        }
+        return previous[right.length()] <= allowedDistance;
     }
 
     /**
