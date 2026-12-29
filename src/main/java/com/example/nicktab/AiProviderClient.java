@@ -241,8 +241,9 @@ public final class AiProviderClient {
     }
     private static String shortBody(String body) {
         if (body == null || body.isBlank()) return "empty response";
-        String clean = body.replaceAll("\\s+", " ").trim();
-        return clean.length() > 220 ? clean.substring(0, 220) : clean;
+        // Keep the complete provider response for diagnostics and clipboard export.
+        // The on-screen notification applies its own visual limit in Notifier.
+        return body.replaceAll("\\s+", " ").trim();
     }
     private static String shortError(Throwable error) {
         Throwable cause = error;
