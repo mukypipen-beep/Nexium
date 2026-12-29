@@ -16,12 +16,20 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Automatic multi-provider client. Uses a stable provider priority and fails over only on errors. */
 public final class AiProviderClient {
     private record Provider(String name, String model, String key, String accountId) {}
     private static final HttpClient CLIENT = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(6)).build();
+    private record Cooldown(long until, String reason) {}
+    private static final Map<String, Cooldown> COOLDOWNS = new ConcurrentHashMap<>();
+    private static final Pattern RETRY_SECONDS = Pattern.compile("(?i)(?:try again in\\s+|retryDelay\\s*[\\\": ]+)([0-9]+(?:\\.[0-9]+)?)\\s*s");
     private AiProviderClient() {}
 
     public static CompletableFuture<String> complete(
@@ -32,13 +40,28 @@ public final class AiProviderClient {
     public static CompletableFuture<String> complete(
             String ignoredKey, String ignoredModel, String systemPrompt, String userPrompt,
             int maxTokens, int timeoutSeconds) {
-        List<Provider> providers = configuredProviders();
-        if (providers.isEmpty()) return CompletableFuture.failedFuture(
+        List<Provider> configured = configuredProviders();
+        if (configured.isEmpty()) return CompletableFuture.failedFuture(
                 new IOException("Не настроен ни один API: добавь ключ Groq, Gemini или Cloudflare."));
-        // Keep the same model for successful requests. Rotating providers between
-        // messages caused different models to classify identical text differently.
-        // Fail over to the next provider only when the preferred one is unavailable.
-        return tryProvider(providers, 0, systemPrompt, userPrompt, maxTokens, timeoutSeconds, new ArrayList<>());
+        List<Provider> providers = new ArrayList<>();
+        List<String> errors = new ArrayList<>();
+        long now = System.currentTimeMillis();
+        for (Provider provider : configured) {
+            Cooldown cooldown = COOLDOWNS.get(provider.name());
+            if (cooldown != null && cooldown.until() <= now) {
+                COOLDOWNS.remove(provider.name(), cooldown);
+                cooldown = null;
+            }
+            if (cooldown == null) {
+                providers.add(provider);
+            } else {
+                errors.add(provider.name() + ": временно отключён на "
+                        + remaining(cooldown.until() - now) + " (" + cooldown.reason() + ")");
+            }
+        }
+        if (providers.isEmpty()) return CompletableFuture.failedFuture(new IOException(
+                "Все настроенные AI-провайдеры временно недоступны: " + String.join(" | ", errors)));
+        return tryProvider(providers, 0, systemPrompt, userPrompt, maxTokens, timeoutSeconds, errors);
     }
 
     public static CompletableFuture<Void> testConnection() {
@@ -75,8 +98,15 @@ public final class AiProviderClient {
                 .handle((response, error) -> {
                     AiModerationStats.recordResult(provider.name() + "/" + provider.model(),
                             error == null, System.currentTimeMillis() - started);
-                    if (error == null) return CompletableFuture.completedFuture(response);
-                    errors.add(provider.name() + ": " + shortError(error));
+                    if (error == null) {
+                        COOLDOWNS.remove(provider.name());
+                        return CompletableFuture.completedFuture(response);
+                    }
+                    String message = shortError(error);
+                    long cooldownUntil = registerCooldown(provider, message);
+                    errors.add(provider.name() + ": " + message
+                            + (cooldownUntil > System.currentTimeMillis()
+                                ? " (пауза " + remaining(cooldownUntil - System.currentTimeMillis()) + ")" : ""));
                     return tryProvider(providers, index + 1, systemPrompt, userPrompt,
                             maxTokens, timeoutSeconds, errors);
                 }).thenCompose(future -> future);
@@ -113,6 +143,68 @@ public final class AiProviderClient {
         } catch (Exception error) {
             return CompletableFuture.failedFuture(error);
         }
+    }
+
+    /** Human-readable provider state for Nexium diagnostics. */
+    public static String providerStatusSummary() {
+        long now = System.currentTimeMillis();
+        List<String> states = new ArrayList<>();
+        for (Provider provider : configuredProviders()) {
+            Cooldown cooldown = COOLDOWNS.get(provider.name());
+            if (cooldown == null || cooldown.until() <= now) {
+                if (cooldown != null) COOLDOWNS.remove(provider.name(), cooldown);
+                states.add(provider.name() + ": доступен");
+            } else {
+                states.add(provider.name() + ": пауза " + remaining(cooldown.until() - now));
+            }
+        }
+        return states.isEmpty() ? "провайдеры не настроены" : String.join(", ", states);
+    }
+
+    private static long registerCooldown(Provider provider, String rawMessage) {
+        String message = rawMessage == null ? "" : rawMessage;
+        String lower = message.toLowerCase(Locale.ROOT);
+        long delay = 0L;
+        if (provider.name().equals("Gemini")
+                && (lower.contains("per day") || lower.contains("perday")
+                    || lower.contains("free_tier_requests") || lower.contains("requests per day"))) {
+            delay = parseRetryDelay(message, 24L * 60L * 60L * 1000L);
+        } else if (provider.name().equals("Cloudflare")
+                && (lower.contains("daily free allocation") || lower.contains("daily allocation")
+                    || (lower.contains("used up") && lower.contains("neurons")) || lower.contains("4006"))) {
+            delay = 24L * 60L * 60L * 1000L;
+        } else if (provider.name().equals("Groq")
+                && (lower.contains("rate limit") || lower.contains("tokens per minute")
+                    || lower.contains("tpm") || lower.contains("429"))) {
+            delay = parseRetryDelay(message, 15_000L);
+        } else if (lower.contains("http 429") || lower.contains("rate limit")
+                || lower.contains("resource_exhausted")) {
+            delay = parseRetryDelay(message, 60_000L);
+        }
+        if (delay <= 0L) return 0L;
+        long until = System.currentTimeMillis() + Math.min(delay + 1_500L, 24L * 60L * 60L * 1000L + 1_500L);
+        String reason = delay >= 60L * 60L * 1000L ? "дневная квота" : "лимит запросов/токенов";
+        COOLDOWNS.put(provider.name(), new Cooldown(until, reason));
+        return until;
+    }
+
+    private static long parseRetryDelay(String message, long fallbackMillis) {
+        if (message == null) return fallbackMillis;
+        Matcher matcher = RETRY_SECONDS.matcher(message);
+        if (!matcher.find()) return fallbackMillis;
+        try {
+            double seconds = Double.parseDouble(matcher.group(1));
+            return Math.max(1_000L, (long) Math.ceil(seconds * 1_000.0));
+        } catch (NumberFormatException ignored) {
+            return fallbackMillis;
+        }
+    }
+
+    private static String remaining(long millis) {
+        long seconds = Math.max(1L, (millis + 999L) / 1_000L);
+        if (seconds >= 3_600L) return (seconds / 3_600L) + " ч " + ((seconds % 3_600L) / 60L) + " мин";
+        if (seconds >= 60L) return (seconds / 60L) + " мин";
+        return seconds + " с";
     }
 
     private static HttpRequest openAiRequest(String url, String key, String model, String system,
