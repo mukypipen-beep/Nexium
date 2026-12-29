@@ -277,11 +277,11 @@ public final class AiScreenshotCapture {
     }
 
     private static boolean hasVisiblePanel(BufferedImage image, int panelTop) {
-        int first = image.getRGB(2, panelTop + 2);
+        int background = image.getRGB(Math.min(10, image.getWidth() - 1), panelTop + 10);
         int different = 0;
-        for (int y = panelTop + 8; y < image.getHeight(); y += 3) {
-            for (int x = 8; x < image.getWidth(); x += 3) {
-                if (image.getRGB(x, y) != first && ++different > 80) return true;
+        for (int y = panelTop + 18; y < image.getHeight(); y += 2) {
+            for (int x = 18; x < image.getWidth(); x += 2) {
+                if (image.getRGB(x, y) != background && ++different > 80) return true;
             }
         }
         return false;
