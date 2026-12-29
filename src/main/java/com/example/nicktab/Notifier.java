@@ -32,12 +32,13 @@ public final class Notifier {
     }
 
     public static void showError(String text) {
-        String next = text == null ? "Неизвестная ошибка" : text.replaceAll("\\s+", " ").trim();
-        if (next.isEmpty()) next = "Неизвестная ошибка";
+        String raw = text == null ? "Неизвестная ошибка" : text.trim();
+        if (raw.isEmpty()) raw = "Неизвестная ошибка";
+        String next = raw.replaceAll("\\s+", " ").trim();
 
-        // Preserve the complete error before the on-screen banner truncates it.
+        // Copy the original, unflattened diagnostic text before the display-only limit.
         // Clipboard access is scheduled on Minecraft's client thread.
-        String clipboardText = next;
+        String clipboardText = raw;
         try {
             Minecraft.getInstance().execute(() -> {
                 if (!ClipboardUtil.copyText(clipboardText)) {
