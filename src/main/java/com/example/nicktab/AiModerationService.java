@@ -663,6 +663,38 @@ public final class AiModerationService {
         ));
     }
 
+    /**
+     * Imports historical mute records as moderator-decision references. Old journal rows
+     * do not contain original chat or screenshots and are not proof of a violation.
+     */
+    public static int importHistoricalMutes() {
+        int imported = 0;
+        for (PunishLog.Punishment event : PunishLog.allMutesForTraining()) {
+            String nick = event.nick == null ? "" : event.nick.trim();
+            if (nick.isBlank()) continue;
+            String duration = event.duration == null ? "" : event.duration.trim();
+            String reason = event.reason == null ? "" : event.reason.trim();
+            String command = event.command == null ? "mute" : event.command.trim();
+            String report = "/" + command + " " + nick
+                    + (duration.isBlank() ? "" : " " + duration)
+                    + (reason.isBlank() ? "" : " " + reason);
+            String context = "Импортировано из локального журнала наказаний Nexium. "
+                    + "Исходный чат и скриншот в этой записи отсутствуют; "
+                    + "это решение модератора, а не подтверждение нарушения. "
+                    + "Модератор: " + compact(event.moderator, 48)
+                    + "; дата: " + event.timestamp;
+            List<String> ruleNumbers = new ArrayList<>();
+            for (ServerRules.RuleInfo rule : ServerRules.allRuleInfo()) {
+                if (!rule.number().isBlank() && reason.contains(rule.number())) ruleNumbers.add(rule.number());
+            }
+            AiExperienceStore.Example example = new AiExperienceStore.Example(
+                    event.timestamp, true, "MANUAL_HISTORY", ServerRules.currentVersion(),
+                    nick, report, context, ruleNumbers, duration, "MANUAL_PUNISHMENT");
+            if (AiExperienceStore.addIfAbsent(example)) imported++;
+        }
+        return imported;
+    }
+
     /** Adds this target's stored punishment trail and recent own chat to the AI prompt. */
     private static void appendPlayerPunishmentHistory(
             StringBuilder prompt, List<AiChatBuffer.Entry> batch) {
