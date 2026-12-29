@@ -106,11 +106,6 @@ public final class AiModerationService {
             runDiagnosticTest(Notifier::show);
             return;
         }
-        if (!ServerRules.isAvailable()) {
-            lastPipelineNote = "Игрок распознан, но правила сервера недоступны";
-            return;
-        }
-
         String pseudonym = AiPseudonymStore.pseudonym(parsed.uuid());
         AiChatBuffer.Entry entry = AiChatBuffer.add(
                 parsed.nickname(), parsed.uuid() == null ? "" : parsed.uuid().toString(),
@@ -119,6 +114,10 @@ public final class AiModerationService {
         if (entry.teamMember()) {
             lastPipelineNote = "Сообщение участника команды сохранено в контексте (" + entry.rank()
                     + "); обычная автомодерация пропущена";
+            return;
+        }
+        if (!ServerRules.isAvailable()) {
+            lastPipelineNote = "Игрок распознан и сохранён в контексте, но правила сервера недоступны";
             return;
         }
 
