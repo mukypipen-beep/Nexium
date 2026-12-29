@@ -73,7 +73,9 @@ public final class AiChatMessageParser {
 
     private static String detectTeamRank(String prefix) {
         String normalized = normalize(prefix);
-        for (Map.Entry<String,String> rank : TEAM_RANKS.entrySet()) {
+        for (Map.Entry<String,String> rank : TEAM_RANKS.entrySet().stream()
+                .sorted(Comparator.comparingInt((Map.Entry<String,String> entry) -> entry.getKey().length()).reversed())
+                .toList()) {
             if (normalized.contains(rank.getKey())) return rank.getValue();
         }
         return null;
