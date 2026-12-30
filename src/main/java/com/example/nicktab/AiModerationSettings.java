@@ -33,8 +33,10 @@ public final class AiModerationSettings {
     private static volatile String geminiApiKey = "";
     private static volatile String cloudflareApiToken = "";
     private static volatile String cloudflareAccountId = "";
+    private static volatile boolean ollamaEnabled = true;
     private static volatile String ollamaBaseUrl = "http://localhost:11434";
     private static volatile String ollamaModel = "qwen3:4b";
+    private static volatile String cloudProviderOrder = "Gemini,Groq,Cloudflare";
     private static volatile String primaryModel = "google/gemma-4-26b-a4b-it:free";
     private static volatile String fallbackModel = "nvidia/nemotron-3.5-lightning:free";
     private static volatile String muteCommandTemplate = "/tempmute {player} {time} {reason}";
@@ -65,8 +67,33 @@ public final class AiModerationSettings {
     public static String getGeminiApiKey() { return geminiApiKey; }
     public static String getCloudflareApiToken() { return cloudflareApiToken; }
     public static String getCloudflareAccountId() { return cloudflareAccountId; }
+    public static boolean isOllamaEnabled() { return ollamaEnabled; }
     public static String getOllamaBaseUrl() { return ollamaBaseUrl; }
+    public static String getOllamaEndpoint() { return ollamaBaseUrl; }
     public static String getOllamaModel() { return ollamaModel; }
+    public static String getCloudProviderOrder() { return cloudProviderOrder; }
+
+    public static void setOllama(boolean enabled, String endpoint, String model) {
+        String url = endpoint == null ? "" : endpoint.trim().replaceAll("/+$", "");
+        String modelName = model == null ? "" : model.trim();
+        if (!url.startsWith("http://") && !url.startsWith("https://")) return;
+        if (url.length() > 256 || modelName.isBlank() || modelName.length() > 120) return;
+        ollamaEnabled = enabled;
+        ollamaBaseUrl = url;
+        ollamaModel = modelName;
+        save();
+    }
+
+    public static void rotateCloudProviderOrder() {
+        String[] providers = cloudProviderOrder.split(",");
+        if (providers.length > 1) {
+            String first = providers[0];
+            System.arraycopy(providers, 1, providers, 0, providers.length - 1);
+            providers[providers.length - 1] = first;
+            cloudProviderOrder = String.join(",", providers);
+            save();
+        }
+    }
 
     public static void setOllama(String baseUrl, String model) {
         String url = baseUrl == null ? "" : baseUrl.trim().replaceAll("/+$", "");
@@ -85,8 +112,12 @@ public final class AiModerationSettings {
         save();
     }
 
-    /** Ollama is the always-configured local primary provider; cloud keys are optional fallbacks. */
-    public static boolean hasApiKey() { return true; }
+    /** True when at least one configured local or cloud provider can be used. */
+    public static boolean hasApiKey() {
+        return (ollamaEnabled && !ollamaBaseUrl.isBlank() && !ollamaModel.isBlank())
+                || !geminiApiKey.isBlank() || !groqApiKey.isBlank()
+                || (!cloudflareApiToken.isBlank() && !cloudflareAccountId.isBlank());
+    }
 
     // Compatibility values for the existing moderation queue. Model selection is automatic now.
     public static String getApiKey() { return hasApiKey() ? "configured" : ""; }
@@ -127,8 +158,12 @@ public final class AiModerationSettings {
             geminiApiKey = props.getProperty("gemini_api_key", "").trim();
             cloudflareApiToken = props.getProperty("cloudflare_api_token", "").trim();
             cloudflareAccountId = props.getProperty("cloudflare_account_id", "").trim();
-            ollamaBaseUrl = safeEndpoint(props.getProperty("ollama_base_url"), "http://localhost:11434");
+            ollamaEnabled = Boolean.parseBoolean(props.getProperty("ollama_enabled", "true"));
+            String savedEndpoint = props.getProperty("ollama_endpoint", props.getProperty("ollama_base_url"));
+            ollamaBaseUrl = safeEndpoint(savedEndpoint, "http://localhost:11434");
             ollamaModel = safeModel(props.getProperty("ollama_model"), "qwen3:4b");
+            cloudProviderOrder = sanitizeCloudOrder(props.getProperty("cloud_provider_order",
+                    "Gemini,Groq,Cloudflare"));
             // Retain the previous model values without using them; they may have been customized manually.
             primaryModel = safeModel(props.getProperty("primary_model"), primaryModel);
             fallbackModel = safeModel(props.getProperty("fallback_model"), fallbackModel);
@@ -146,6 +181,19 @@ public final class AiModerationSettings {
         String candidate = value.trim().replaceAll("/+$", "");
         return candidate.startsWith("http://") || candidate.startsWith("https://") ? candidate : fallback;
     }
+    private static String sanitizeCloudOrder(String value) {
+        java.util.LinkedHashSet<String> allowed = new java.util.LinkedHashSet<>();
+        if (value != null) {
+            for (String item : value.split(",")) {
+                String normalized = item.trim();
+                if (java.util.Set.of("Gemini", "Groq", "Cloudflare").contains(normalized))
+                    allowed.add(normalized);
+            }
+        }
+        for (String provider : new String[] {"Gemini", "Groq", "Cloudflare"}) allowed.add(provider);
+        return String.join(",", allowed);
+    }
+
     private static String safeModel(String value, String fallback) {
         return value == null || value.isBlank() || value.length() > 180 ? fallback : value.trim();
     }
@@ -173,8 +221,11 @@ public final class AiModerationSettings {
             props.setProperty("gemini_api_key", geminiApiKey);
             props.setProperty("cloudflare_api_token", cloudflareApiToken);
             props.setProperty("cloudflare_account_id", cloudflareAccountId);
+            props.setProperty("ollama_enabled", Boolean.toString(ollamaEnabled));
+            props.setProperty("ollama_endpoint", ollamaBaseUrl);
             props.setProperty("ollama_base_url", ollamaBaseUrl);
             props.setProperty("ollama_model", ollamaModel);
+            props.setProperty("cloud_provider_order", cloudProviderOrder);
             props.setProperty("primary_model", primaryModel);
             props.setProperty("fallback_model", fallbackModel);
             props.setProperty("mute_command_template", muteCommandTemplate);
