@@ -149,12 +149,14 @@ public final class AiProviderClient {
                 case "Cloudflare" -> cloudflareRequest(provider, systemPrompt, userPrompt, maxTokens, timeoutSeconds);
                 default -> throw new IOException("Unknown provider");
             };
-            return CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+            long requestStartedNanos = System.nanoTime();
+            CompletableFuture<String> result = CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofString())
                     .thenApply(response -> {
                         if (response.statusCode() < 200 || response.statusCode() >= 300)
                             throw new CompletionException(new IOException(provider.name() + " HTTP "
                                     + response.statusCode() + ": " + shortBody(response.body())));
                         try {
+                            if ("Ollama".equals(provider.name())) logOllamaServerTiming(response.body());
                             String text = switch (provider.name()) {
                                 case "Ollama" -> ollamaText(response.body());
                                 case "Groq" -> openAiText(response.body(), provider.name());
@@ -167,6 +169,16 @@ public final class AiProviderClient {
                             throw new CompletionException(error);
                         }
                     });
+            return result.whenComplete((value, error) -> {
+                long elapsedMs = (System.nanoTime() - requestStartedNanos) / 1_000_000L;
+                String outcome = error == null ? "success" : "failure: " + shortError(error);
+                System.out.println("[Nexium AI Timing] provider=" + provider.name()
+                        + " model=" + provider.model()
+                        + " elapsed_ms=" + elapsedMs
+                        + " system_chars=" + (systemPrompt == null ? 0 : systemPrompt.length())
+                        + " user_chars=" + (userPrompt == null ? 0 : userPrompt.length())
+                        + " outcome=" + outcome);
+            });
         } catch (Exception error) {
             return CompletableFuture.failedFuture(error);
         }
@@ -407,6 +419,38 @@ public final class AiProviderClient {
                 .timeout(Duration.ofSeconds(45))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(payload.toString())).build();
+    }
+
+    /** Logs Ollama's own phase timings so model execution can be separated from network/fallback time. */
+    private static void logOllamaServerTiming(String body) {
+        try {
+            JsonObject root = JsonParser.parseString(body).getAsJsonObject();
+            long total = jsonLong(root, "total_duration");
+            long load = jsonLong(root, "load_duration");
+            long prompt = jsonLong(root, "prompt_eval_duration");
+            long promptTokens = jsonLong(root, "prompt_eval_count");
+            long generation = jsonLong(root, "eval_duration");
+            long generatedTokens = jsonLong(root, "eval_count");
+            double tokensPerSecond = generation > 0L ? generatedTokens / (generation / 1_000_000_000.0) : 0.0;
+            System.out.println("[Nexium AI Ollama] total_ms=" + total / 1_000_000L
+                    + " load_ms=" + load / 1_000_000L
+                    + " prompt_ms=" + prompt / 1_000_000L
+                    + " prompt_tokens=" + promptTokens
+                    + " generation_ms=" + generation / 1_000_000L
+                    + " generated_tokens=" + generatedTokens
+                    + " tokens_per_sec=" + String.format(Locale.ROOT, "%.2f", tokensPerSecond));
+        } catch (RuntimeException ignored) {
+            System.out.println("[Nexium AI Ollama] Timing metadata unavailable");
+        }
+    }
+
+    private static long jsonLong(JsonObject object, String key) {
+        try {
+            return object.has(key) && !object.get(key).isJsonNull()
+                    ? object.get(key).getAsLong() : 0L;
+        } catch (RuntimeException ignored) {
+            return 0L;
+        }
     }
 
     private static String ollamaText(String body) throws IOException {
