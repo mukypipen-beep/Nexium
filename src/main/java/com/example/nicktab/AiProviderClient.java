@@ -419,7 +419,7 @@ public final class AiProviderClient {
         payload.add("options", options);
         String url = AiModerationSettings.getOllamaBaseUrl().replaceAll("/+$", "") + "/api/chat";
         return HttpRequest.newBuilder(URI.create(url))
-                .timeout(Duration.ofSeconds(Math.max(5, Math.min(10, timeoutSeconds))))
+                .timeout(Duration.ofSeconds(Math.max(10, Math.min(30, timeoutSeconds))))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(payload.toString())).build();
     }
