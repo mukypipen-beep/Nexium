@@ -76,7 +76,13 @@ public final class AiDetection {
     public AiModerationSettings.Confidence confidence() { return confidence; }
     public boolean hasMaskedEvidence() { return maskedEvidence; }
     public boolean maskContextSupported() { return maskContextSupported; }
-    public List<String> ruleNumbers() { return List.copyOf(ruleNumbers); }
+    public List<String> ruleNumbers() {
+        List<String> ordered = new ArrayList<>(ruleNumbers);
+        if (ordered.remove("2.11")) {
+            ordered.add(0, "2.11");
+        }
+        return List.copyOf(ordered);
+    }
     public Map<String, String> muteDurations() { return Map.copyOf(muteDurations); }
     public List<String> messages() { return List.copyOf(messages); }
     public List<String> contextSnapshots() { return List.copyOf(contextSnapshots); }
