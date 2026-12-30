@@ -706,7 +706,7 @@ public final class AiModerationService {
         }
 
         // Hard cap prevents a batch of eight different players from flooding the 4K context.
-        int remainingChars = 2_800;
+        int remainingChars = 1_200;
         int playersRemaining = names.size();
         for (String nick : names) {
             if (remainingChars < 120) break;
@@ -789,7 +789,7 @@ public final class AiModerationService {
                 first.id(), AiModerationSettings.getContextMinutes());
         if (context.size() > 10) context = context.subList(context.size() - 10, context.size());
         prompt.append("\nПОСЛЕДНИЙ КОНТЕКСТ ПЕРЕД СООБЩЕНИЯМИ:\n")
-                .append(AiChatBuffer.render(context, 2_800));
+                .append(AiChatBuffer.render(context, 1_600));
         appendMaskedContextHints(prompt, context);
         appendPlayerPunishmentHistory(prompt, batch);
 
