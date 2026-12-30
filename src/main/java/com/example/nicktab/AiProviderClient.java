@@ -141,7 +141,7 @@ public final class AiProviderClient {
             String userPrompt, int maxTokens, int timeoutSeconds) {
         try {
             HttpRequest request = switch (provider.name()) {
-                case "Ollama" -> ollamaRequest(provider, systemPrompt, userPrompt);
+                case "Ollama" -> ollamaRequest(provider, systemPrompt, userPrompt, timeoutSeconds);
                 case "Groq" -> openAiRequest(
                         "https://api.groq.com/openai/v1/chat/completions", provider.key(),
                         provider.model(), systemPrompt, userPrompt, maxTokens, timeoutSeconds);
@@ -177,6 +177,9 @@ public final class AiProviderClient {
                         + " elapsed_ms=" + elapsedMs
                         + " system_chars=" + (systemPrompt == null ? 0 : systemPrompt.length())
                         + " user_chars=" + (userPrompt == null ? 0 : userPrompt.length())
+                        + " estimated_input_tokens="
+                        + (((systemPrompt == null ? 0 : systemPrompt.length())
+                            + (userPrompt == null ? 0 : userPrompt.length()) + 3) / 4)
                         + " outcome=" + outcome);
             });
         } catch (Exception error) {
@@ -339,7 +342,7 @@ public final class AiProviderClient {
     }
 
     /** Native Ollama chat API. Thinking is disabled for Qwen3 moderation latency. */
-    private static HttpRequest ollamaRequest(Provider provider, String system, String user) {
+    private static HttpRequest ollamaRequest(Provider provider, String system, String user, int timeoutSeconds) {
         JsonObject payload = new JsonObject();
         payload.addProperty("model", provider.model());
         payload.addProperty("keep_alive", "15m");
@@ -416,7 +419,7 @@ public final class AiProviderClient {
         payload.add("options", options);
         String url = AiModerationSettings.getOllamaBaseUrl().replaceAll("/+$", "") + "/api/chat";
         return HttpRequest.newBuilder(URI.create(url))
-                .timeout(Duration.ofSeconds(45))
+                .timeout(Duration.ofSeconds(Math.max(5, Math.min(10, timeoutSeconds))))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(payload.toString())).build();
     }
