@@ -77,19 +77,34 @@ public final class AiProviderClient {
 
     private static List<Provider> configuredProviders() {
         List<Provider> list = new ArrayList<>();
-        // Local Qwen is always first. Cloud APIs are used only when Ollama is unavailable.
-        list.add(new Provider("Ollama", AiModerationSettings.getOllamaModel(), "", ""));
-        // Cloud providers are ordered fallbacks.
-        if (!AiModerationSettings.getGeminiApiKey().isBlank())
-            list.add(new Provider("Gemini", "gemini-3.8-flash",
-                    AiModerationSettings.getGeminiApiKey(), ""));
-        if (!AiModerationSettings.getGroqApiKey().isBlank())
-            list.add(new Provider("Groq", "openai/gpt-oss-120b",
-                    AiModerationSettings.getGroqApiKey(), ""));
-        if (!AiModerationSettings.getCloudflareApiToken().isBlank()
-                && !AiModerationSettings.getCloudflareAccountId().isBlank())
-            list.add(new Provider("Cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-                    AiModerationSettings.getCloudflareApiToken(), AiModerationSettings.getCloudflareAccountId()));
+        // Ollama remains the local-first provider when enabled; cloud services are ordered fallbacks.
+        if (AiModerationSettings.isOllamaEnabled()
+                && !AiModerationSettings.getOllamaEndpoint().isBlank()
+                && !AiModerationSettings.getOllamaModel().isBlank()) {
+            list.add(new Provider("Ollama", AiModerationSettings.getOllamaModel(), "", ""));
+        }
+        for (String name : AiModerationSettings.getCloudProviderOrder().split(",")) {
+            switch (name.trim()) {
+                case "Gemini" -> {
+                    if (!AiModerationSettings.getGeminiApiKey().isBlank())
+                        list.add(new Provider("Gemini", "gemini-3.8-flash",
+                                AiModerationSettings.getGeminiApiKey(), ""));
+                }
+                case "Groq" -> {
+                    if (!AiModerationSettings.getGroqApiKey().isBlank())
+                        list.add(new Provider("Groq", "openai/gpt-oss-120b",
+                                AiModerationSettings.getGroqApiKey(), ""));
+                }
+                case "Cloudflare" -> {
+                    if (!AiModerationSettings.getCloudflareApiToken().isBlank()
+                            && !AiModerationSettings.getCloudflareAccountId().isBlank())
+                        list.add(new Provider("Cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+                                AiModerationSettings.getCloudflareApiToken(),
+                                AiModerationSettings.getCloudflareAccountId()));
+                }
+                default -> { }
+            }
+        }
         return list;
     }
 
@@ -163,6 +178,7 @@ public final class AiProviderClient {
      * Minecraft's render/client thread.
      */
     public static void preloadOllamaIfNeeded() {
+        if (!AiModerationSettings.isOllamaEnabled()) return;
         long now = System.currentTimeMillis();
         if (OLLAMA_PRELOAD_RUNNING.get() || now < nextOllamaPreloadAttemptAt) return;
         if (lastOllamaActivityAt > 0L
