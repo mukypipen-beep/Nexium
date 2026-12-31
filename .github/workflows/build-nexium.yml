@@ -6,7 +6,7 @@ on:
       - main
   push:
     branches:
-      - feature/ai-json-validation-5.65-latest
+      - feature/nexium-ai-latency-5.66
   workflow_dispatch:
 
 permissions:
@@ -36,7 +36,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: nexium-5.65-build
+          name: nexium-5.66-build
           path: build/libs/*.jar
           if-no-files-found: error
           retention-days: 14
