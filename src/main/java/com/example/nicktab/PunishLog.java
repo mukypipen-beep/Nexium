@@ -592,6 +592,33 @@ public final class PunishLog {
         ChatPunishmentTooltip.refreshTooltips();
     }
 
+    /**
+     * Reloads the local punishment journal from disk before AI recidivism checks.
+     * Returns the number of post-wipe entries with a parseable rule reason.
+     * Reloading replaces the in-memory snapshot, so repeated clicks never duplicate events.
+     */
+    public static synchronized int reloadLocalJournalForRecidivism() {
+        PLAYERS.clear();
+        EVENTS.clear();
+        pendingHistoryNick = "";
+        pendingHistoryAgeMillis = -1L;
+        pendingHistoryRemainingMillis = -1L;
+        load();
+        ChatPunishmentTooltip.refreshTooltips();
+
+        int eligible = 0;
+        Pattern ruleReason = Pattern.compile(
+                "^\\s*\\d+(?:\\.\\d+)+(?:\\s*\\+\\s*\\d+(?:\\.\\d+)+)*\\s*$");
+        for (Punishment event : EVENTS) {
+            if (event.timestamp < ModSettings.getWipeStartTimestamp()
+                    || event.command.equals("unban")
+                    || event.reason == null
+                    || isOwnNick(event.nick)) continue;
+            if (ruleReason.matcher(event.reason).matches()) eligible++;
+        }
+        return eligible;
+    }
+
     public static synchronized void clear() {
         PLAYERS.clear();
         EVENTS.clear();
