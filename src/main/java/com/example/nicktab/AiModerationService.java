@@ -749,14 +749,14 @@ public final class AiModerationService {
         AiChatBuffer.Entry target = batch.get(0);
         List<AiChatBuffer.Entry> previous = AiChatBuffer.beforeForPlayer(target, 4);
         StringBuilder prompt = new StringBuilder(900);
-        prompt.append("ПРОВЕРЯЕМОЕ СООБЩЕНИЕ\\n")
+        prompt.append("ПРОВЕРЯЕМОЕ СООБЩЕНИЕ\n")
                 .append("message_id=").append(target.id())
                 .append(" author=").append(target.pseudonym())
                 .append(" text=").append(compact(target.message(), 220));
         if (!previous.isEmpty()) {
-            prompt.append("\\nПРЕДЫДУЩИЕ СООБЩЕНИЯ ЭТОГО ЖЕ ИГРОКА (до 4, по времени):\\n");
+            prompt.append("\nПРЕДЫДУЩИЕ СООБЩЕНИЯ ЭТОГО ЖЕ ИГРОКА (до 4, по времени):\n");
             for (AiChatBuffer.Entry entry : previous) {
-                prompt.append(compact(entry.message(), 180)).append("\\n");
+                prompt.append(compact(entry.message(), 180)).append("\n");
             }
         }
         return prompt.toString();
