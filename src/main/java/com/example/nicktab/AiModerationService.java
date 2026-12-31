@@ -1382,7 +1382,7 @@ public final class AiModerationService {
             NickHistory.recordFromCommand(command);
             PunishLog.recordFromCommand(command);
             Evidence.onAiModerationCommand(command, saved);
-            String duration = detection.totalMuteMinutes() + " мин.";
+            String duration = effectiveMuteMinutes(detection) + " мин.";
             Notifier.show("Команда на мут отправлена: " + detection.nickname()
                     + " · " + duration + " · правила " + String.join("+", detection.muteRuleNumbers()));
             addJournal(detection, "AUTO_MUTE_COMMAND_SENT", saved);
@@ -1472,6 +1472,33 @@ public final class AiModerationService {
         removeResolved(detection);
     }
 
+    /**
+     * Applies per-rule recidivism to the model-selected base duration.
+     * PunishLog.ruleCountsFor uses ModSettings.getWipeStartTimestamp(), so the
+     * multiplier resets automatically when the existing wipe date is advanced.
+     * Only recorded punishment commands count; unconfirmed AI flags do not.
+     */
+    private static long effectiveMuteMillis(AiDetection detection) {
+        Map<String, Integer> counts = PunishLog.ruleCountsFor(detection.nickname());
+        long total = 0L;
+        for (String rule : detection.muteRuleNumbers()) {
+            long duration = ServerRules.durationMillis(detection.muteDurations().get(rule));
+            if (duration <= 0L) continue;
+            int repeats = Math.max(0, counts.getOrDefault(rule, 0));
+            for (int i = 0; i < repeats && duration < Long.MAX_VALUE; i++) {
+                duration = duration > Long.MAX_VALUE / 2L ? Long.MAX_VALUE : duration * 2L;
+            }
+            total = total > Long.MAX_VALUE - duration ? Long.MAX_VALUE : total + duration;
+        }
+        return total;
+    }
+
+    private static long effectiveMuteMinutes(AiDetection detection) {
+        long millis = effectiveMuteMillis(detection);
+        return millis <= 0L ? 0L : Math.max(1L,
+                millis / 60_000L + (millis % 60_000L == 0L ? 0L : 1L));
+    }
+
     private static String buildMuteCommand(AiDetection detection) {
         if (detection.hasMaskedEvidence() && !detection.maskContextSupported()) return null;
         if (detection.confidence().ordinal() < AiModerationSettings.getMinimumConfidence().ordinal()) {
@@ -1479,7 +1506,7 @@ public final class AiModerationService {
         }
         List<String> muteRules = detection.muteRuleNumbers();
         if (muteRules.isEmpty() || !detection.muteDurationsComplete()) return null;
-        long minutes = detection.totalMuteMinutes();
+        long minutes = effectiveMuteMinutes(detection);
         if (minutes <= 0L) return null;
         String nick = detection.nickname();
         if (nick == null || !nick.matches("[A-Za-z0-9_]{1,16}")) return null;
