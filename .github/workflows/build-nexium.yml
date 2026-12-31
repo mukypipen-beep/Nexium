@@ -6,7 +6,7 @@ on:
       - main
   push:
     branches:
-      - feature/nexium-import-local-punishments-5.68
+      - feature/nexium-context-fit-5.69
   workflow_dispatch:
 
 permissions:
@@ -36,7 +36,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: nexium-5.68-build
+          name: nexium-5.69-build
           path: build/libs/*.jar
           if-no-files-found: error
           retention-days: 14
