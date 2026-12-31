@@ -607,9 +607,50 @@ public final class AiProviderClient {
             if (first >= 0 && last > first) clean = clean.substring(first + 1, last).trim();
         }
         try {
-            JsonObject parsed = JsonParser.parseString(clean).getAsJsonObject();
-            if (parsed.getAsJsonArray("detections") == null)
-                throw new IOException(provider + " JSON has no detections array");
+            JsonObject root = JsonParser.parseString(clean).getAsJsonObject();
+            if (root.size() != 1 || !root.has("detections") || !root.get("detections").isJsonArray())
+                throw new IllegalArgumentException("expected only a detections array");
+            JsonArray detections = root.getAsJsonArray("detections");
+            for (int i = 0; i < detections.size(); i++) {
+                if (!detections.get(i).isJsonObject())
+                    throw new IllegalArgumentException("detections[" + i + "] must be an object");
+                JsonObject item = detections.get(i).getAsJsonObject();
+                for (String key : item.keySet()) {
+                    if (!List.of("message_id", "rule_numbers", "confidence",
+                            "mute_durations", "mask_context_supported").contains(key))
+                        throw new IllegalArgumentException("unexpected field: " + key);
+                }
+                if (!item.has("message_id") || !item.get("message_id").isJsonPrimitive()
+                        || !item.getAsJsonPrimitive("message_id").isNumber()
+                        || !item.get("message_id").getAsString().matches("[1-9][0-9]*"))
+                    throw new IllegalArgumentException("message_id must be a positive integer");
+                if (!item.has("rule_numbers") || !item.get("rule_numbers").isJsonArray()
+                        || item.getAsJsonArray("rule_numbers").isEmpty())
+                    throw new IllegalArgumentException("rule_numbers must be a non-empty array");
+                for (var rule : item.getAsJsonArray("rule_numbers")) {
+                    if (!rule.isJsonPrimitive() || !rule.getAsJsonPrimitive().isString()
+                            || rule.getAsString().isBlank())
+                        throw new IllegalArgumentException("rule_numbers entries must be non-empty strings");
+                }
+                if (!item.has("confidence") || !item.get("confidence").isJsonPrimitive()
+                        || !item.getAsJsonPrimitive("confidence").isString()
+                        || !List.of("LOW", "MEDIUM", "HIGH").contains(
+                                item.get("confidence").getAsString().trim().toUpperCase(Locale.ROOT)))
+                    throw new IllegalArgumentException("confidence must be LOW, MEDIUM or HIGH");
+                if (!item.has("mask_context_supported") || !item.get("mask_context_supported").isJsonPrimitive()
+                        || !item.getAsJsonPrimitive("mask_context_supported").isBoolean())
+                    throw new IllegalArgumentException("mask_context_supported must be boolean");
+                if (item.has("mute_durations")) {
+                    if (!item.get("mute_durations").isJsonObject())
+                        throw new IllegalArgumentException("mute_durations must be an object");
+                    for (var entry : item.getAsJsonObject("mute_durations").entrySet()) {
+                        if (!entry.getValue().isJsonPrimitive()
+                                || !entry.getValue().getAsJsonPrimitive().isString()
+                                || entry.getValue().getAsString().isBlank())
+                            throw new IllegalArgumentException("mute_durations values must be non-empty strings");
+                    }
+                }
+            }
             return clean;
         } catch (RuntimeException error) {
             throw new IOException(provider + " returned invalid moderation JSON: " + shortBody(error.getMessage()));
