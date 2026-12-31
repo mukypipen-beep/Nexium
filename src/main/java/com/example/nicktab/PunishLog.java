@@ -439,15 +439,18 @@ public final class PunishLog {
                     || event.reason == null
                     || event.timestamp < ModSettings.getWipeStartTimestamp()) continue;
 
-            Matcher rule = Pattern.compile("^\\s*(\\d+(?:\\.\\d+)+)\\s*$")
+            // One punishment may cover multiple rules (for example 2.1+2.3).
+            // Count that event once for each selected rule, using the existing wipe cutoff.
+            Matcher rule = Pattern.compile("^\\s*(\\d+(?:\\.\\d+)+(?:\\s*\\+\\s*\\d+(?:\\.\\d+)+)*)\\s*$")
                     .matcher(event.reason);
             if (!rule.matches()) continue;
 
-            String ruleId = rule.group(1);
             java.util.Map<String, List<Punishment>> target =
                     (event.command.startsWith("server_") || "server".equals(event.command))
                             ? serverByRule : localByRule;
-            target.computeIfAbsent(ruleId, ignored -> new ArrayList<>()).add(event);
+            for (String ruleId : rule.group(1).split("\\s*\\+\\s*")) {
+                target.computeIfAbsent(ruleId, ignored -> new ArrayList<>()).add(event);
+            }
         }
 
         for (Map.Entry<String, List<Punishment>> entry : localByRule.entrySet()) {
