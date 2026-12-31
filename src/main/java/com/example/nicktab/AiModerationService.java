@@ -755,84 +755,82 @@ public final class AiModerationService {
     }
 
     private static String buildUserPrompt(List<AiChatBuffer.Entry> batch) {
-        StringBuilder prompt = new StringBuilder(6_000);
-        prompt.append("ТЕКУЩАЯ ВЕРСИЯ ПРАВИЛ: ").append(ServerRules.currentVersion()).append("\n");
-        prompt.append("АКТУАЛЬНЫЕ ПРАВИЛА:\n");
+        StringBuilder prompt = new StringBuilder(2_100);
+        prompt.append("ВЕРСИЯ: ").append(ServerRules.currentVersion()).append("\\nПРАВИЛА: ");
+        StringBuilder rules = new StringBuilder();
         for (ServerRules.RuleInfo info : ServerRules.allRuleInfo()) {
-            prompt.append(info.number()).append(" | ")
-                    .append(compact(info.description(), 260)).append(" | наказание: ")
-                    .append(compact(info.penalty().isBlank() ? "не указано" : info.penalty(), 100))
-                    .append(" | тип: ").append(info.kind());
-            String durationPolicy = ServerRules.durationPrompt(info);
-            if (!durationPolicy.isBlank()) {
-                prompt.append(" | ").append(durationPolicy);
-            }
-            prompt.append('\n');
+            String line = info.number() + ":" + compact(info.description(), 30)
+                    + "/" + info.kind();
+            String policy = ServerRules.durationPrompt(info);
+            if (!policy.isBlank()) line += "/" + compact(policy, 22);
+            if (rules.length() + line.length() + 2 > 1_050) break;
+            if (!rules.isEmpty()) rules.append("; ");
+            rules.append(line);
         }
+        prompt.append(rules).append("\\n");
 
-        prompt.append("\nУЧАСТНИКИ КОМАНДЫ ИЗ ЛОКАЛЬНОГО КЭША (ник — ранг):\n");
-        List<TeamRosterStore.Member> teamMembers = TeamRosterStore.members();
-        if (teamMembers.isEmpty()) {
-            prompt.append("(кэш пока пуст)\n");
-        } else {
-            for (TeamRosterStore.Member member : teamMembers) {
-                prompt.append(member.nickname()).append(" — ").append(member.rank()).append('\n');
+        List<TeamRosterStore.Member> team = TeamRosterStore.members();
+        if (!team.isEmpty()) {
+            prompt.append("КОМАНДА: ");
+            int remaining = 100;
+            for (TeamRosterStore.Member member : team) {
+                String line = member.nickname() + ":" + member.rank() + "; ";
+                if (line.length() > remaining) break;
+                prompt.append(line);
+                remaining -= line.length();
             }
+            prompt.append("\\n");
         }
 
         AiChatBuffer.Entry first = batch.get(0);
         List<AiChatBuffer.Entry> context = AiChatBuffer.before(
                 first.id(), AiModerationSettings.getContextMinutes());
-        if (context.size() > 10) context = context.subList(context.size() - 10, context.size());
-        prompt.append("\nПОСЛЕДНИЙ КОНТЕКСТ ПЕРЕД СООБЩЕНИЯМИ:\n")
-                .append(AiChatBuffer.render(context, 500));
-        appendMaskedContextHints(prompt, context);
-        appendPlayerPunishmentHistory(prompt, batch);
-
-        List<AiExperienceStore.Example> examples = selectExamples(batch);
-        prompt.append("\nПРИМЕРЫ ОБЩЕГО ОПЫТА (старые версии полезны только для понимания контекста):\n");
-        if (examples.isEmpty()) {
-            prompt.append("(подходящих примеров пока нет)\n");
-        } else {
-            for (AiExperienceStore.Example example : examples) {
-                if ("MANUAL_PUNISHMENT".equals(example.source())) {
-                    prompt.append("РУЧНОЕ НАКАЗАНИЕ МОДЕРАТОРА (контекст, не гарантированная истина)")
-                            .append(" | версия: ").append(example.rulesVersion())
-                            .append(" | пункты: ").append(String.join("+", example.ruleNumbers()))
-                            .append(" | команда/причина: ").append(compact(example.message(), 100))
-                            .append(" | срок: ").append(compact(example.muteDuration(), 40))
-                            .append(" | история игрока: ").append(compact(example.context(), 80))
-                            .append('\n');
-                } else if (ServerRules.currentVersion().equals(example.rulesVersion())) {
-                    prompt.append("AI_CONFIRMED".equals(example.source())
-                                    ? "ПОДТВЕРЖДЁННЫЙ ПРИМЕР" : "ОТКЛОНЁННЫЙ ПРИМЕР")
-                            .append(" | версия: ").append(example.rulesVersion())
-                            .append(" | пункты: ").append(String.join("+", example.ruleNumbers()))
-                            .append(" | текст: ").append(compact(example.message(), 100))
-                            .append(" | контекст: ").append(compact(example.context(), 80))
-                            .append('\n');
-                } else {
-                    prompt.append("ИСТОРИЧЕСКИЙ КОНТЕКСТ (не использовать старую классификацию или наказание)")
-                            .append(" | версия: ").append(example.rulesVersion())
-                            .append(" | текст: ").append(compact(example.message(), 280))
-                            .append(" | контекст: ").append(compact(example.context(), 260))
-                            .append('\n');
-                }
+        if (context.size() > 3) context = context.subList(context.size() - 3, context.size());
+        if (!context.isEmpty()) {
+            prompt.append("КОНТЕКСТ: ");
+            for (AiChatBuffer.Entry entry : context) {
+                prompt.append(entry.pseudonym()).append(":").append(compact(entry.message(), 65)).append("; ");
             }
+            prompt.append("\\n");
         }
 
-        prompt.append("\nСООБЩЕНИЯ ДЛЯ ПРОВЕРКИ:\n");
+        Set<String> names = new LinkedHashSet<>();
         for (AiChatBuffer.Entry entry : batch) {
-            prompt.append("message_id=").append(entry.id())
+            if (entry.playerName() != null && !entry.playerName().isBlank()) names.add(entry.playerName());
+        }
+        if (!names.isEmpty()) {
+            prompt.append("ПОВТОРЫ (не доказательство): ");
+            int remaining = 150;
+            for (String nick : names) {
+                Map<String, Integer> counts = PunishLog.ruleCountsFor(nick);
+                if (counts.isEmpty()) continue;
+                String value = counts.entrySet().stream().limit(3)
+                        .map(e -> e.getKey() + "x" + e.getValue())
+                        .collect(java.util.stream.Collectors.joining(","));
+                String line = nick + ":" + value + "; ";
+                if (line.length() > remaining) break;
+                prompt.append(line);
+                remaining -= line.length();
+            }
+            prompt.append("\\n");
+        }
+
+        List<AiExperienceStore.Example> examples = selectExamples(batch);
+        if (!examples.isEmpty()) {
+            AiExperienceStore.Example example = examples.get(0);
+            prompt.append("ПРИМЕР (не вердикт): ").append(example.accepted() ? "да " : "нет ")
+                    .append(compact(example.message(), 75)).append("\\n");
+        }
+
+        prompt.append("ПРОВЕРИТЬ:");
+        for (AiChatBuffer.Entry entry : batch) {
+            prompt.append("\\nmessage_id=").append(entry.id())
                     .append(" author=").append(entry.pseudonym())
-                    .append(" text=").append(entry.message());
+                    .append(" text=").append(compact(entry.message(), 125));
             String maskHints = maskedWordFeatures(entry.message());
-            if (!maskHints.isBlank()) prompt.append(" | ").append(maskHints);
+            if (!maskHints.isBlank()) prompt.append(" | ").append(compact(maskHints, 45));
             String abuseHint = directAbusePhraseHint(entry.message());
-            if (!abuseHint.isBlank()) prompt.append(" | LOCAL_ABUSE_PHRASE_CANDIDATE: ")
-                    .append(abuseHint)
-                    .append(" (проверь адресность и контекст; это подсказка, не автоматический вердикт)");
-            prompt.append('\n');
+            if (!abuseHint.isBlank()) prompt.append(" | LOCAL_ABUSE_PHRASE_CANDIDATE: ").append(compact(abuseHint, 40));
         }
         return prompt.toString();
     }
