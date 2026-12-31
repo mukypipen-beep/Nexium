@@ -232,6 +232,13 @@ public final class AiModerationScreen extends Screen {
                 status = status.isBlank() ? "Проверка по правилам сервера. Без наказаний и записей." : status;
             }
             case 4 -> {
+                addButton(left, y, wide, "Подтянуть наказания из локального журнала для рецидивов",
+                        () -> {
+                            int imported = PunishLog.reloadLocalJournalForRecidivism();
+                            status = "Локальный журнал перечитан. Найдено наказаний с правилами после даты вайпа: "
+                                    + imported + ". Повторный импорт не создаёт дубликаты.";
+                        });
+                y += 29;
                 addButton(left, y, wide, "Импортировать муты из локального журнала наказаний",
                         () -> {
                             int imported = AiModerationService.importHistoricalMutes();
