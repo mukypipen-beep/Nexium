@@ -1126,9 +1126,23 @@ public final class AiModerationService {
 
                 List<String> rules = readRules(item);
                 if (rules.isEmpty()) continue;
-                AiModerationSettings.Confidence confidence = AiModerationSettings.Confidence.from(
-                        item.has("confidence") ? item.get("confidence").getAsString() : null,
-                        AiModerationSettings.Confidence.LOW);
+                if (!item.has("confidence") || !item.get("confidence").isJsonPrimitive()
+                        || !item.getAsJsonPrimitive("confidence").isString()) {
+                    throw new IllegalArgumentException("detection confidence is missing or is not a string");
+                }
+                AiModerationSettings.Confidence confidence;
+                try {
+                    confidence = AiModerationSettings.Confidence.valueOf(
+                            item.get("confidence").getAsString().trim().toUpperCase(Locale.ROOT));
+                } catch (IllegalArgumentException invalidConfidence) {
+                    throw new IllegalArgumentException("detection confidence must be LOW, MEDIUM or HIGH",
+                            invalidConfidence);
+                }
+                if (!item.has("mask_context_supported")
+                        || !item.get("mask_context_supported").isJsonPrimitive()
+                        || !item.getAsJsonPrimitive("mask_context_supported").isBoolean()) {
+                    throw new IllegalArgumentException("mask_context_supported is missing or is not boolean");
+                }
                 Map<String, String> durations = readMuteDurations(item, rules);
                 String context = AiChatBuffer.render(
                         AiChatBuffer.before(entry.id(), AiModerationSettings.getContextMinutes()), 12_000);
@@ -1187,24 +1201,38 @@ public final class AiModerationService {
 
     private static Map<String, String> readMuteDurations(JsonObject item, List<String> rules) {
         Map<String, String> durations = new LinkedHashMap<>();
-        JsonObject selected = item.has("mute_durations") && item.get("mute_durations").isJsonObject()
-                ? item.getAsJsonObject("mute_durations") : new JsonObject();
+        JsonObject selected = new JsonObject();
+        if (item.has("mute_durations")) {
+            if (!item.get("mute_durations").isJsonObject())
+                throw new IllegalArgumentException("mute_durations must be an object");
+            selected = item.getAsJsonObject("mute_durations");
+        }
+        Set<String> selectedRules = new LinkedHashSet<>(rules);
+        for (Map.Entry<String, JsonElement> entry : selected.entrySet()) {
+            String number = entry.getKey();
+            ServerRules.RuleInfo info = ServerRules.ruleInfo(number);
+            if (!selectedRules.contains(number) || info == null
+                    || info.kind() != ServerRules.PunishmentKind.MUTE) {
+                throw new IllegalArgumentException("mute_durations contains a rule that is not a selected MUTE rule: "
+                        + number);
+            }
+            JsonElement value = entry.getValue();
+            if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString())
+                throw new IllegalArgumentException("mute duration for rule " + number + " must be a string");
+            String choice = value.getAsString().trim().toLowerCase(Locale.ROOT);
+            if (!ServerRules.isAllowedMuteDuration(number, choice)
+                    || ServerRules.durationMillis(choice) <= 0L) {
+                throw new IllegalArgumentException("mute duration is not allowed for rule " + number);
+            }
+            durations.put(number, choice);
+        }
         for (String number : rules) {
             ServerRules.RuleInfo info = ServerRules.ruleInfo(number);
             if (info == null || info.kind() != ServerRules.PunishmentKind.MUTE
-                    || info.durations().isEmpty()) continue;
-            String choice = null;
-            if (selected.has(number) && !selected.get(number).isJsonNull()) {
-                try { choice = selected.get(number).getAsString().trim().toLowerCase(Locale.ROOT); }
-                catch (RuntimeException ignored) { }
-            }
-            if (!ServerRules.isAllowedMuteDuration(number, choice)) {
-                // Infer only a fixed penalty. A range must be selected by the model using context.
-                choice = info.durations().size() == 1 ? info.durations().get(0) : null;
-            }
-            if (choice != null && ServerRules.durationMillis(choice) > 0L) {
-                durations.put(number, choice);
-            }
+                    || info.durations().isEmpty() || durations.containsKey(number)) continue;
+            // A single fixed duration is deterministic. A configurable range must be
+            // selected explicitly by the model; absent selection leaves auto-mute blocked.
+            if (info.durations().size() == 1) durations.put(number, info.durations().get(0));
         }
         return Map.copyOf(durations);
     }
