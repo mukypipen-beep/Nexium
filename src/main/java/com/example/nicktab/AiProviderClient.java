@@ -352,8 +352,8 @@ public final class AiProviderClient {
         payload.addProperty("model", provider.model());
         payload.addProperty("keep_alive", "15m");
         // The 2K context includes instructions, user context, schema and generated JSON.
-        String fittedSystem = fitOllamaText(system, 1_000, 1_000);
-        String fittedUser = fitOllamaText(user, 2_100, 1_050);
+        String fittedSystem = fitOllamaText(system, 1_400, 1_400);
+        String fittedUser = fitOllamaText(user, 1_850, 925);
         JsonArray messages = new JsonArray();
         JsonObject s = new JsonObject(); s.addProperty("role", "system"); s.addProperty("content", fittedSystem); messages.add(s);
         JsonObject u = new JsonObject(); u.addProperty("role", "user"); u.addProperty("content", fittedUser); messages.add(u);
@@ -442,7 +442,7 @@ public final class AiProviderClient {
     /** Fits a prompt part while preserving its beginning (rules) and ending (target messages). */
     private static String fitOllamaText(String value, int maxChars, int headChars) {
         if (value == null || value.isBlank() || value.length() <= maxChars) return value == null ? "" : value;
-        String marker = "\\n[…средняя часть контекста сокращена…]\\n";
+        String marker = "\n[…средняя часть контекста сокращена…]\n";
         int head = Math.max(0, Math.min(headChars, maxChars - marker.length() - 1));
         int tail = maxChars - marker.length() - head;
         return value.substring(0, head) + marker + value.substring(Math.max(head, value.length() - tail));
