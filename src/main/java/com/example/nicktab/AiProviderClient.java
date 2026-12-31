@@ -351,9 +351,17 @@ public final class AiProviderClient {
         JsonObject payload = new JsonObject();
         payload.addProperty("model", provider.model());
         payload.addProperty("keep_alive", "15m");
+        // The 2K context includes instructions, user context, schema and generated JSON.
+        String fittedSystem = fitOllamaText(system, 1_400, 1_400);
+        String fittedUser = fitOllamaText(user, 1_850, 925);
         JsonArray messages = new JsonArray();
-        JsonObject s = new JsonObject(); s.addProperty("role", "system"); s.addProperty("content", system); messages.add(s);
-        JsonObject u = new JsonObject(); u.addProperty("role", "user"); u.addProperty("content", user); messages.add(u);
+        JsonObject s = new JsonObject(); s.addProperty("role", "system"); s.addProperty("content", fittedSystem); messages.add(s);
+        JsonObject u = new JsonObject(); u.addProperty("role", "user"); u.addProperty("content", fittedUser); messages.add(u);
+        int promptChars = fittedSystem.length() + fittedUser.length();
+        System.out.println("[Nexium AI Budget] provider=Ollama system_chars=" + fittedSystem.length()
+                + " user_chars=" + fittedUser.length()
+                + " conservative_input_estimate=" + ((promptChars + 1) / 2)
+                + " context=2048 output=128");
         payload.add("messages", messages);
         payload.addProperty("stream", false);
         payload.addProperty("think", false);
@@ -422,7 +430,7 @@ public final class AiProviderClient {
         // Keep inference aligned with the tested 2K-context Ollama model. The
         // previous hard-coded 4K value overrode the Modelfile and forced extra CPU offload.
         options.addProperty("num_ctx", 2048);
-        options.addProperty("num_predict", 160);
+        options.addProperty("num_predict", 128);
         payload.add("options", options);
         String url = AiModerationSettings.getOllamaBaseUrl().replaceAll("/+$", "") + "/api/chat";
         return HttpRequest.newBuilder(URI.create(url))
@@ -431,6 +439,14 @@ public final class AiProviderClient {
                 .POST(HttpRequest.BodyPublishers.ofString(payload.toString())).build();
     }
 
+    /** Fits a prompt part while preserving its beginning (rules) and ending (target messages). */
+    private static String fitOllamaText(String value, int maxChars, int headChars) {
+        if (value == null || value.isBlank() || value.length() <= maxChars) return value == null ? "" : value;
+        String marker = "\n[…средняя часть контекста сокращена…]\n";
+        int head = Math.max(0, Math.min(headChars, maxChars - marker.length() - 1));
+        int tail = maxChars - marker.length() - head;
+        return value.substring(0, head) + marker + value.substring(Math.max(head, value.length() - tail));
+    }
     /** Logs Ollama's own phase timings so model execution can be separated from network/fallback time. */
     private static void logOllamaServerTiming(String body) {
         try {
