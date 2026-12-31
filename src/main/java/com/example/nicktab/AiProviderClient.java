@@ -209,6 +209,11 @@ public final class AiProviderClient {
             JsonObject payload = new JsonObject();
             payload.addProperty("model", provider.model());
             payload.addProperty("keep_alive", "15m");
+            payload.addProperty("think", false);
+            JsonObject preloadOptions = new JsonObject();
+            preloadOptions.addProperty("num_ctx", 2048);
+            preloadOptions.addProperty("num_predict", 1);
+            payload.add("options", preloadOptions);
             String url = AiModerationSettings.getOllamaBaseUrl().replaceAll("/+$", "") + "/api/generate";
             HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofSeconds(45))
@@ -414,8 +419,10 @@ public final class AiProviderClient {
 
         JsonObject options = new JsonObject();
         options.addProperty("temperature", 0.1);
-        options.addProperty("num_ctx", 4096);
-        options.addProperty("num_predict", 256);
+        // Keep inference aligned with the tested 2K-context Ollama model. The
+        // previous hard-coded 4K value overrode the Modelfile and forced extra CPU offload.
+        options.addProperty("num_ctx", 2048);
+        options.addProperty("num_predict", 160);
         payload.add("options", options);
         String url = AiModerationSettings.getOllamaBaseUrl().replaceAll("/+$", "") + "/api/chat";
         return HttpRequest.newBuilder(URI.create(url))
