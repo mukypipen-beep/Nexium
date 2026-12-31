@@ -47,6 +47,26 @@ public final class AiChatBuffer {
         return new EvidenceContext(transcript.toString(), all.get(target).timestamp());
     }
 
+    /** Returns up to {@code limit} earlier messages from the same player as the target. */
+    public static synchronized List<Entry> beforeForPlayer(Entry target, int limit) {
+        if (target == null || limit <= 0) return List.of();
+        List<Entry> result = new ArrayList<>();
+        for (Entry entry : ENTRIES) {
+            if (entry.id() >= target.id()) continue;
+            boolean samePlayer;
+            if (target.playerUuid() != null && !target.playerUuid().isBlank()
+                    && entry.playerUuid() != null && !entry.playerUuid().isBlank()) {
+                samePlayer = target.playerUuid().equalsIgnoreCase(entry.playerUuid());
+            } else {
+                samePlayer = target.playerName() != null && entry.playerName() != null
+                        && target.playerName().equalsIgnoreCase(entry.playerName());
+            }
+            if (samePlayer) result.add(entry);
+        }
+        int from = Math.max(0, result.size() - Math.min(4, limit));
+        return List.copyOf(result.subList(from, result.size()));
+    }
+
     public static synchronized List<Entry> before(long messageId, int minutes) {
         long cutoff = System.currentTimeMillis() - Math.max(1, Math.min(15, minutes)) * 60_000L;
         List<Entry> result = new ArrayList<>();
