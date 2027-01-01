@@ -38,6 +38,7 @@ public final class AiDetection {
     private long retryAtMillis;
     private String evidenceTranscript = "";
     private long evidenceMessageTimestamp;
+    private long evidenceMessageId;
 
     AiDetection(String id, String nickname, String pseudonym, UUID playerUuid,
                 String message, String context, String rulesVersion,
@@ -89,9 +90,11 @@ public final class AiDetection {
     public List<Path> screenshots() { return List.copyOf(screenshots); }
     public synchronized String evidenceTranscript() { return evidenceTranscript; }
     public synchronized long evidenceMessageTimestamp() { return evidenceMessageTimestamp; }
-    public synchronized void setEvidenceContext(String transcript, long timestamp) {
+    public synchronized long evidenceMessageId() { return evidenceMessageId; }
+    public synchronized void setEvidenceContext(String transcript, long timestamp, long messageId) {
         evidenceTranscript = transcript == null ? "" : transcript;
         evidenceMessageTimestamp = timestamp;
+        evidenceMessageId = messageId;
     }
     public boolean captureComplete() { return !screenshots.isEmpty() && !capturePending && !captureFailedFinal; }
     public boolean capturePending() { return capturePending; }
@@ -225,6 +228,45 @@ public final class AiDetection {
         capturePending = false;
         captureFailedFinal = false;
         retryAtMillis = 0L;
+    }
+
+    /** Merges additional rules classified for the exact same chat message without duplicating its evidence text. */
+    synchronized void mergeSameMessageClassification(String context, String version,
+                                                       AiModerationSettings.Confidence nextConfidence,
+                                                       List<String> rules, Map<String, String> durations,
+                                                       boolean incomingMaskedEvidence,
+                                                       boolean incomingMaskContextSupported) {
+        if (incomingMaskedEvidence) {
+            maskContextSupported = maskedEvidence
+                    ? maskContextSupported && incomingMaskContextSupported
+                    : incomingMaskContextSupported;
+            maskedEvidence = true;
+        }
+        if (version != null && !version.isBlank()) rulesVersion = version;
+        // For one message, retain the least certain confidence across its combined rules.
+        if (nextConfidence != null && nextConfidence.ordinal() < confidence.ordinal()) {
+            confidence = nextConfidence;
+        }
+        if (rules != null) {
+            ruleNumbers.addAll(rules);
+        }
+        if (durations != null) {
+            for (Map.Entry<String, String> entry : durations.entrySet()) {
+                ServerRules.RuleInfo info = ServerRules.ruleInfo(entry.getKey());
+                if (!ruleNumbers.contains(entry.getKey()) || info == null
+                        || info.kind() != ServerRules.PunishmentKind.MUTE
+                        || !ServerRules.isAllowedMuteDuration(entry.getKey(), entry.getValue())) continue;
+                muteDurations.put(entry.getKey(), entry.getValue());
+            }
+        }
+        if (context != null && !context.isBlank()
+                && (contextSnapshots.isEmpty() || !contextSnapshots.get(contextSnapshots.size() - 1).equals(context))) {
+            contextSnapshots.add(context);
+        }
+        missingMuteDurationRules.clear();
+        refreshMuteDurationState();
+        lastViolationAt = System.currentTimeMillis();
+        extendTimer();
     }
 
     synchronized void addScreenshot(Path path) {
