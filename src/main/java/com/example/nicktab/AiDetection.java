@@ -39,6 +39,7 @@ public final class AiDetection {
     private String evidenceTranscript = "";
     private long evidenceMessageTimestamp;
     private long evidenceMessageId;
+    private boolean aiClassificationPending;
 
     AiDetection(String id, String nickname, String pseudonym, UUID playerUuid,
                 String message, String context, String rulesVersion,
@@ -91,6 +92,14 @@ public final class AiDetection {
     public synchronized String evidenceTranscript() { return evidenceTranscript; }
     public synchronized long evidenceMessageTimestamp() { return evidenceMessageTimestamp; }
     public synchronized long evidenceMessageId() { return evidenceMessageId; }
+    public synchronized boolean aiClassificationPending() { return aiClassificationPending; }
+    public synchronized void setAiClassificationPending(boolean pending) {
+        aiClassificationPending = pending;
+        timerLastNanos = System.nanoTime();
+    }
+    public synchronized void pauseTimer(long nowNanos) {
+        timerLastNanos = nowNanos;
+    }
     public synchronized void setEvidenceContext(String transcript, long timestamp, long messageId) {
         evidenceTranscript = transcript == null ? "" : transcript;
         evidenceMessageTimestamp = timestamp;
