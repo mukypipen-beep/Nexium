@@ -607,6 +607,25 @@ public final class AiModerationService {
                 PENDING_ANALYSIS.addFirst(batch.get(i));
             }
         }
+        releaseAiClassificationForUnqueuedTasks(batch);
+    }
+
+    private static void releaseAiClassificationForUnqueuedTasks(List<Task> tasks) {
+        Set<Long> queuedIds = new LinkedHashSet<>();
+        synchronized (PENDING_ANALYSIS) {
+            for (Task queued : PENDING_ANALYSIS) queuedIds.add(queued.entry().id());
+        }
+        for (Task task : tasks) {
+            if (!queuedIds.contains(task.entry().id())) completeAiClassification(task.entry().id());
+        }
+    }
+
+    private static void completeAiClassification(long messageId) {
+        for (AiDetection detection : UNRESOLVED.values()) {
+            if (detection.evidenceMessageId() == messageId) {
+                detection.setAiClassificationPending(false);
+            }
+        }
     }
 
     private static String systemPrompt() {
@@ -773,6 +792,13 @@ public final class AiModerationService {
                 .append(" text=").append(compact(target.message(), 220))
                 .append("\njava_caps_violation=")
                 .append(ModerationCapsRule.isViolation(target.message()));
+        if (ModerationCapsRule.isViolation(target.message())) {
+            ServerRules.RuleInfo capsRule = ServerRules.ruleInfo("2.1");
+            if (capsRule != null) {
+                prompt.append("\nrule_2.1_duration=")
+                        .append(ServerRules.durationPrompt(capsRule));
+            }
+        }
         if (!previous.isEmpty()) {
             prompt.append("\nПРЕДЫДУЩИЕ СООБЩЕНИЯ ЭТОГО ЖЕ ИГРОКА (до 4, по времени):\n");
             for (AiChatBuffer.Entry entry : previous) {
@@ -798,7 +824,7 @@ public final class AiModerationService {
         String context = AiChatBuffer.render(AiChatBuffer.beforeForPlayer(entry, 4), 1_200);
         boolean maskedEvidence = containsMaskedWord(entry.message());
         createOrMerge(entry, context, List.of("2.1"), AiModerationSettings.Confidence.HIGH,
-                durations, maskedEvidence, !maskedEvidence);
+                durations, maskedEvidence, !maskedEvidence, true);
     }
 
     /**
@@ -1021,6 +1047,7 @@ public final class AiModerationService {
                 return;
             }
             requeue(tasks);
+            releaseAiClassificationForUnqueuedTasks(tasks);
             status = "Ошибка анализа: " + errorName(error);
             lastPipelineNote = "Ошибка облачного анализа: " + compact(errorName(error), 140);
             System.err.println("[Nexium AI] Analysis request failed: " + errorName(error));
@@ -1095,8 +1122,9 @@ public final class AiModerationService {
             for (Classification classification : parsed) {
                 createOrMerge(classification.entry(), classification.context(),
                         classification.rules(), classification.confidence(), classification.durations(),
-                        classification.maskedEvidence(), classification.maskContextSupported());
+                        classification.maskedEvidence(), classification.maskContextSupported(), false);
             }
+            for (AiChatBuffer.Entry entry : batch) completeAiClassification(entry.id());
             cloudAnalysisSuccesses++;
             cloudDetections += parsed.size();
             lastPipelineNote = parsed.isEmpty()
@@ -1105,6 +1133,7 @@ public final class AiModerationService {
             status = "Активна";
         } catch (RuntimeException parseError) {
             requeue(tasks);
+            releaseAiClassificationForUnqueuedTasks(tasks);
             status = "Ошибка разбора ответа ИИ; повторная попытка поставлена в очередь";
             lastPipelineNote = "Ошибка разбора ответа AI: " + compact(parseError.getMessage(), 120);
             System.err.println("[Nexium] Invalid AI moderation response: " + parseError.getMessage());
@@ -1181,7 +1210,8 @@ public final class AiModerationService {
                                       List<String> rules,
                                       AiModerationSettings.Confidence confidence,
                                       Map<String, String> durations,
-                                      boolean maskedEvidence, boolean maskContextSupported) {
+                                      boolean maskedEvidence, boolean maskContextSupported,
+                                      boolean aiClassificationPending) {
         long now = System.currentTimeMillis();
         AiDetection sameMessage = UNRESOLVED.values().stream()
                 .filter(d -> samePlayer(d, entry))
@@ -1192,6 +1222,7 @@ public final class AiModerationService {
         if (sameMessage != null) {
             sameMessage.mergeSameMessageClassification(context, ServerRules.currentVersion(),
                     confidence, rules, durations, maskedEvidence, maskContextSupported);
+            sameMessage.setAiClassificationPending(aiClassificationPending);
             sortWaiting();
             if (active == sameMessage) sameMessage.extendTimer();
             return;
@@ -1209,6 +1240,7 @@ public final class AiModerationService {
         if (matching != null) {
             matching.addRelated(entry.message(), context, ServerRules.currentVersion(),
                     confidence, rules, durations, maskedEvidence, maskContextSupported);
+            if (aiClassificationPending) matching.setAiClassificationPending(true);
             requestScreenshot(matching, entry.id());
             sortWaiting();
             if (active == matching) matching.extendTimer();
@@ -1219,6 +1251,7 @@ public final class AiModerationService {
         AiDetection detection = new AiDetection(id, entry.playerName(), entry.pseudonym(),
                 parseUuid(entry.playerUuid()), entry.message(), context, ServerRules.currentVersion(),
                 confidence, rules, durations, maskedEvidence, maskContextSupported);
+        detection.setAiClassificationPending(aiClassificationPending);
         UNRESOLVED.put(id, detection);
         WAITING.add(detection);
         requestScreenshot(detection, entry.id());
@@ -1291,14 +1324,20 @@ public final class AiModerationService {
     private static void tickActiveNotification() {
         AiDetection current = active;
         if (current == null) return;
-        if (AiModerationSettings.isAutoMuteEnabled()
+        if (!current.aiClassificationPending()
+                && AiModerationSettings.isAutoMuteEnabled()
                 && current.confidence() == AiModerationSettings.Confidence.HIGH
                 && !current.hasManualOnlyRules()
                 && current.canConfirm()) {
             tryAutomaticMute(current);
             if (active != current) return;
         }
-        current.tickTimer(System.nanoTime());
+        long nowNanos = System.nanoTime();
+        if (current.aiClassificationPending()) {
+            current.pauseTimer(nowNanos);
+            return;
+        }
+        current.tickTimer(nowNanos);
         if (current.expired()) expire(current);
     }
 
