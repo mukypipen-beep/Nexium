@@ -622,7 +622,7 @@ public final class AiModerationService {
 
     private static void completeAiClassification(long messageId) {
         for (AiDetection detection : UNRESOLVED.values()) {
-            if (detection.evidenceMessageId() == messageId) {
+            if (detection.hasEvidenceMessageId(messageId)) {
                 detection.completeAiClassification(messageId);
             }
         }
