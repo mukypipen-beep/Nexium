@@ -7,6 +7,7 @@ on:
   push:
     branches:
       - feature/nexium-context-fit-5.69
+      - feature/nexium-java-caps-5.72
   workflow_dispatch:
 
 permissions:
@@ -36,7 +37,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: nexium-5.69-build
+          name: nexium-5.72-build
           path: build/libs/*.jar
           if-no-files-found: error
           retention-days: 14

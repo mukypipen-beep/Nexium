@@ -37,3 +37,20 @@ java {
     sourceCompatibility = JavaVersion.VERSION_25
     targetCompatibility = JavaVersion.VERSION_25
 }
+
+tasks.register('moderationCapsRuleTest', JavaExec) {
+    group = 'verification'
+    description = 'Runs deterministic Nexium rule 2.1 caps checks.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.example.nicktab.ModerationCapsRuleTest'
+}
+
+// The project uses a dedicated JavaExec regression harness instead of a JUnit engine.
+tasks.named('test') {
+    failOnNoDiscoveredTests = false
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('moderationCapsRuleTest')
+}
