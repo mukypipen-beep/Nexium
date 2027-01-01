@@ -46,6 +46,11 @@ tasks.register('moderationCapsRuleTest', JavaExec) {
     mainClass = 'com.example.nicktab.ModerationCapsRuleTest'
 }
 
+// The project uses a dedicated JavaExec regression harness instead of a JUnit engine.
+tasks.named('test') {
+    failOnNoDiscoveredTests = false
+}
+
 tasks.named('check') {
     dependsOn tasks.named('moderationCapsRuleTest')
 }
