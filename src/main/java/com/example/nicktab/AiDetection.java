@@ -39,7 +39,8 @@ public final class AiDetection {
     private String evidenceTranscript = "";
     private long evidenceMessageTimestamp;
     private long evidenceMessageId;
-    private boolean aiClassificationPending;
+    private final LinkedHashSet<Long> evidenceMessageIds = new LinkedHashSet<>();
+    private final LinkedHashSet<Long> pendingAiMessageIds = new LinkedHashSet<>();
 
     AiDetection(String id, String nickname, String pseudonym, UUID playerUuid,
                 String message, String context, String rulesVersion,
@@ -92,9 +93,16 @@ public final class AiDetection {
     public synchronized String evidenceTranscript() { return evidenceTranscript; }
     public synchronized long evidenceMessageTimestamp() { return evidenceMessageTimestamp; }
     public synchronized long evidenceMessageId() { return evidenceMessageId; }
-    public synchronized boolean aiClassificationPending() { return aiClassificationPending; }
-    public synchronized void setAiClassificationPending(boolean pending) {
-        aiClassificationPending = pending;
+    public synchronized boolean hasEvidenceMessageId(long messageId) {
+        return evidenceMessageIds.contains(messageId);
+    }
+    public synchronized boolean aiClassificationPending() { return !pendingAiMessageIds.isEmpty(); }
+    public synchronized void addAiClassificationPending(long messageId) {
+        pendingAiMessageIds.add(messageId);
+        timerLastNanos = System.nanoTime();
+    }
+    public synchronized void completeAiClassification(long messageId) {
+        pendingAiMessageIds.remove(messageId);
         timerLastNanos = System.nanoTime();
     }
     public synchronized void pauseTimer(long nowNanos) {
@@ -104,6 +112,7 @@ public final class AiDetection {
         evidenceTranscript = transcript == null ? "" : transcript;
         evidenceMessageTimestamp = timestamp;
         evidenceMessageId = messageId;
+        evidenceMessageIds.add(messageId);
     }
     public boolean captureComplete() { return !screenshots.isEmpty() && !capturePending && !captureFailedFinal; }
     public boolean capturePending() { return capturePending; }
