@@ -623,7 +623,7 @@ public final class AiModerationService {
     private static void completeAiClassification(long messageId) {
         for (AiDetection detection : UNRESOLVED.values()) {
             if (detection.evidenceMessageId() == messageId) {
-                detection.setAiClassificationPending(false);
+                detection.completeAiClassification(messageId);
             }
         }
     }
@@ -1216,13 +1216,14 @@ public final class AiModerationService {
         AiDetection sameMessage = UNRESOLVED.values().stream()
                 .filter(d -> samePlayer(d, entry))
                 .filter(d -> d.rulesVersion().equals(ServerRules.currentVersion()))
-                .filter(d -> d.evidenceMessageId() == entry.id())
+                .filter(d -> d.hasEvidenceMessageId(entry.id()))
                 .findFirst()
                 .orElse(null);
         if (sameMessage != null) {
             sameMessage.mergeSameMessageClassification(context, ServerRules.currentVersion(),
                     confidence, rules, durations, maskedEvidence, maskContextSupported);
-            sameMessage.setAiClassificationPending(aiClassificationPending);
+            if (aiClassificationPending) sameMessage.addAiClassificationPending(entry.id());
+            else sameMessage.completeAiClassification(entry.id());
             sortWaiting();
             if (active == sameMessage) sameMessage.extendTimer();
             return;
@@ -1240,7 +1241,7 @@ public final class AiModerationService {
         if (matching != null) {
             matching.addRelated(entry.message(), context, ServerRules.currentVersion(),
                     confidence, rules, durations, maskedEvidence, maskContextSupported);
-            if (aiClassificationPending) matching.setAiClassificationPending(true);
+            if (aiClassificationPending) matching.addAiClassificationPending(entry.id());
             requestScreenshot(matching, entry.id());
             sortWaiting();
             if (active == matching) matching.extendTimer();
@@ -1251,7 +1252,7 @@ public final class AiModerationService {
         AiDetection detection = new AiDetection(id, entry.playerName(), entry.pseudonym(),
                 parseUuid(entry.playerUuid()), entry.message(), context, ServerRules.currentVersion(),
                 confidence, rules, durations, maskedEvidence, maskContextSupported);
-        detection.setAiClassificationPending(aiClassificationPending);
+        if (aiClassificationPending) detection.addAiClassificationPending(entry.id());
         UNRESOLVED.put(id, detection);
         WAITING.add(detection);
         requestScreenshot(detection, entry.id());
